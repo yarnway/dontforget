@@ -1,0 +1,84 @@
+{
+  "timestamp_utc": "2026-11-30T03:16:05Z",
+  "package_origin": "local-candidate",
+  "base_commit": "6f115654e1a3b0427b41b60d6e9775db32198f85",
+  "candidate_distribution": "local fixed-SDK package (Flutter 3.44.9) with S2 Porcelain Light multi-platform LOGO & full 2761-test green sync",
+  "logo_style": "S2 (凝脂浅白 / Frosted Porcelain Light)",
+  "initial_107_to_108_backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-backup-b108-20261127-100446",
+  "prior_s2_backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-backup-b108-s2logo-20261127-132738",
+  "prior_noclosetest_rollback_evidence": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-backup-b108-s2logo-20261127-132621\\inno-install.log",
+  "version_before": "1.8.25+108",
+  "version_after": "1.8.25+108",
+  "setup_file": "DontForget_Setup_v1.8.25.exe",
+  "setup_bytes": 13495471,
+  "setup_sha256": "68e9a9b4c81a68da782ff14d581f14a4aa6a831f5326a855f3702529bb9d699e",
+  "portable_file": "DontForget_Windows_Portable_v1.8.25.zip",
+  "portable_bytes": 15893322,
+  "portable_sha256": "9545de86d2bd5fd3aaf63751ccad6f1338607d466586652d9b0993803af5c63c",
+  "sqlite3_dll_sha256": "2bf39f2aadafdc59a90b260f582a8fccebc5b89eb94175fdbaa9148c1e1f084d",
+  "app_icon_png_bytes": 47861,
+  "app_icon_png_sha256": "4961e35fe2b79e609ed1e151812151b8bc9e7442a467e241cf89170aad0cdf34",
+  "app_icon_ico_bytes": 22463,
+  "app_icon_ico_sha256": "4535a47f5085c76a2fd30cb68c0cb0535e15840a1c64fd6c3bc40d8fd8899a66",
+  "material_icons_tree_shaken_bytes": 31368,
+  "backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-backup-b108-s2logo-20261130-111559",
+  "backup_verified": true,
+  "running_at_install_pid": 5640,
+  "force_close_allowed": false,
+  "graceful_release_logged": true,
+  "restart_manager_locking_apps": 0,
+  "installer_exit": 0,
+  "old_pid_exited": true,
+  "verified_installed_prior_payload_files": 27,
+  "payload_files_identical": 27,
+  "expected_payload_files": 27,
+  "installed_exe_sha256": "8d218a6e93833fc633bd9eb602a5a82bc11f0ec6acadbf492fd061fb509a6c95",
+  "installed_appso_sha256": "1968c3e87254950bedb399ec7a02d673497cc145d7d9d5c233f442a4a914a1c0",
+  "after_install": {
+    "schema": 17,
+    "integrity_check": "ok",
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "tables_sha256": "4d0eb43718bc2d0d2ec0ea72352855a01eae8500b2fdb12265573054f38f63ca",
+    "document_attachment_count": 4,
+    "document_attachment_hashes_equal": true,
+    "dpapi_credential_count": 1,
+    "dpapi_file_bytes": 742,
+    "dpapi_file_sha256": "a6aa809fda900a2baf9a8c077cb3c30dd9bdbee4ee98f33bfe69aed9c7a94108"
+  },
+  "reopen_pid": 25944,
+  "reopen_via": "explorer.exe",
+  "after_reopen": {
+    "all_business_fields_equal": true,
+    "schema": 17,
+    "integrity_check": "ok",
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "tables_sha256": "4d0eb43718bc2d0d2ec0ea72352855a01eae8500b2fdb12265573054f38f63ca",
+    "document_attachment_count": 4,
+    "document_attachment_hashes_equal": true,
+    "dpapi_credential_count": 1,
+    "dpapi_file_sha256": "a6aa809fda900a2baf9a8c077cb3c30dd9bdbee4ee98f33bfe69aed9c7a94108"
+  },
+  "automated_quality_gates": {
+    "flutter_sdk": "3.44.9",
+    "flutter_analyze_issues": 0,
+    "python_script_tests": {
+      "ran": 193,
+      "passed": 187,
+      "skipped": 6,
+      "failed": 0
+    },
+    "full_flutter_test_suite": {
+      "passed": 2761,
+      "skipped": 20,
+      "failed": 0
+    }
+  }
+}

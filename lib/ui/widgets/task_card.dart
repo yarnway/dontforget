@@ -26,6 +26,8 @@ class TaskCard extends ConsumerStatefulWidget {
   final bool selectionMode;
   final bool selected;
   final VoidCallback? onToggleSelected;
+  final bool embeddedInGroup;
+  final bool showBottomDivider;
 
   const TaskCard({
     super.key,
@@ -35,6 +37,8 @@ class TaskCard extends ConsumerStatefulWidget {
     this.selectionMode = false,
     this.selected = false,
     this.onToggleSelected,
+    this.embeddedInGroup = false,
+    this.showBottomDivider = false,
   });
 
   @override
@@ -698,12 +702,12 @@ class _TaskCardState extends ConsumerState<TaskCard> {
     Color color, {
     bool tabular = false,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.22), width: 0.8),
+        color: color.withValues(alpha: isDark ? 0.14 : 0.085),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -897,6 +901,7 @@ class _TaskCardState extends ConsumerState<TaskCard> {
         _badge(l10n.get('overdue'), Icons.schedule_rounded, colors.error),
       if (!task.isCompleted &&
           !sharedTime &&
+          !isOverdue &&
           task.eventTime != null &&
           task.eventTime!.isBefore(now))
         _badge(
@@ -935,6 +940,10 @@ class _TaskCardState extends ConsumerState<TaskCard> {
             baseSurfaceColor,
           )
         : baseSurfaceColor;
+    final embeddedRadius = BorderRadius.circular(10);
+    final cardRadius = widget.embeddedInGroup
+        ? embeddedRadius
+        : BorderRadius.circular(16);
 
     return Dismissible(
       key: ValueKey(task.id),
@@ -942,10 +951,12 @@ class _TaskCardState extends ConsumerState<TaskCard> {
           ? DismissDirection.none
           : DismissDirection.endToStart,
       background: Container(
-        margin: const EdgeInsets.only(bottom: 8),
+        margin: widget.embeddedInGroup
+            ? EdgeInsets.zero
+            : const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
           color: colors.errorContainer,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: cardRadius,
         ),
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 16),
@@ -969,39 +980,66 @@ class _TaskCardState extends ConsumerState<TaskCard> {
           valueListenable: _hovered,
           builder: (context, hovered, cardContent) => Container(
             key: ValueKey('task-surface-${task.id}'),
-            margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(
-              color: cardSurfaceColor,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: widget.selectionMode && widget.selected
-                    ? colors.primary
-                    : hovered
-                    ? colors.primary.withValues(alpha: 0.55)
-                    : isOverdue
-                    ? colors.error.withValues(alpha: 0.45)
-                    : (!task.isCompleted && task.isPinned)
-                    ? colors.primary.withValues(alpha: 0.35)
-                    : colors.outlineVariant.withValues(alpha: 0.65),
-              ),
-              boxShadow: task.isCompleted
-                  ? null
-                  : [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: isDark
-                              ? (hovered ? 0.28 : 0.16)
-                              : (hovered ? 0.08 : 0.035),
-                        ),
-                        blurRadius: hovered ? 10 : 4,
-                        offset: Offset(0, hovered ? 3 : 1),
-                      ),
-                    ],
-            ),
+            margin: widget.embeddedInGroup
+                ? EdgeInsets.zero
+                : const EdgeInsets.only(bottom: 8),
+            decoration: widget.embeddedInGroup
+                ? BoxDecoration(
+                    color: widget.selectionMode && widget.selected
+                        ? colors.primary.withValues(alpha: isDark ? 0.14 : 0.08)
+                        : hovered
+                        ? colors.onSurface.withValues(
+                            alpha: isDark ? 0.055 : 0.035,
+                          )
+                        : Colors.transparent,
+                    borderRadius: hovered || (widget.selectionMode && widget.selected)
+                        ? embeddedRadius
+                        : null,
+                    border: widget.showBottomDivider && !hovered
+                        ? Border(
+                            bottom: BorderSide(
+                              color: colors.outlineVariant.withValues(
+                                alpha: 0.38,
+                              ),
+                              width: 0.8,
+                            ),
+                          )
+                        : null,
+                  )
+                : BoxDecoration(
+                    color: cardSurfaceColor,
+                    borderRadius: cardRadius,
+                    border: Border.all(
+                      color: widget.selectionMode && widget.selected
+                          ? colors.primary
+                          : hovered
+                          ? colors.primary.withValues(alpha: 0.55)
+                          : isOverdue
+                          ? colors.error.withValues(alpha: 0.38)
+                          : (!task.isCompleted && task.isPinned)
+                          ? colors.primary.withValues(alpha: 0.34)
+                          : colors.outlineVariant.withValues(
+                              alpha: isDark ? 0.38 : 0.48,
+                            ),
+                    ),
+                    boxShadow: task.isCompleted
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: Colors.black.withValues(
+                                alpha: isDark
+                                    ? (hovered ? 0.28 : 0.14)
+                                    : (hovered ? 0.075 : 0.028),
+                              ),
+                              blurRadius: hovered ? 14 : 6,
+                              offset: Offset(0, hovered ? 4 : 1.5),
+                            ),
+                          ],
+                  ),
             child: cardContent,
           ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: cardRadius,
             onTap: widget.selectionMode
                 ? () {
                     HapticFeedback.selectionClick();
@@ -1012,7 +1050,9 @@ class _TaskCardState extends ConsumerState<TaskCard> {
                 ? null
                 : (details) => _showContextMenu(details.globalPosition),
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: widget.embeddedInGroup
+                  ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
+                  : const EdgeInsets.all(12),
               child: LayoutBuilder(
                 builder: (context, cardConstraints) {
                   final allowHoverActions =
@@ -1039,7 +1079,7 @@ class _TaskCardState extends ConsumerState<TaskCard> {
                                     semanticLabel:
                                         '${l10n.get('selectTask')}: ${task.taskTitle}',
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(4),
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
                                     materialTapTargetSize:
                                         MaterialTapTargetSize.padded,
@@ -1100,7 +1140,7 @@ class _TaskCardState extends ConsumerState<TaskCard> {
                                     semanticLabel:
                                         '${l10n.get(task.isCompleted ? 'markUndone' : 'markDone')}: ${task.taskTitle}',
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(4),
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
                                     materialTapTargetSize:
                                         MaterialTapTargetSize.padded,

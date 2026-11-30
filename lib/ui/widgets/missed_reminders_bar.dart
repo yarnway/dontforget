@@ -28,6 +28,7 @@ class MissedRemindersBar extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
+    final shortViewport = MediaQuery.sizeOf(context).height < 520;
 
     final titleText = '${l10n.get('missedReminders')} · ${reminders.length}';
     final buttonText = l10n.get('allAcknowledged');
@@ -41,32 +42,49 @@ class MissedRemindersBar extends StatelessWidget {
         ),
         child: Container(
           width: double.infinity,
-          margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+          margin: EdgeInsets.fromLTRB(
+            12,
+            shortViewport ? 2 : 4,
+            12,
+            shortViewport ? 4 : 6,
+          ),
           child: Material(
             key: const ValueKey('missed-reminders-bar'),
             color: Color.alphaBlend(
               colors.errorContainer.withValues(
                 alpha: Theme.of(context).brightness == Brightness.dark
-                    ? 0.28
-                    : 0.35,
+                    ? 0.24
+                    : 0.30,
               ),
               colors.surfaceContainerLow,
             ),
             shape: RoundedRectangleBorder(
-              side: BorderSide(color: colors.error.withValues(alpha: 0.35)),
-              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: colors.error.withValues(alpha: 0.28)),
+              borderRadius: BorderRadius.circular(14),
             ),
             clipBehavior: Clip.antiAlias,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: shortViewport ? 3 : 6,
+              ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final buttonStyle = ButtonStyle(
                     minimumSize: WidgetStatePropertyAll(
-                      Size(0, math.max(44, scaler.scale(14) * 1.25 + 20)),
+                      Size(
+                        0,
+                        math.max(
+                          shortViewport ? 38 : 44,
+                          scaler.scale(14) * 1.25 + (shortViewport ? 14 : 20),
+                        ),
+                      ),
                     ),
-                    padding: const WidgetStatePropertyAll(
-                      EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    padding: WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: shortViewport ? 6 : 9,
+                      ),
                     ),
                     textStyle: WidgetStatePropertyAll(
                       textTheme.labelLarge?.copyWith(
@@ -85,13 +103,15 @@ class MissedRemindersBar extends StatelessWidget {
                     button: true,
                     child: InkWell(
                       key: const ValueKey('missed-reminders-title'),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                       onTap: onOpenMissed,
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 48),
+                        constraints: BoxConstraints(
+                          minHeight: shortViewport ? 40 : 48,
+                        ),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 6,
+                          padding: EdgeInsets.symmetric(
+                            vertical: shortViewport ? 4 : 6,
                             horizontal: 4,
                           ),
                           child: Row(

@@ -683,7 +683,7 @@ class NotificationService {
 
       if (usesNativeNotifications) {
         const AndroidInitializationSettings initializationSettingsAndroid =
-            AndroidInitializationSettings('@mipmap/ic_launcher');
+            AndroidInitializationSettings('ic_stat_dontforget');
 
         final DarwinInitializationSettings initializationSettingsDarwin =
             DarwinInitializationSettings(

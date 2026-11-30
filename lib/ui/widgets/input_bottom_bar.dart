@@ -1318,17 +1318,8 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
                         : 10,
                   ),
                   decoration: BoxDecoration(
-                    color: isMobile
-                        ? colors.surfaceContainerLow
-                        : Colors.transparent,
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
-                    border: isMobile
-                        ? Border.all(
-                            color: _focusNode.hasFocus
-                                ? colors.primary
-                                : Colors.transparent,
-                          )
-                        : null,
                   ),
                   child: Semantics(
                     label: _textController.text.isEmpty ? inputHint : null,
@@ -1528,10 +1519,8 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
             style: IconButton.styleFrom(
               backgroundColor: colors.primary,
               foregroundColor: colors.onPrimary,
-              padding: const EdgeInsets.all(5),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-              ),
+              padding: const EdgeInsets.all(7),
+              shape: const CircleBorder(),
             ),
             tooltip: l10n.get('send'),
             onPressed: onSend,
@@ -1674,42 +1663,41 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
       ),
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final shortViewport = MediaQuery.sizeOf(context).height < 520;
     final composer = SafeArea(
       top: false,
       child: Container(
         key: const ValueKey('composer-frame'),
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        margin: EdgeInsets.fromLTRB(12, 0, 12, shortViewport ? 4 : 8),
         padding: EdgeInsets.symmetric(
           horizontal: 8,
           vertical: isWindows
-              ? 6
+              ? (shortViewport ? 4 : 6)
               : compact
               ? 2
-              : 6,
+              : (shortViewport ? 3 : 5),
         ),
         decoration: BoxDecoration(
-          color: isWindows
-              ? colors.surfaceContainerLow
-              : colors.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(isWindows ? 16 : 20),
+          color: colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(isWindows ? 18 : 24),
           border: Border.all(
             color: isRecording
-                ? colors.error.withValues(alpha: 0.7)
+                ? colors.error.withValues(alpha: 0.72)
                 : _focusNode.hasFocus
                 ? colors.primary.withValues(alpha: 0.65)
-                : colors.outlineVariant.withValues(alpha: 0.7),
+                : colors.outlineVariant.withValues(alpha: isDark ? 0.42 : 0.52),
             width: 1.0,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.06),
-              blurRadius: 12,
-              offset: const Offset(0, 2),
+              color: Colors.black.withValues(alpha: isDark ? 0.26 : 0.055),
+              blurRadius: 16,
+              offset: const Offset(0, 3),
             ),
             if (_focusNode.hasFocus && !isRecording)
               BoxShadow(
                 color: colors.primary.withValues(alpha: 0.14),
-                blurRadius: 8,
+                blurRadius: 10,
               ),
           ],
         ),

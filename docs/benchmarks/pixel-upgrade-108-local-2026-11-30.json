@@ -1,0 +1,121 @@
+{
+  "date": "2026-11-30",
+  "device": "Pixel 8 Pro",
+  "serial": "43201FDJG000M7",
+  "android_release": "17",
+  "display": {
+    "physical_px": "1008x2244",
+    "density_dpi": 360,
+    "logical_dp_portrait": "448x997",
+    "logical_dp_landscape": "997x448"
+  },
+  "application_id": "com.yarnway.dontforget",
+  "candidate": {
+    "origin": "local-fixed-signer-candidate",
+    "base_revision": "6f115654e1a3b0427b41b60d6e9775db32198f85",
+    "version": "1.8.25+108",
+    "logo_style": "S2 (凝脂浅白 / Frosted Porcelain Light)",
+    "adaptive_icon_v26": true,
+    "monochrome_themed_icon_v33": true,
+    "notification_small_icon": "drawable/ic_stat_dontforget",
+    "universal_apk_file": "DontForget_Android_v1.8.25.apk",
+    "universal_apk_bytes": 29614930,
+    "universal_apk_sha256": "ab2f8482ede308267b1504499e635ea463c79718aa3387800939409840fd7e20",
+    "arm64_apk_file": "DontForget_Android_arm64_v1.8.25.apk",
+    "arm64_apk_bytes": 10736143,
+    "arm64_apk_sha256": "f1c23a49a7bcd83593415e547dabd18e5b3117f7824be4d08f2342b22ef6d11f",
+    "aab_file": "DontForget_Android_v1.8.25.aab",
+    "aab_bytes": 63333582,
+    "aab_sha256": "07e4799e2e493ef0108e527cfac7c77b721bb6851b0f26f49286865f506f1fa7",
+    "fixed_distribution_certificate_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1",
+    "arm64_native_libs": [
+      "libapp.so",
+      "libdartjni.so",
+      "libflutter.so"
+    ],
+    "libsqlite3_excluded": true
+  },
+  "before": {
+    "version": "1.8.24",
+    "build": 107,
+    "apk_sha256": "58632baaac7d31472930b8c527ee0af24ba9dc550f1b4e0839489d655a0629be"
+  },
+  "backup_before_107": {
+    "file": "dontforget-2026-11-30-105735265.dfbackup",
+    "archive_size": 713307,
+    "file_sha256": "0493699af7a7ee05b30cd7bcd35e3ea70d996945c5b87f819adc9241fd7fa193",
+    "format": "DFBK2",
+    "schema": 17,
+    "transfer_and_media_digests_verified": true,
+    "backup_has_no_configured_api_credentials": true,
+    "counts": {
+      "reminders": 9,
+      "media_records": 4,
+      "settings": 1
+    },
+    "verified_attachments": 4,
+    "reminders_media_sha256": "23bb9860e30cdb2a1922fdaf455877e6c3a6e9be001d44c43eeb09c2488e8715"
+  },
+  "install_exit_code": 0,
+  "same_signer_overlay_succeeded": true,
+  "after": {
+    "version": "1.8.25",
+    "build": 108,
+    "apk_sha256": "f1c23a49a7bcd83593415e547dabd18e5b3117f7824be4d08f2342b22ef6d11f",
+    "installed_apk_matches_verified_arm64_apk": true
+  },
+  "normal_cold_reopen": true,
+  "credential_status_after": {
+    "tencent_enabled_and_filled": true,
+    "deepseek_configuration_read_back": true
+  },
+  "backup_after_final_108": {
+    "file": "dontforget-2026-11-30-111750476.dfbackup",
+    "archive_size": 714010,
+    "file_sha256": "cd4992b5e5f7ad4736f3778b9679356d99469b0b3af53cc71ff81f21be871d4a",
+    "format": "DFBK2",
+    "schema": 17,
+    "transfer_and_media_digests_verified": true,
+    "backup_has_no_configured_api_credentials": true,
+    "counts": {
+      "reminders": 9,
+      "media_records": 4,
+      "settings": 1
+    },
+    "verified_attachments": 4,
+    "reminders_media_sha256": "23bb9860e30cdb2a1922fdaf455877e6c3a6e9be001d44c43eeb09c2488e8715"
+  },
+  "business_rows_equal": {
+    "reminders": true,
+    "media_records": true
+  },
+  "attachments_equal": true,
+  "settings_equal_excluding_export_history": true,
+  "about_and_update_check": {
+    "about_version_readback": "1.8.25 (108)",
+    "update_check_public_version": "1.8.24 (107)",
+    "update_check_status": "当前版本高于发布版"
+  },
+  "ui_and_layout_acceptance": {
+    "s2_adaptive_launcher_icon_full_bleed_circle_verified": true,
+    "s2_in_app_header_and_about_icon_verified": true,
+    "portrait_all_view_columns": 1,
+    "portrait_complete_button_bounds": [
+      [736, 705, 844, 813],
+      [736, 1184, 844, 1292],
+      [736, 1587, 844, 1695]
+    ],
+    "landscape_all_view_columns": 2,
+    "landscape_complete_button_bounds": [
+      [920, 542, 1028, 650],
+      [1972, 542, 2080, 650]
+    ],
+    "quadrant_view_single_surface_flattened_verified": true,
+    "permissions_preserved": {
+      "RECORD_AUDIO": true,
+      "POST_NOTIFICATIONS": false
+    },
+    "default_input_method_preserved": "com.tencent.wetype/.plugin.hld.WxHldService",
+    "scoped_runtime_errors": 0
+  }
+}

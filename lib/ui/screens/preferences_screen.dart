@@ -8,12 +8,15 @@ import '../../l10n/content_management_strings.dart';
 import '../../l10n/data_protection_strings.dart';
 import '../../models/settings.dart';
 import '../../providers/providers.dart';
+import '../../providers/ui_scale_provider.dart';
+import '../theme/app_theme.dart';
 import '../../services/recovery/runtime_gate.dart';
 import '../widgets/content_management_panel.dart';
 import '../widgets/global_capture_shortcut_panel.dart';
 import '../widgets/inline_feedback.dart';
 import '../widgets/portable_backup_panel.dart';
 import '../widgets/unsaved_editor_scope.dart';
+import '../widgets/workspace_frame.dart';
 import 'settings_screen.dart';
 import 'about_screen.dart';
 import '../../l10n/about_strings.dart';
@@ -272,7 +275,7 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
             LayoutBuilder(
               builder: (context, constraints) {
                 final columns =
-                    constraints.maxWidth >= 840 &&
+                    constraints.maxWidth >= 720 &&
                         MediaQuery.textScalerOf(context).scale(14) <= 18.2
                     ? 3
                     : 1;
@@ -331,6 +334,217 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
                 );
               },
             ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Divider(height: 1),
+            ),
+            Consumer(
+              builder: (context, ref, _) {
+                final uiScale = ref.watch(uiScaleProvider);
+                final notifier = ref.read(uiScaleProvider.notifier);
+                final percent = (uiScale * 100).round();
+                final isDefault = (uiScale - 1.0).abs() < 0.01;
+                final normalScale =
+                    MediaQuery.textScalerOf(context).scale(14) <= 18.2;
+                final platform = Theme.of(context).platform;
+                final showDesktopHint =
+                    platform == TargetPlatform.windows ||
+                    platform == TargetPlatform.macOS ||
+                    platform == TargetPlatform.linux;
+                return Padding(
+                  key: const ValueKey('preferences-ui-scale'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (normalScale) ...[
+                                ExcludeSemantics(
+                                  child: Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: colors.primary.withValues(
+                                        alpha: 0.09,
+                                      ),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Icon(
+                                      Icons.zoom_in_rounded,
+                                      size: 20,
+                                      color: colors.primary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                              ],
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      t('uiScale'),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                    if (showDesktopHint) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        t('uiScaleDesktopHint'),
+                                        key: const ValueKey(
+                                          'preferences-ui-scale-desktop-hint',
+                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: colors.onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!isDefault) ...[
+                            TextButton(
+                              key: const ValueKey('preferences-ui-scale-reset'),
+                              onPressed: notifier.reset,
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 44),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                              ),
+                              child: Text(t('uiScaleReset')),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: colors.surfaceContainer,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: colors.outlineVariant.withValues(
+                                  alpha: 0.45,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  key: const ValueKey(
+                                    'preferences-ui-scale-out',
+                                  ),
+                                  tooltip: t('uiScaleOut'),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.remove_rounded,
+                                    size: 18,
+                                  ),
+                                  onPressed:
+                                      uiScale <= UiScaleNotifier.minScale + 0.005
+                                      ? null
+                                      : () => notifier.step(-1),
+                                ),
+                                PopupMenuButton<double>(
+                                  key: const ValueKey(
+                                    'preferences-ui-scale-menu',
+                                  ),
+                                  tooltip: t('uiScale'),
+                                  onSelected: notifier.setScale,
+                                  itemBuilder: (context) => [
+                                    for (final preset
+                                        in UiScaleNotifier.presets)
+                                      CheckedPopupMenuItem<double>(
+                                        value: preset,
+                                        checked:
+                                            (uiScale - preset).abs() < 0.015,
+                                        child: Text(
+                                          '${(preset * 100).round()}%',
+                                          style: const TextStyle(
+                                            fontFeatures:
+                                                AppTheme.tabularFigures,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 58,
+                                      minHeight: 48,
+                                    ),
+                                    child: Center(
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                        ),
+                                        child: Text(
+                                          '$percent%',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures:
+                                                AppTheme.tabularFigures,
+                                            color: isDefault
+                                                ? colors.onSurface
+                                                : colors.primary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  key: const ValueKey(
+                                    'preferences-ui-scale-in',
+                                  ),
+                                  tooltip: t('uiScaleIn'),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  icon: const Icon(Icons.add_rounded, size: 18),
+                                  onPressed:
+                                      uiScale >= UiScaleNotifier.maxScale - 0.005
+                                      ? null
+                                      : () => notifier.step(1),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
             const SizedBox(height: 6),
           ],
         ),
@@ -352,9 +566,12 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
       ),
       LayoutBuilder(
         builder: (context, constraints) {
-          final columns =
-              constraints.maxWidth >= 680 &&
-                  MediaQuery.textScalerOf(context).scale(14) <= 18.2
+          final normalScale = MediaQuery.textScalerOf(context).scale(14) <= 18.2;
+          final columns = !normalScale
+              ? 1
+              : constraints.maxWidth >= 1020
+              ? 3
+              : constraints.maxWidth >= 680
               ? 2
               : 1;
           final width = (constraints.maxWidth - (columns - 1) * 20) / columns;
@@ -384,9 +601,26 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
               title: protectionText(context, 'title'),
               description: t('protectionHint'),
               action: () => _open(
-                Scaffold(
-                  appBar: AppBar(title: Text(protectionText(context, 'title'))),
-                  body: const PortableBackupPanel(),
+                Builder(
+                  builder: (routeContext) {
+                    final inset = WorkspaceFrame.horizontalInsetOf(
+                      routeContext,
+                      page: true,
+                    );
+                    return Scaffold(
+                      appBar: AppBar(
+                        leadingWidth: 56 + inset,
+                        leading: Padding(
+                          padding: EdgeInsetsDirectional.only(start: inset),
+                          child: const BackButton(),
+                        ),
+                        title: Text(protectionText(routeContext, 'title')),
+                      ),
+                      body: const WorkspacePageFrame(
+                        child: PortableBackupPanel(),
+                      ),
+                    );
+                  },
                 ),
                 needsCleanDraft: true,
               ),
@@ -397,9 +631,25 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
               title: contentText(context, 'title'),
               description: t('contentHint'),
               action: () => _open(
-                Scaffold(
-                  appBar: AppBar(title: Text(contentText(context, 'title'))),
-                  body: const ContentManagementPanel(),
+                Builder(
+                  builder: (routeContext) {
+                    final inset = WorkspaceFrame.horizontalInsetOf(
+                      routeContext,
+                      page: true,
+                      pageBaseWidth: 1040,
+                    );
+                    return Scaffold(
+                      appBar: AppBar(
+                        leadingWidth: 56 + inset,
+                        leading: Padding(
+                          padding: EdgeInsetsDirectional.only(start: inset),
+                          child: const BackButton(),
+                        ),
+                        title: Text(contentText(routeContext, 'title')),
+                      ),
+                      body: const ContentManagementPanel(),
+                    );
+                  },
                 ),
               ),
             ),
@@ -456,13 +706,18 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
       ),
       const SizedBox(height: 24),
     ];
+    final pageInset = WorkspaceFrame.horizontalInsetOf(context, page: true);
     return UnsavedEditorScope(
       dirty: _dirty,
       busy: _saving || (!_ready && _error == null),
       onSave: _save,
       builder: (context, save, exit) => Scaffold(
         appBar: AppBar(
-          leading: BackButton(onPressed: exit),
+          leadingWidth: 56 + pageInset,
+          leading: Padding(
+            padding: EdgeInsetsDirectional.only(start: pageInset),
+            child: BackButton(onPressed: exit),
+          ),
           title: Text(loc.get('settings')),
         ),
         bottomNavigationBar: !_dirty
@@ -477,63 +732,57 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
                   ),
                 ),
                 child: SafeArea(
-                  child: Center(
+                  child: WorkspacePageFrame(
+                    alignment: Alignment.center,
                     heightFactor: 1,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 960),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 12,
-                        ),
-                        child: FilledButton.icon(
-                          key: const ValueKey('preferences-save'),
-                          icon: const Icon(Icons.check_rounded),
-                          onPressed: _ready && !_saving ? save : null,
-                          label: Text(loc.get('save')),
-                        ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      child: FilledButton.icon(
+                        key: const ValueKey('preferences-save'),
+                        icon: const Icon(Icons.check_rounded),
+                        onPressed: _ready && !_saving ? save : null,
+                        label: Text(loc.get('save')),
                       ),
                     ),
                   ),
                 ),
               ),
-        body: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
-            child: ListView(
-              key: const ValueKey('preferences-list'),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-              children: [
-                if (!_ready && _error == null) const LinearProgressIndicator(),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _error == 'conflict'
-                                ? t('conflict')
-                                : loc.get(_error!),
-                            style: TextStyle(color: colors.error),
-                          ),
+        body: WorkspacePageFrame(
+          child: ListView(
+            key: const ValueKey('preferences-list'),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            children: [
+              if (!_ready && _error == null) const LinearProgressIndicator(),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _error == 'conflict'
+                              ? t('conflict')
+                              : loc.get(_error!),
+                          style: TextStyle(color: colors.error),
                         ),
-                        TextButton(
-                          key: const ValueKey('preferences-error-retry'),
-                          onPressed: _saving
-                              ? null
-                              : (_ready && _error == 'settingsSaveFailed'
-                                    ? save
-                                    : _load),
-                          child: Text(loc.get('retry')),
-                        ),
-                      ],
-                    ),
+                      ),
+                      TextButton(
+                        key: const ValueKey('preferences-error-retry'),
+                        onPressed: _saving
+                            ? null
+                            : (_ready && _error == 'settingsSaveFailed'
+                                  ? save
+                                  : _load),
+                        child: Text(loc.get('retry')),
+                      ),
+                    ],
                   ),
-                ...sections,
-              ],
-            ),
+                ),
+              ...sections,
+            ],
           ),
         ),
       ),

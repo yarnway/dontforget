@@ -12,7 +12,7 @@ class WorkspaceToolArea extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final wide = constraints.maxWidth >= 900;
-      final width = (constraints.maxWidth * .36).clamp(360.0, 420.0);
+      final width = (constraints.maxWidth * .38).clamp(360.0, 660.0);
       final colors = Theme.of(context).colorScheme;
       return Stack(
         fit: StackFit.expand,
@@ -104,7 +104,7 @@ class WorkspaceToolFrame extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxWidth: 760,
+        maxWidth: embedded ? double.infinity : 860,
         maxHeight: embedded
             ? double.infinity
             : MediaQuery.sizeOf(context).height * .85,

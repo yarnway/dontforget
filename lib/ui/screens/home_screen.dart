@@ -13,8 +13,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../../models/reminder.dart';
 import '../../providers/providers.dart';
+import '../../providers/ui_scale_provider.dart';
 import '../../providers/global_capture_provider.dart';
 import '../../providers/home_controller.dart';
+import '../../l10n/preferences_strings.dart';
+import '../theme/app_theme.dart';
 import '../../services/notification_service.dart';
 import '../../services/notification_permission_service.dart';
 import '../../services/notification_retry_coordinator.dart';
@@ -1765,11 +1768,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         child: Scaffold(
           extendBodyBehindAppBar: false,
           appBar: AppBar(
+            toolbarHeight: MediaQuery.sizeOf(context).height < 520
+                ? 46
+                : kToolbarHeight,
             centerTitle: false,
             automaticallyImplyLeading: !_isSearchOpen,
-            titleSpacing: _isSearchOpen
-                ? 0
-                : NavigationToolbar.kMiddleSpacing + toolbarInset,
+            titleSpacing: _isSearchOpen ? 0 : 12 + toolbarInset,
             actionsPadding: _isSearchOpen || toolbarInset == 0
                 ? null
                 : EdgeInsetsDirectional.only(end: toolbarInset),
@@ -1781,14 +1785,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       const Image(
                         image: ResizeImage(
                           AssetImage('assets/app_icon.png'),
-                          width: 78,
-                          height: 78,
+                          width: 84,
+                          height: 84,
                         ),
-                        width: 26,
-                        height: 26,
+                        width: 28,
+                        height: 28,
+                        filterQuality: FilterQuality.medium,
                         excludeFromSemantics: true,
                       ),
-                      const SizedBox(width: 7),
+                      const SizedBox(width: 8),
                       Flexible(
                         child: Text(
                           l10n.get('appTitle'),
@@ -1797,7 +1802,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 17,
-                            letterSpacing: 0.5,
+                            letterSpacing: 0.2,
                           ),
                         ),
                       ),
@@ -1830,6 +1835,54 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             actions: _isSearchOpen
                 ? null
                 : [
+                    Consumer(
+                      builder: (context, ref, _) {
+                        final uiScale = ref.watch(uiScaleProvider);
+                        if ((uiScale - 1.0).abs() < 0.01) {
+                          return const SizedBox.shrink();
+                        }
+                        final colors = Theme.of(context).colorScheme;
+                        final resetLabel = preferencesText(
+                          l10n.locale.languageCode,
+                          'uiScaleReset',
+                        );
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: Tooltip(
+                            message: resetLabel,
+                            child: TextButton(
+                              key: const ValueKey('appbar-zoom-reset'),
+                              onPressed: () =>
+                                  ref.read(uiScaleProvider.notifier).reset(),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 36),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                backgroundColor: colors.secondaryContainer
+                                    .withValues(alpha: 0.72),
+                                foregroundColor: colors.onSecondaryContainer,
+                                shape: const StadiumBorder(),
+                              ),
+                              child: Semantics(
+                                label:
+                                    '$resetLabel (${(uiScale * 100).round()}%)',
+                                excludeSemantics: true,
+                                child: Text(
+                                  '${(uiScale * 100).round()}%',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: AppTheme.tabularFigures,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                     IconButton(
                       icon: const Icon(Icons.search_rounded),
                       tooltip: l10n.get('searchHint'),
@@ -1958,7 +2011,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       tooltip: l10n.get('settings'),
                       onPressed: _openSettings,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
                   ],
           ),
           body: ColoredBox(

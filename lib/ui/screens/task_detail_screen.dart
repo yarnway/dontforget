@@ -29,6 +29,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/planning_strings.dart';
 import '../../l10n/routine_policy_strings.dart';
 import '../widgets/planning_panel.dart';
+import '../widgets/workspace_frame.dart';
 import '../theme/app_theme.dart';
 import 'knowledge_graph_screen.dart';
 import 'settings_screen.dart';
@@ -980,6 +981,12 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
       ),
     );
 
+    final editorInset = WorkspaceFrame.horizontalInsetOf(
+      context,
+      page: true,
+      pageBaseWidth: 1040,
+      pageMaxWidth: 1040,
+    );
     final scaffold = Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
@@ -1019,11 +1026,18 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
         centerTitle: false,
         elevation: 0,
         backgroundColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          tooltip: l10n.get('cancel'),
-          onPressed: _isMutating ? null : _requestExit,
+        leadingWidth: 56 + editorInset,
+        leading: Padding(
+          padding: EdgeInsetsDirectional.only(start: editorInset),
+          child: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            tooltip: l10n.get('cancel'),
+            onPressed: _isMutating ? null : _requestExit,
+          ),
         ),
+        actionsPadding: editorInset == 0
+            ? null
+            : EdgeInsetsDirectional.only(end: editorInset),
         actions: [
           // Toggle Complete
           IconButton(
@@ -1078,64 +1092,63 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
               16,
               12 + MediaQuery.viewInsetsOf(context).bottom,
             ),
-            child: Align(
+            child: WorkspacePageFrame(
+              baseWidth: 1008,
+              maxExpandedWidth: 1008,
+              alignment: Alignment.center,
               heightFactor: 1,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1008),
-                child: Row(
-                  children: [
-                    OutlinedButton(
-                      key: const ValueKey('detail-editor-back'),
-                      onPressed: _isMutating ? null : _requestExit,
-                      child: Text(
-                        MaterialLocalizations.of(context).backButtonTooltip,
-                      ),
+              child: Row(
+                children: [
+                  OutlinedButton(
+                    key: const ValueKey('detail-editor-back'),
+                    onPressed: _isMutating ? null : _requestExit,
+                    child: Text(
+                      MaterialLocalizations.of(context).backButtonTooltip,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton.icon(
-                        icon: _isSaving
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.save_outlined, size: 18),
-                        label: Text(
-                          l10n.get('saveChanges'),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      icon: _isSaving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Icon(Icons.save_outlined, size: 18),
+                      label: Text(
+                        l10n.get('saveChanges'),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
                         ),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 14,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        key: const ValueKey('detail-save'),
-                        onPressed: _isMutating ? null : _save,
                       ),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 14,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      key: const ValueKey('detail-save'),
+                      onPressed: _isMutating ? null : _save,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
       ),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1040),
-          child: SafeArea(
+      body: WorkspacePageFrame(
+        baseWidth: 1040,
+        maxExpandedWidth: 1040,
+        child: SafeArea(
             child: AbsorbPointer(
               absorbing: _isMutating,
               child: SingleChildScrollView(
@@ -2198,7 +2211,6 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
               ),
             ),
           ),
-        ),
       ),
     );
     return PopScope(

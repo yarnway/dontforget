@@ -102,11 +102,13 @@ class _QuadrantViewState extends ConsumerState<QuadrantView> {
     }
   }
 
-  Widget _buildTaskRow(Reminder task) {
+  Widget _buildTaskRow(Reminder task, {bool showBottomDivider = false}) {
     final card = TaskCard(
       key: widget.draggable ? null : ValueKey('task-${task.id}'),
       task: task,
       referenceNow: widget.referenceNow,
+      embeddedInGroup: true,
+      showBottomDivider: showBottomDivider,
       onPlayMedia: () => _playTaskMedia(task),
     );
     if (!widget.draggable) return card;
@@ -136,7 +138,11 @@ class _QuadrantViewState extends ConsumerState<QuadrantView> {
     );
   }
 
-  Widget _taskList(AppLocalizations l10n, TaskSectionData section) {
+  Widget _taskList(
+    AppLocalizations l10n,
+    TaskSectionData section, {
+    bool shrinkWrap = false,
+  }) {
     final completed = section.completed;
     final folded = section.folded;
     final count = section.rowCount(
@@ -154,9 +160,13 @@ class _QuadrantViewState extends ConsumerState<QuadrantView> {
     return ListView.builder(
       key: PageStorageKey('quadrant-list-${widget.level}'),
       primary: false,
+      shrinkWrap: shrinkWrap,
+      physics: shrinkWrap ? const ClampingScrollPhysics() : null,
       // Four short desktop panels should not each prebuild a phone-sized
       // cache. Keep a quarter viewport ahead/behind each panel.
-      scrollCacheExtent: const ScrollCacheExtent.viewport(0.25),
+      scrollCacheExtent: shrinkWrap
+          ? null
+          : const ScrollCacheExtent.viewport(0.25),
       itemCount: count,
       findChildIndexCallback: (key) {
         if (key is! ValueKey<String>) return null;
@@ -171,13 +181,17 @@ class _QuadrantViewState extends ConsumerState<QuadrantView> {
       },
       itemBuilder: (context, index) {
         final row = rowAt(index);
-        if (row is Reminder) return _buildTaskRow(row);
+        if (row is Reminder) {
+          final hasNextTask =
+              index + 1 < count && rowAt(index + 1) is Reminder;
+          return _buildTaskRow(row, showBottomDivider: hasNextTask);
+        }
         final isCompleted = row == 'completed';
         final expanded = isCompleted ? _completedExpanded : _isQ4FoldExpanded;
         final label = isCompleted
             ? l10n.get('completed')
             : l10n.get('autoCollapsedNotice');
-        final count = isCompleted ? completed.length : folded.length;
+        final sectionCount = isCompleted ? completed.length : folded.length;
         return Semantics(
           key: ValueKey('$row-${widget.level}'),
           expanded: expanded,
@@ -197,7 +211,7 @@ class _QuadrantViewState extends ConsumerState<QuadrantView> {
                     size: 18,
                   ),
                   label: Text(
-                    '$label ($count)',
+                    '$label ($sectionCount)',
                     overflow: TextOverflow.ellipsis,
                   ),
                   style: TextButton.styleFrom(
@@ -245,6 +259,11 @@ class _QuadrantViewState extends ConsumerState<QuadrantView> {
     final active = sections.active;
     final folded = sections.folded;
     final isEmpty = sections.isEmpty;
+    final rowCount = sections.rowCount(
+      completedExpanded: _completedExpanded,
+      foldedExpanded: _isQ4FoldExpanded,
+    );
+    final hugContent = !widget.showHeader && !isEmpty && rowCount <= 12;
     final colors = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -257,7 +276,7 @@ class _QuadrantViewState extends ConsumerState<QuadrantView> {
         final isHovered = candidateData.isNotEmpty;
         // Theme already animates its color pairs together. Animating only this
         // surface again leaves an old background behind the new foreground.
-        return Container(
+        final surface = Container(
           key: ValueKey('quadrant-surface-${widget.level}'),
           decoration: BoxDecoration(
             color: isHovered
@@ -266,27 +285,48 @@ class _QuadrantViewState extends ConsumerState<QuadrantView> {
                     colors.surfaceContainerLow,
                   )
                 : colors.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isHovered
                   ? widget.bgColor
-                  : colors.outlineVariant.withValues(alpha: 0.65),
+                  : colors.outlineVariant.withValues(
+                      alpha: isDark ? 0.38 : 0.48,
+                    ),
               width: isHovered ? 2.0 : 1.0,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.028),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           padding: widget.showHeader
-              ? const EdgeInsets.all(12)
-              : const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              ? const EdgeInsets.fromLTRB(10, 10, 10, 8)
+              : const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           child: Column(
+            mainAxisSize: hugContent ? MainAxisSize.min : MainAxisSize.max,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (widget.showHeader)
+              if (widget.showHeader) ...[
                 Padding(
-                  padding: const EdgeInsets.only(left: 4, top: 2, bottom: 6),
+                  padding: const EdgeInsets.fromLTRB(6, 2, 4, 8),
                   child: Row(
                     children: [
-                      widget.titleIcon,
-                      const SizedBox(width: 6),
+                      Container(
+                        width: 28,
+                        height: 28,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: widget.bgColor.withValues(
+                            alpha: isDark ? 0.18 : 0.10,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: widget.titleIcon,
+                      ),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _getLevelTitle(l10n),
@@ -338,7 +378,7 @@ class _QuadrantViewState extends ConsumerState<QuadrantView> {
                                 ? widget.bgColor.withValues(
                                     alpha: isDark ? 0.22 : 0.12,
                                   )
-                                : colors.surfaceContainer,
+                                : colors.onSurface.withValues(alpha: 0.06),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
@@ -357,52 +397,69 @@ class _QuadrantViewState extends ConsumerState<QuadrantView> {
                     ],
                   ),
                 ),
-              Expanded(
-                child: isEmpty
-                    ? Center(
-                        child: SingleChildScrollView(
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 52,
-                                  height: 52,
-                                  decoration: BoxDecoration(
-                                    color: widget.bgColor.withValues(
-                                      alpha: isDark ? 0.16 : 0.09,
+                if (!isEmpty)
+                  Divider(
+                    height: 1,
+                    indent: 6,
+                    endIndent: 6,
+                    color: colors.outlineVariant.withValues(alpha: 0.36),
+                  ),
+              ],
+              if (hugContent)
+                Flexible(
+                  fit: FlexFit.loose,
+                  child: _taskList(l10n, sections, shrinkWrap: true),
+                )
+              else
+                Expanded(
+                  child: isEmpty
+                      ? Center(
+                          child: SingleChildScrollView(
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 52,
+                                    height: 52,
+                                    decoration: BoxDecoration(
+                                      color: widget.bgColor.withValues(
+                                        alpha: isDark ? 0.16 : 0.09,
+                                      ),
+                                      shape: BoxShape.circle,
                                     ),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    _getEmptyStateIcon(),
-                                    size: 26,
-                                    color: widget.bgColor.withValues(
-                                      alpha: isDark ? 0.85 : 0.78,
+                                    child: Icon(
+                                      _getEmptyStateIcon(),
+                                      size: 26,
+                                      color: widget.bgColor.withValues(
+                                        alpha: isDark ? 0.85 : 0.78,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  l10n.get('emptyQ${widget.level}'),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: colors.onSurfaceVariant,
-                                    fontSize: 12,
-                                    height: 1.4,
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    l10n.get('emptyQ${widget.level}'),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: colors.onSurfaceVariant,
+                                      fontSize: 12,
+                                      height: 1.4,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      )
-                    : _taskList(l10n, sections),
-              ),
+                        )
+                      : _taskList(l10n, sections),
+                ),
             ],
           ),
         );
+        return hugContent
+            ? Align(alignment: Alignment.topCenter, child: surface)
+            : surface;
       },
     );
   }

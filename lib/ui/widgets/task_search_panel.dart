@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
@@ -243,14 +244,31 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
       TaskSearchSort.newest: 'searchSortNewest',
     };
 
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: WorkspaceFrame.widthLimitOf(context)),
-        child: CustomScrollView(
-          controller: _scrollController,
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
+    final widthLimit = WorkspaceFrame.widthLimitOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final contentWidth = math.min(constraints.maxWidth, widthLimit);
+        final media = MediaQuery.of(context);
+        final textScale = media.textScaler.scale(14) / 14;
+        final maxColumns = WorkspaceFrame.taskColumnsFor(
+          contentWidth,
+          viewportHeight: media.size.height,
+          textScale: textScale,
+        );
+        final resultCols = results.length < 2
+            ? 1
+            : math.min(maxColumns, results.length);
+        final resultRowCount = resultCols <= 1
+            ? results.length
+            : (results.length + resultCols - 1) ~/ resultCols;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: widthLimit),
+            child: CustomScrollView(
+              controller: _scrollController,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
               sliver: SliverToBoxAdapter(
@@ -483,11 +501,10 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
-                      final task = results[index];
                       final inCompletedMode =
                           _filter == TaskSearchFilter.completed &&
                           _selectingCompleted;
-                      return TaskCard(
+                      Widget buildResultCard(Reminder task) => TaskCard(
                         key: ValueKey(task.id),
                         task: task,
                         referenceNow: now,
@@ -504,16 +521,44 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
                           }
                         },
                       );
+                      if (resultCols <= 1) {
+                        return buildResultCard(results[index]);
+                      }
+                      final start = index * resultCols;
+                      return Row(
+                        key: ValueKey('search-row-${results[start].id}'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (var col = 0; col < resultCols; col++) ...[
+                            if (col > 0) const SizedBox(width: 12),
+                            Expanded(
+                              child: start + col < results.length
+                                  ? buildResultCard(results[start + col])
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
+                        ],
+                      );
                     },
-                    childCount: results.length,
-                    findChildIndexCallback: (key) =>
-                        key is ValueKey<String> ? positions[key.value] : null,
+                    childCount: resultRowCount,
+                    findChildIndexCallback: (key) {
+                      if (key is! ValueKey<String>) return null;
+                      if (resultCols <= 1) return positions[key.value];
+                      if (!key.value.startsWith('search-row-')) return null;
+                      final firstId = key.value.substring('search-row-'.length);
+                      final pos = positions[firstId];
+                      return pos != null && pos % resultCols == 0
+                          ? pos ~/ resultCols
+                          : null;
+                    },
                   ),
                 ),
               ),
-          ],
-        ),
-      ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

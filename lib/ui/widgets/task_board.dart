@@ -145,6 +145,7 @@ class _TaskBoardState extends ConsumerState<TaskBoard>
     int pending,
     int selection, {
     bool singleLine = false,
+    double minHeight = 52,
   }) {
     final selected = selection == index;
     final l10n = AppLocalizations.of(context);
@@ -159,8 +160,11 @@ class _TaskBoardState extends ConsumerState<TaskBoard>
           focusNode: _categoryNodes[index],
           onPressed: () => setState(() => _manualCategory = index),
           style: TextButton.styleFrom(
-            minimumSize: const Size(0, 56),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            minimumSize: Size(0, minHeight),
+            padding: EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: minHeight < 50 ? 6 : 8,
+            ),
             // AnimatedTheme already interpolates the matching foreground and
             // surface. A second button transition would lag behind that pair.
             animationDuration: Duration.zero,
@@ -169,9 +173,11 @@ class _TaskBoardState extends ConsumerState<TaskBoard>
                 ? colors.primaryContainer
                 : colors.surfaceContainerLow,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
               side: BorderSide(
-                color: selected ? colors.primary : colors.outlineVariant,
+                color: selected
+                    ? colors.primary.withValues(alpha: 0.72)
+                    : colors.outlineVariant.withValues(alpha: 0.48),
               ),
             ),
           ),
@@ -257,17 +263,41 @@ class _TaskBoardState extends ConsumerState<TaskBoard>
           onPlayMedia: widget.onPlayMedia,
         );
         if (compact) {
+          final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final singleRowExpanded =
+              constraints.maxHeight < 420 &&
+              constraints.maxWidth >= 600 &&
+              textScale <= 1.3;
           return Padding(
             padding: constraints.maxHeight < 320
                 ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4)
-                : const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                : const EdgeInsets.fromLTRB(12, 6, 12, 10),
             child: _ShortBoardViewport(
               height: constraints.maxHeight,
               child: Column(
                 key: const ValueKey('compact-task-board'),
                 children: [
                   FocusTraversalGroup(
-                    child: constraints.maxHeight < 320
+                    child: singleRowExpanded
+                        ? Row(
+                            key: const ValueKey('short-category-picker'),
+                            children: [
+                              for (var index = 0; index < 4; index++) ...[
+                                if (index > 0) const SizedBox(width: 8),
+                                Expanded(
+                                  child: _categoryButton(
+                                    context,
+                                    index,
+                                    pending[index],
+                                    selection,
+                                    singleLine: true,
+                                    minHeight: 44,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          )
+                        : constraints.maxHeight < 320
                         ? SingleChildScrollView(
                             key: const ValueKey('short-category-picker'),
                             scrollDirection: Axis.horizontal,
@@ -283,6 +313,7 @@ class _TaskBoardState extends ConsumerState<TaskBoard>
                                       pending[index],
                                       selection,
                                       singleLine: true,
+                                      minHeight: 46,
                                     ),
                                   ),
                                 ],
@@ -318,7 +349,7 @@ class _TaskBoardState extends ConsumerState<TaskBoard>
                             ],
                           ),
                   ),
-                  SizedBox(height: constraints.maxHeight < 320 ? 6 : 12),
+                  SizedBox(height: constraints.maxHeight < 320 ? 6 : 10),
                   Expanded(
                     child: panel(
                       selection,
@@ -331,18 +362,37 @@ class _TaskBoardState extends ConsumerState<TaskBoard>
             ),
           );
         }
+        final gutter = constraints.maxWidth >= 1280 ? 16.0 : 12.0;
+        final fourColumnKanban =
+            constraints.maxWidth >= 1760 &&
+            constraints.maxHeight >= 360 &&
+            constraints.maxWidth >= constraints.maxHeight * 1.65;
+        if (fourColumnKanban) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Row(
+              key: const ValueKey('expanded-task-board'),
+              children: [
+                for (var col = 0; col < 4; col++) ...[
+                  if (col > 0) SizedBox(width: gutter),
+                  Expanded(child: panel(col)),
+                ],
+              ],
+            ),
+          );
+        }
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
           child: Column(
             key: const ValueKey('expanded-task-board'),
             children: [
               for (var row = 0; row < 2; row++) ...[
-                if (row > 0) const SizedBox(height: 12),
+                if (row > 0) SizedBox(height: gutter),
                 Expanded(
                   child: Row(
                     children: [
                       Expanded(child: panel(row * 2)),
-                      const SizedBox(width: 12),
+                      SizedBox(width: gutter),
                       Expanded(child: panel(row * 2 + 1)),
                     ],
                   ),

@@ -12,6 +12,7 @@ import '../../providers/task_statistics_provider.dart';
 import '../../services/recovery/runtime_gate.dart';
 import '../theme/app_theme.dart';
 import '../widgets/inline_feedback.dart';
+import '../widgets/workspace_frame.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({
@@ -115,14 +116,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         : const Duration(milliseconds: 240);
 
     final body = SafeArea(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1120),
-          child: ListView(
-            key: const PageStorageKey('dashboard-scroll'),
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-            children: [
+      child: WorkspacePageFrame(
+        baseWidth: 1120,
+        maxExpandedWidth: 1760,
+        child: ListView(
+          key: const PageStorageKey('dashboard-scroll'),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          children: [
               Text(
                 l10n.get('dashboardOverview'),
                 style: theme.textTheme.headlineSmall?.copyWith(
@@ -299,8 +299,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   },
                 ),
               ],
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -314,8 +313,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         body: body,
       );
     }
+    final pageInset = WorkspaceFrame.horizontalInsetOf(
+      context,
+      page: true,
+      pageBaseWidth: 1120,
+      pageMaxWidth: 1760,
+    );
+    final canPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.get('dashboardTitle'))),
+      appBar: AppBar(
+        leadingWidth: canPop ? 56 + pageInset : null,
+        leading: canPop
+            ? Padding(
+                padding: EdgeInsetsDirectional.only(start: pageInset),
+                child: const BackButton(),
+              )
+            : null,
+        titleSpacing: canPop ? null : NavigationToolbar.kMiddleSpacing + pageInset,
+        title: Text(l10n.get('dashboardTitle')),
+      ),
       body: body,
     );
   }

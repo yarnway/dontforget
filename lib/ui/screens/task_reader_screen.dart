@@ -172,6 +172,13 @@ class _TaskReaderState extends ConsumerState<TaskDetailScreen> {
         !task.isCompleted &&
         ((task.triggerTime != null && task.triggerTime!.isBefore(now)) ||
             (task.eventTime != null && task.eventTime!.isBefore(now)));
+    final readerInset = WorkspaceFrame.horizontalInsetOf(
+      context,
+      page: true,
+      pageBaseWidth: 880,
+      pageMaxWidth: 1480,
+    );
+    final canPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () {
@@ -186,6 +193,19 @@ class _TaskReaderState extends ConsumerState<TaskDetailScreen> {
           key: const ValueKey('task-detail-reader'),
           appBar: AppBar(
             centerTitle: false,
+            leadingWidth: canPop ? 56 + readerInset : null,
+            leading: canPop
+                ? Padding(
+                    padding: EdgeInsetsDirectional.only(start: readerInset),
+                    child: const BackButton(),
+                  )
+                : null,
+            titleSpacing: canPop
+                ? null
+                : NavigationToolbar.kMiddleSpacing + readerInset,
+            actionsPadding: readerInset == 0
+                ? null
+                : EdgeInsetsDirectional.only(end: readerInset),
             title: Text(loc.get('taskDetailTitle')),
             actions: [
               IconButton(
@@ -209,24 +229,24 @@ class _TaskReaderState extends ConsumerState<TaskDetailScreen> {
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Align(
+                child: WorkspacePageFrame(
+                  baseWidth: 848,
+                  maxExpandedWidth: 1448,
+                  alignment: Alignment.center,
                   heightFactor: 1,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 768),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        key: const ValueKey('task-detail-modify'),
-                        onPressed:
-                            !_current ||
-                                _openingEditor ||
-                                latest == null ||
-                                !latest.isVisible
-                            ? null
-                            : _edit,
-                        icon: const Icon(Icons.edit_outlined),
-                        label: Text(loc.get('modifyTask')),
-                      ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      key: const ValueKey('task-detail-modify'),
+                      onPressed:
+                          !_current ||
+                              _openingEditor ||
+                              latest == null ||
+                              !latest.isVisible
+                          ? null
+                          : _edit,
+                      icon: const Icon(Icons.edit_outlined),
+                      label: Text(loc.get('modifyTask')),
                     ),
                   ),
                 ),
@@ -236,14 +256,13 @@ class _TaskReaderState extends ConsumerState<TaskDetailScreen> {
           body: SafeArea(
             top: false,
             bottom: false,
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: ListView(
-                  key: const ValueKey('task-detail-reader-list'),
-                  padding: const EdgeInsets.all(16),
-                  children: [
+            child: WorkspacePageFrame(
+              baseWidth: 880,
+              maxExpandedWidth: 1480,
+              child: ListView(
+                key: const ValueKey('task-detail-reader-list'),
+                padding: const EdgeInsets.all(16),
+                children: [
                     _card(
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -667,8 +686,7 @@ class _TaskReaderState extends ConsumerState<TaskDetailScreen> {
                           ],
                         ),
                       ),
-                  ],
-                ),
+                ],
               ),
             ),
           ),

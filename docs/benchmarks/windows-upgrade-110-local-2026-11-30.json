@@ -1,0 +1,69 @@
+{
+  "timestamp_utc": "2026-11-30T09:57:42Z",
+  "package_origin": "local-candidate",
+  "base_commit": "6f115654e1a3b0427b41b60d6e9775db32198f85",
+  "candidate_distribution": "local fixed-SDK package (Flutter 3.44.9) — v1.8.25+110 (mobile hides UI scale hint; desktop retains Ctrl+wheel/+/-/0 hint)",
+  "version_before": "1.8.25.109",
+  "version_after": "1.8.25.110",
+  "setup_file": "DontForget_Setup_v1.8.25.exe",
+  "setup_bytes": 13504133,
+  "setup_sha256": "6c28899f047076622eef10a2921f581eac96e9e11a9dfff6250fbb856e00b013",
+  "portable_file": "DontForget_Windows_Portable_v1.8.25.zip",
+  "portable_bytes": 15901730,
+  "portable_sha256": "5438e831dc1d8fb2a1f9e0e81080d7afb73b0149624c7e3a0dced85d128777d8",
+  "backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-backup-b110-uizoom-20261130-175732",
+  "running_at_install_pid": 32964,
+  "force_close_allowed": false,
+  "graceful_release_logged": true,
+  "restart_manager_locking_apps": 0,
+  "installer_exit": 0,
+  "old_pid_exited": true,
+  "payload_files_identical": 27,
+  "expected_payload_files": 27,
+  "installed_exe_sha256": "569080aedbdde241858e5e0e1e318bfff2d604c39fb335f51245f023c2d4a687",
+  "installed_appso_sha256": "893db555537199116cf553edaafce90fbc5473971fab2372a43fd16c3ecce882",
+  "after_install": {
+    "schema": 17,
+    "integrity_check": "ok",
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "tables_sha256": "4d0eb43718bc2d0d2ec0ea72352855a01eae8500b2fdb12265573054f38f63ca",
+    "reminders_sha256": "01284a4da3b0f94311c2446557ba2fa63b987e62770a9be296ae629173ec2731",
+    "media_sha256": "4f26812af8dbf6bed4c85b848296731f50866f0dcaaa9e71fc5feac9c34fc85c",
+    "settings_sha256": "f90ca17f427c6e1b78eb64c5426e487cf40a79dcfffd47fdb50a068a1f9c02e3",
+    "document_attachment_count": 4,
+    "attachment_sha256_map": {
+      "audio_281e6dc2-00af-4676-8f55-ce9999446a50.m4a": "9897f65ee4ce82d80e5663eaefffb36e0b42aaa039138a4685dff32acbdac6e1",
+      "audio_c013f802-7be5-4e28-9ce0-cbdccfe1972d.m4a": "d9e84536a4e136193817551bb13175ea9b76d05e6d159f23a69f5e08a2e93b13",
+      "audio_20737e01-2f03-42be-ad01-73974076a800.m4a": "d35d7d15754eb86bc1f48438a9e2b7bae7f6ff60469f880a7acadb8415c4cffd",
+      "audio_f5a09534-620e-4f01-a730-336fc4854cba.m4a": "00847b1e92dce7962532fb1b501ec0526089768df0fb50fc18216a6fdc6790bc"
+    }
+  },
+  "dpapi_file_bytes": 742,
+  "dpapi_file_sha256": "a6aa809fda900a2baf9a8c077cb3c30dd9bdbee4ee98f33bfe69aed9c7a94108",
+  "reopen_pid": 32896,
+  "reopen_via": "explorer.exe",
+  "after_reopen": {
+    "schema": 17,
+    "integrity_check": "ok",
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "tables_sha256": "4d0eb43718bc2d0d2ec0ea72352855a01eae8500b2fdb12265573054f38f63ca",
+    "reminders_sha256": "01284a4da3b0f94311c2446557ba2fa63b987e62770a9be296ae629173ec2731",
+    "media_sha256": "4f26812af8dbf6bed4c85b848296731f50866f0dcaaa9e71fc5feac9c34fc85c",
+    "settings_sha256": "f90ca17f427c6e1b78eb64c5426e487cf40a79dcfffd47fdb50a068a1f9c02e3",
+    "document_attachment_count": 4,
+    "attachment_sha256_map": {
+      "audio_281e6dc2-00af-4676-8f55-ce9999446a50.m4a": "9897f65ee4ce82d80e5663eaefffb36e0b42aaa039138a4685dff32acbdac6e1",
+      "audio_c013f802-7be5-4e28-9ce0-cbdccfe1972d.m4a": "d9e84536a4e136193817551bb13175ea9b76d05e6d159f23a69f5e08a2e93b13",
+      "audio_20737e01-2f03-42be-ad01-73974076a800.m4a": "d35d7d15754eb86bc1f48438a9e2b7bae7f6ff60469f880a7acadb8415c4cffd",
+      "audio_f5a09534-620e-4f01-a730-336fc4854cba.m4a": "00847b1e92dce7962532fb1b501ec0526089768df0fb50fc18216a6fdc6790bc"
+    }
+  }
+}

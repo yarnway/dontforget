@@ -18,6 +18,7 @@ import '../screens/shared_text_inbox_screen.dart';
 import '../../l10n/shared_text_strings.dart';
 import 'editable_text_menu.dart';
 import 'external_backup_references_dialog.dart';
+import 'workspace_frame.dart';
 
 final contentCleanupServiceProvider = Provider<Future<ContentCleanupService>>((
   ref,
@@ -291,12 +292,10 @@ class _ContentManagementPanelState
     final selectedBytes = (_inventory?.entries ?? <ContentCleanupEntry>[])
         .where((e) => _selected.contains(e.key))
         .fold<int>(0, (n, e) => n + e.bytes);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1040),
-        child: Column(
-          children: [
+    return WorkspacePageFrame(
+      baseWidth: 1040,
+      child: Column(
+        children: [
             ConstrainedBox(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.sizeOf(context).height * .48,
@@ -658,7 +657,6 @@ class _ContentManagementPanelState
             ),
           ],
         ),
-      ),
     );
   }
 }

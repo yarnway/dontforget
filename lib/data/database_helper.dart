@@ -80,6 +80,37 @@ class DatabaseHelper {
   /// Device geometry is outside the business DB and its backups. Keep each
   /// operation admitted until file I/O finishes, so maintenance and shutdown
   /// drain it before releasing process ownership. No SQL/schema migration.
+  bool get hasAcquiredOwnership => _ownershipLock != null;
+
+  double? tryReadUiScaleSync() {
+    if (_accessState != _AccessState.ready || _ownershipLock == null) {
+      return null;
+    }
+    try {
+      final store = _deviceWindowPreferences ??= DeviceWindowPreferencesStore(
+        _ownershipLock!,
+      );
+      return store.readUiScaleSync();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool tryWriteUiScaleSync(double scale) {
+    if (_accessState != _AccessState.ready || _ownershipLock == null) {
+      return false;
+    }
+    try {
+      final store = _deviceWindowPreferences ??= DeviceWindowPreferencesStore(
+        _ownershipLock!,
+      );
+      store.writeUiScaleSync(scale);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<T> withDeviceWindowPreferences<T>(
     Future<T> Function(DeviceWindowPreferencesStore) action,
   ) => runOperation(captureGeneration(), () async {

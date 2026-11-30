@@ -12,6 +12,7 @@ import '../theme/app_theme.dart';
 import '../widgets/editable_text_menu.dart';
 import '../widgets/ime_composition_guard.dart';
 import '../widgets/knowledge_graph_view.dart';
+import '../widgets/workspace_frame.dart';
 import 'task_detail_screen.dart';
 
 /// A bounded graph page plus a virtualized list for the complete result set.
@@ -311,13 +312,10 @@ class _KnowledgeGraphScreenState extends ConsumerState<KnowledgeGraphScreen> {
                       ),
                     )
                   : _listMode
-                  ? Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: AppTheme.workspaceMaxWidth,
-                        ),
-                        child: ListView.builder(
-                          itemCount: _filtered.length,
+                  ? WorkspacePageFrame(
+                      baseWidth: AppTheme.workspaceMaxWidth,
+                      child: ListView.builder(
+                        itemCount: _filtered.length,
                           itemBuilder: (context, index) {
                             final task = _filtered[index];
                             final qColor = AppTheme.quadrantColor(
@@ -370,8 +368,7 @@ class _KnowledgeGraphScreenState extends ConsumerState<KnowledgeGraphScreen> {
                               trailing: const Icon(Icons.chevron_right),
                               onTap: () => _open(task),
                             );
-                          },
-                        ),
+                        },
                       ),
                     )
                   : LayoutBuilder(

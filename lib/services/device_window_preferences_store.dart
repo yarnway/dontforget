@@ -15,6 +15,7 @@ final class DeviceWindowPreferencesStore {
   static const fileName = 'device-window-preferences.json';
   static const maxFileBytes = 4096;
   static const shortcutFileName = 'device-capture-shortcut.json';
+  static const uiScaleFileName = 'device-ui-scale.json';
   final StorageDirectoryLease _lease;
   Future<void> _tail = Future<void>.value();
 
@@ -65,6 +66,48 @@ final class DeviceWindowPreferencesStore {
       if (await temporary.exists()) await temporary.delete();
     }
   }
+
+  double readUiScaleSync() {
+    _lease.checkHeld();
+    final file = File(p.join(_lease.directory.path, uiScaleFileName));
+    final type = FileSystemEntity.typeSync(file.path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return 1.0;
+    if (type != FileSystemEntityType.file) return 1.0;
+    try {
+      if (file.lengthSync() > maxFileBytes) return 1.0;
+      final value = jsonDecode(file.readAsStringSync());
+      if (value is Map && value['version'] == 1 && value['scale'] is num) {
+        final raw = (value['scale'] as num).toDouble();
+        if (raw.isFinite) return raw.clamp(0.80, 1.50);
+      }
+    } catch (_) {}
+    return 1.0;
+  }
+
+  void writeUiScaleSync(double scale) {
+    _lease.checkHeld();
+    final clamped = (scale.clamp(0.80, 1.50) * 100).round() / 100.0;
+    final file = File(p.join(_lease.directory.path, uiScaleFileName));
+    final temporary = File('${file.path}.${const Uuid().v4()}.tmp');
+    try {
+      temporary.writeAsStringSync(
+        jsonEncode({'version': 1, 'scale': clamped}),
+        flush: true,
+      );
+      _lease.checkHeld();
+      temporary.renameSync(file.path);
+    } finally {
+      if (temporary.existsSync()) {
+        try {
+          temporary.deleteSync();
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<double> readUiScale() async => readUiScaleSync();
+
+  Future<void> writeUiScale(double scale) async => writeUiScaleSync(scale);
 
   Future<Map<String, dynamic>?> _readDocument() async {
     _lease.checkHeld();

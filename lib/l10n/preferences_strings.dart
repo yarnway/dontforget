@@ -32,6 +32,15 @@ String preferencesText(String language, String key) {
       'Manage tasks and original attachments',
       'タスクと元の添付ファイルを管理',
     ],
+    'uiScale': ['界面缩放', 'Display scale', '表示倍率'],
+    'uiScaleDesktopHint': [
+      '支持 Ctrl + 滚轮 或 Ctrl + +/-/0',
+      'Supports Ctrl + wheel or Ctrl + +/-/0',
+      'Ctrl + ホイール または Ctrl + +/-/0 に対応',
+    ],
+    'uiScaleOut': ['缩小界面', 'Zoom out', '縮小'],
+    'uiScaleIn': ['放大界面', 'Zoom in', '拡大'],
+    'uiScaleReset': ['重置缩放 (100%)', 'Reset zoom (100%)', '表示倍率をリセット (100%)'],
     'conflict': [
       '设置已在其他页面更改。当前输入已保留，请重新打开后编辑。',
       'Settings changed elsewhere. Your input is kept. Reopen Settings to edit.',

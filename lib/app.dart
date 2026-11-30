@@ -4,12 +4,15 @@ import 'ui/widgets/editor_keyboard_actions.dart';
 import 'ui/widgets/focused_text_commands.dart';
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'providers/providers.dart';
+import 'providers/ui_scale_provider.dart';
 import 'providers/home_controller.dart';
 import 'providers/recovery_coordinator.dart';
 import 'data/database_helper.dart';
@@ -126,6 +129,7 @@ class _MyAppState extends ConsumerState<MyApp>
     super.initState();
     _notifications = ref.read(notificationServiceProvider);
     _notifications.attachNotificationActionReceiver();
+    unawaited(ref.read(uiScaleProvider.notifier).ensureLoaded());
     _recovery = ref.read(recoveryCoordinatorProvider);
     _actionRuntimeGate = ref.read(runtimeRecoveryGateProvider);
     _openSharedCommand = _openSharedInbox;
@@ -1111,15 +1115,24 @@ class _MyAppState extends ConsumerState<MyApp>
     _handleWindowMaximizeChanged(false);
   }
 
+  int _windowBoundsEpoch = 0;
+
   void _handleWindowBoundsChanged() {
     try {
-      windowManager
-          .isMaximized()
-          .then((isMax) {
-            if (!isMax) {
+      final epoch = ++_windowBoundsEpoch;
+      Future.wait<bool>([
+            windowManager.isMaximized(),
+            windowManager.isMinimized(),
+          ])
+          .then((states) {
+            if (!mounted || epoch != _windowBoundsEpoch) return;
+            final isMax = states[0];
+            final isMin = states[1];
+            if (!isMax && !isMin) {
               windowManager
                   .getBounds()
                   .then((bounds) {
+                    if (!mounted || epoch != _windowBoundsEpoch) return;
                     DesktopWindowService.recordBoundsChanged(
                       dbHelper: DatabaseHelper.instance,
                       bounds: bounds,
@@ -1134,6 +1147,7 @@ class _MyAppState extends ConsumerState<MyApp>
 
   void _handleWindowMaximizeChanged(bool isMaximized) {
     try {
+      ++_windowBoundsEpoch;
       DesktopWindowService.recordMaximizeChanged(
         dbHelper: DatabaseHelper.instance,
         isMaximized: isMaximized,
@@ -1216,12 +1230,61 @@ class _MyAppState extends ConsumerState<MyApp>
   Future<bool> didPopRoute() async =>
       ref.read(recoveryCoordinatorProvider).state.phase != RecoveryPhase.idle;
 
+  KeyEventResult _handleZoomKeyEvent(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    final primaryModifier =
+        keyboard.isControlPressed ||
+        (defaultTargetPlatform == TargetPlatform.macOS &&
+            keyboard.isMetaPressed);
+    if (!primaryModifier || keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.equal ||
+        key == LogicalKeyboardKey.add ||
+        key == LogicalKeyboardKey.numpadAdd) {
+      unawaited(ref.read(uiScaleProvider.notifier).step(1));
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.numpadSubtract) {
+      unawaited(ref.read(uiScaleProvider.notifier).step(-1));
+      return KeyEventResult.handled;
+    }
+    if (!keyboard.isShiftPressed &&
+        (key == LogicalKeyboardKey.digit0 ||
+            key == LogicalKeyboardKey.numpad0)) {
+      unawaited(ref.read(uiScaleProvider.notifier).reset());
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+    final keyboard = HardwareKeyboard.instance;
+    final primaryModifier =
+        keyboard.isControlPressed ||
+        (defaultTargetPlatform == TargetPlatform.macOS &&
+            keyboard.isMetaPressed);
+    if (!primaryModifier || keyboard.isAltPressed) return;
+    unawaited(
+      ref
+          .read(uiScaleProvider.notifier)
+          .step(event.scrollDelta.dy < 0 ? 1 : -1),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(
       workspaceDraftsProvider.select(SharedTextInbox.count),
       (_, _) => _scheduleSharedTexts(),
     );
+    final uiScale = ref.watch(uiScaleProvider);
     final displaySettings = ref.watch(
       settingsProvider.select(
         (s) => (language: s.language, appearance: s.appearance),
@@ -1279,7 +1342,7 @@ class _MyAppState extends ConsumerState<MyApp>
             if (mounted && _sharedInboxWanted) _openSharedInbox();
           });
         }
-        return InlineFeedback(
+        Widget content = InlineFeedback(
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -1301,6 +1364,28 @@ class _MyAppState extends ConsumerState<MyApp>
                   onExit: () {},
                 ),
             ],
+          ),
+        );
+        if ((uiScale - 1.0).abs() >= 0.005) {
+          final media = MediaQuery.of(context);
+          final baseScale = media.textScaler.scale(14.0) / 14.0;
+          content = MediaQuery(
+            data: media.copyWith(
+              textScaler: TextScaler.linear(
+                (baseScale * uiScale).clamp(0.75, 2.40),
+              ),
+            ),
+            child: content,
+          );
+        }
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerSignal: _handlePointerSignal,
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: _handleZoomKeyEvent,
+            child: content,
           ),
         );
       },

@@ -261,16 +261,14 @@ class _AboutScreenState extends ConsumerState<AboutScreen> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: Image.asset(
-                              'assets/app_icon.png',
-                              width: 56,
-                              height: 56,
-                              cacheWidth: 168,
-                              cacheHeight: 168,
-                              excludeFromSemantics: true,
-                            ),
+                          Image.asset(
+                            'assets/app_icon.png',
+                            width: 56,
+                            height: 56,
+                            cacheWidth: 168,
+                            cacheHeight: 168,
+                            filterQuality: FilterQuality.medium,
+                            excludeFromSemantics: true,
                           ),
                           const SizedBox(width: 16),
                           Expanded(

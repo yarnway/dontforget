@@ -13,6 +13,7 @@ import '../widgets/notification_diagnostics_panel.dart';
 import '../widgets/credential_status_panel.dart';
 import '../widgets/portable_backup_panel.dart';
 import '../widgets/content_management_panel.dart';
+import '../widgets/workspace_frame.dart';
 import '../../l10n/content_management_strings.dart';
 import '../../l10n/data_protection_strings.dart';
 import '../../services/notification_diagnostics_service.dart';
@@ -579,6 +580,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
+    final settingsInset = WorkspaceFrame.horizontalInsetOf(
+      context,
+      page: true,
+      pageBaseWidth: 880,
+      pageMaxWidth: 1480,
+    );
     return UnsavedEditorScope(
       dirty: _dirty,
       busy:
@@ -590,7 +597,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (context, save, exit) => Scaffold(
         extendBodyBehindAppBar: false,
         appBar: AppBar(
-          leading: BackButton(onPressed: exit),
+          leadingWidth: 56 + settingsInset,
+          leading: Padding(
+            padding: EdgeInsetsDirectional.only(start: settingsInset),
+            child: BackButton(onPressed: exit),
+          ),
           title: Text(
             widget.area == null
                 ? l10n.get('settings')
@@ -615,47 +626,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 child: SafeArea(
                   top: false,
-                  child: Center(
+                  child: WorkspacePageFrame(
+                    baseWidth: 880,
+                    maxExpandedWidth: 1480,
+                    alignment: Alignment.center,
                     heightFactor: 1,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 840),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          16,
-                          12,
-                          16,
-                          12 + MediaQuery.viewInsetsOf(context).bottom,
-                        ),
-                        child: Row(
-                          children: [
-                            if (widget.area == null)
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: _isBackingUp ? null : _backupNow,
-                                  icon: const Icon(
-                                    Icons.backup_outlined,
-                                    size: 18,
-                                  ),
-                                  label: Text(
-                                    l10n.get('backupNow'),
-                                    textAlign: TextAlign.center,
-                                  ),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        12,
+                        16,
+                        12 + MediaQuery.viewInsetsOf(context).bottom,
+                      ),
+                      child: Row(
+                        children: [
+                          if (widget.area == null)
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _isBackingUp ? null : _backupNow,
+                                icon: const Icon(
+                                  Icons.backup_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  l10n.get('backupNow'),
+                                  textAlign: TextAlign.center,
                                 ),
                               ),
-                            if (widget.area == null) const SizedBox(width: 12),
-                            Expanded(
-                              child: FilledButton(
-                                onPressed:
-                                    !_ready ||
-                                        _isSaving ||
-                                        (widget.area != null && !_dirty)
-                                    ? null
-                                    : save,
-                                child: Text(l10n.get('save')),
-                              ),
                             ),
-                          ],
-                        ),
+                          if (widget.area == null) const SizedBox(width: 12),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed:
+                                  !_ready ||
+                                      _isSaving ||
+                                      (widget.area != null && !_dirty)
+                                  ? null
+                                  : save,
+                              child: Text(l10n.get('save')),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -664,15 +675,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         body: ColoredBox(
           color: Theme.of(context).colorScheme.surface,
           child: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 840),
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  children: [
+            child: WorkspacePageFrame(
+              baseWidth: 880,
+              maxExpandedWidth: 1480,
+              child: ListView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                children: [
                     if (!_ready && _loadError == null)
                       LinearProgressIndicator(
                         semanticsLabel: l10n.get('loading'),
@@ -1283,7 +1294,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
         ),
-      ),
     );
   }
 }

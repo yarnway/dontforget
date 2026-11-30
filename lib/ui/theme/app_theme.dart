@@ -38,24 +38,29 @@ abstract final class AppTheme {
 
   static ThemeData _build(Brightness brightness) {
     final dark = brightness == Brightness.dark;
+    // Porcelain-Mist & Ocean-Jade (Light) / Velvet Obsidian-Jade (Dark):
+    // relies on calm tonal surface separation and soft hairlines rather than harsh wireframes.
     final colors = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF326E6C),
+      seedColor: const Color(0xFF28696B),
       brightness: brightness,
-      primary: dark ? const Color(0xFF83D3C9) : const Color(0xFF226B67),
-      surface: dark ? const Color(0xFF121A1B) : const Color(0xFFF1F5F4),
+      primary: dark ? const Color(0xFF7ED6CC) : const Color(0xFF1E6668),
+      surface: dark ? const Color(0xFF0F1517) : const Color(0xFFF3F6F8),
       surfaceContainerLowest: dark
-          ? const Color(0xFF0E1516)
-          : const Color(0xFFF6F9F8),
-      surfaceContainerLow: dark ? const Color(0xFF182223) : Colors.white,
+          ? const Color(0xFF0B1012)
+          : const Color(0xFFF8FAFC),
+      surfaceContainerLow: dark ? const Color(0xFF172023) : Colors.white,
       surfaceContainer: dark
-          ? const Color(0xFF202C2D)
-          : const Color(0xFFEAF1EF),
+          ? const Color(0xFF1E2A2E)
+          : const Color(0xFFECF2F5),
       surfaceContainerHigh: dark
-          ? const Color(0xFF283536)
-          : const Color(0xFFE2ECE9),
+          ? const Color(0xFF253338)
+          : const Color(0xFFE3ECEF),
       surfaceContainerHighest: dark
-          ? const Color(0xFF314041)
-          : const Color(0xFFD9E5E2),
+          ? const Color(0xFF2E3E44)
+          : const Color(0xFFD8E4E8),
+    );
+    final subtleBorder = colors.outlineVariant.withValues(
+      alpha: dark ? 0.36 : 0.46,
     );
     return ThemeData(
       useMaterial3: true,
@@ -79,7 +84,7 @@ abstract final class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.6)),
+          side: BorderSide(color: subtleBorder),
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -87,68 +92,97 @@ abstract final class AppTheme {
         backgroundColor: colors.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.7)),
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: dark ? 0.45 : 0.55),
+          ),
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        elevation: 3,
+        elevation: 6,
+        shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.12),
         color: colors.surfaceContainer,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.7)),
+          side: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: dark ? 0.45 : 0.55),
+          ),
         ),
       ),
       chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.75)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        side: BorderSide(
+          color: colors.outlineVariant.withValues(alpha: dark ? 0.34 : 0.44),
+        ),
         selectedColor: colors.secondaryContainer,
         backgroundColor: colors.surfaceContainerLow,
-        labelStyle: TextStyle(color: colors.onSurface),
+        labelStyle: TextStyle(
+          color: colors.onSurface,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
         secondaryLabelStyle: TextStyle(
           color: colors.onSecondaryContainer,
-          fontWeight: FontWeight.w600,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colors.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
       ),
       tooltipTheme: TooltipThemeData(
-        waitDuration: const Duration(milliseconds: 500),
+        waitDuration: const Duration(milliseconds: 450),
         decoration: BoxDecoration(
           color: colors.inverseSurface,
           borderRadius: BorderRadius.circular(8),
         ),
         textStyle: TextStyle(color: colors.onInverseSurface, fontSize: 12),
       ),
-      dividerTheme: DividerThemeData(color: colors.outlineVariant),
+      dividerTheme: DividerThemeData(
+        color: colors.outlineVariant.withValues(alpha: dark ? 0.38 : 0.48),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colors.surfaceContainerLow,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colors.outlineVariant),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: dark ? 0.42 : 0.55),
+          ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: colors.primary, width: 1.6),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          side: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: dark ? 0.48 : 0.62),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
       ),
     );
   }

@@ -10,6 +10,7 @@ import '../../services/word_archive_cleanup_service.dart';
 import '../../services/recovery/runtime_gate.dart';
 import '../formatters/local_date_time.dart';
 import '../widgets/inline_feedback.dart';
+import '../widgets/workspace_frame.dart';
 
 class WordArchiveScreen extends ConsumerStatefulWidget {
   const WordArchiveScreen({super.key});
@@ -156,8 +157,25 @@ class _WordArchiveScreenState extends ConsumerState<WordArchiveScreen> {
     }
     final all = _entries;
     final visible = all?.where((e) => e.matches(_search.text)).toList();
+    final pageInset = WorkspaceFrame.horizontalInsetOf(
+      context,
+      page: true,
+      pageBaseWidth: 1040,
+    );
+    final canPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
     return Scaffold(
       appBar: AppBar(
+        leadingWidth: canPop ? 56 + pageInset : null,
+        leading: canPop
+            ? Padding(
+                padding: EdgeInsetsDirectional.only(start: pageInset),
+                child: const BackButton(),
+              )
+            : null,
+        titleSpacing: canPop ? null : NavigationToolbar.kMiddleSpacing + pageInset,
+        actionsPadding: pageInset == 0
+            ? null
+            : EdgeInsetsDirectional.only(end: pageInset),
         title: Text(t('wordArchive')),
         actions: [
           IconButton(
@@ -171,13 +189,11 @@ class _WordArchiveScreenState extends ConsumerState<WordArchiveScreen> {
         ],
       ),
       body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1040),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+        child: WorkspacePageFrame(
+          baseWidth: 1040,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                   child: TextField(
@@ -281,7 +297,6 @@ class _WordArchiveScreenState extends ConsumerState<WordArchiveScreen> {
               ],
             ),
           ),
-        ),
       ),
     );
   }

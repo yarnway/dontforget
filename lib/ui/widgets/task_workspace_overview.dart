@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
@@ -55,6 +56,10 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
   List<Object> _cachedRows = const [];
   Map<String, int> _cachedRowIndexByTaskId = const {};
   Map<String, int> _cachedCompletedIndexByTaskId = const {};
+  List<Object>? _cachedGridSourceRows;
+  int? _cachedGridMaxColumns;
+  List<Object> _cachedGridEntries = const [];
+  Map<String, int> _cachedGridIndexByKey = const {};
   int _cachedCompletedCount = 0;
   int _cachedTodayCount = 0;
   int _cachedFutureCount = 0;
@@ -243,6 +248,59 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
     _cachedTodayCount = todayCount;
     _cachedFutureCount = futureCount;
     _cachedActiveAllCount = tasks.length;
+  }
+
+  ({List<Object> entries, Map<String, int> indexByKey}) _ensureGridRows(
+    List<Object> rows,
+    int maxColumns,
+  ) {
+    if (maxColumns <= 1) {
+      return (entries: rows, indexByKey: _cachedRowIndexByTaskId);
+    }
+    if (identical(_cachedGridSourceRows, rows) &&
+        _cachedGridMaxColumns == maxColumns) {
+      return (entries: _cachedGridEntries, indexByKey: _cachedGridIndexByKey);
+    }
+    final entries = <Object>[];
+    final indexByKey = <String, int>{};
+    var cursor = 0;
+    while (cursor < rows.length) {
+      final item = rows[cursor];
+      if (item is! Reminder) {
+        entries.add(item);
+        cursor++;
+        continue;
+      }
+      var end = cursor + 1;
+      while (end < rows.length && rows[end] is Reminder) {
+        end++;
+      }
+      final runLength = end - cursor;
+      final runCols = math.min(maxColumns, runLength);
+      if (runCols <= 1) {
+        for (var j = cursor; j < end; j++) {
+          final reminder = rows[j] as Reminder;
+          indexByKey[reminder.id] = entries.length;
+          entries.add(reminder);
+        }
+      } else {
+        for (var j = cursor; j < end; j += runCols) {
+          final sliceEnd = math.min(j + runCols, end);
+          final chunk = <Reminder>[
+            for (var k = j; k < sliceEnd; k++) rows[k] as Reminder,
+          ];
+          final rowKey = 'grid-row-${chunk.first.id}';
+          indexByKey[rowKey] = entries.length;
+          entries.add((rowKey: rowKey, cols: runCols, tasks: chunk));
+        }
+      }
+      cursor = end;
+    }
+    _cachedGridSourceRows = rows;
+    _cachedGridMaxColumns = maxColumns;
+    _cachedGridEntries = entries;
+    _cachedGridIndexByKey = indexByKey;
+    return (entries: entries, indexByKey: indexByKey);
   }
   @override
   void initState() {
@@ -454,6 +512,25 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxHeight < 96) return const SizedBox.shrink();
+        final contentWidth = math.min(
+          constraints.maxWidth,
+          frameConstraints.maxWidth,
+        );
+        final media = MediaQuery.of(context);
+        final textScale = media.textScaler.scale(14) / 14;
+        final maxColumns = WorkspaceFrame.taskColumnsFor(
+          contentWidth,
+          viewportHeight: media.size.height,
+          textScale: textScale,
+        );
+        final activeGrid = _ensureGridRows(rows, maxColumns);
+        final completedCols = completed.length < 2
+            ? 1
+            : math.min(maxColumns, completed.length);
+        final completedRowCount = completedCols <= 1
+            ? completed.length
+            : (completed.length + completedCols - 1) ~/ completedCols;
+        final shortViewport = media.size.height < 520;
         return Column(
           children: [
             Align(
@@ -463,10 +540,15 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                 child: SizedBox(
                   width: double.infinity,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                    padding: EdgeInsets.fromLTRB(
+                      12,
+                      shortViewport ? 2 : 4,
+                      12,
+                      shortViewport ? 2 : 4,
+                    ),
                     child: Wrap(
-                      spacing: 8,
-                      runSpacing: 2,
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [
                         for (final entry in choices.entries)
                           Builder(
@@ -478,15 +560,40 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                   : (tabCounts[entry.key] ?? 0);
                               final highlightMissed =
                                   isMissed && missedCount > 0 && !selected;
+                              final chipTextStyle = TextStyle(
+                                fontSize: 13,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: highlightMissed
+                                    ? colors.error
+                                    : selected
+                                    ? colors.onSecondaryContainer
+                                    : colors.onSurface,
+                              );
                               return ChoiceChip(
                                 key: ValueKey('workspace-view-${entry.key}'),
-                                side: highlightMissed
-                                    ? BorderSide(
-                                        color: colors.error.withValues(
-                                          alpha: 0.45,
+                                showCheckmark: false,
+                                visualDensity: VisualDensity(
+                                  horizontal: -2,
+                                  vertical: shortViewport ? -2 : -1,
+                                ),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: shortViewport ? 4 : 6,
+                                ),
+                                labelPadding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                ),
+                                side: BorderSide(
+                                  color: highlightMissed
+                                      ? colors.error.withValues(alpha: 0.45)
+                                      : selected
+                                      ? colors.primary.withValues(alpha: 0.28)
+                                      : colors.outlineVariant.withValues(
+                                          alpha: 0.38,
                                         ),
-                                      )
-                                    : null,
+                                ),
                                 label: count > 0
                                     ? Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -495,17 +602,13 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                             child: Text(
                                               loc.get(entry.value),
                                               overflow: TextOverflow.ellipsis,
-                                              style: highlightMissed
-                                                  ? TextStyle(
-                                                      color: colors.error,
-                                                    )
-                                                  : null,
+                                              style: chipTextStyle,
                                             ),
                                           ),
-                                          const SizedBox(width: 6),
+                                          const SizedBox(width: 5),
                                           Container(
                                             padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
+                                              horizontal: 5.5,
                                               vertical: 1,
                                             ),
                                             decoration: BoxDecoration(
@@ -517,13 +620,13 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                   : colors
                                                         .surfaceContainerHighest,
                                               borderRadius:
-                                                  BorderRadius.circular(10),
+                                                  BorderRadius.circular(999),
                                             ),
                                             child: Text(
                                               '$count',
                                               style: TextStyle(
                                                 fontSize: 11,
-                                                fontWeight: FontWeight.w600,
+                                                fontWeight: FontWeight.w700,
                                                 fontFeatures:
                                                     AppTheme.tabularFigures,
                                                 color: selected
@@ -537,7 +640,10 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                           ),
                                         ],
                                       )
-                                    : Text(loc.get(entry.value)),
+                                    : Text(
+                                        loc.get(entry.value),
+                                        style: chipTextStyle,
+                                      ),
                                 selected: selected,
                                 onSelected: (_) => _select(entry.key),
                               );
@@ -656,13 +762,18 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                 slivers: [
                                   if (view != 'completed' && rows.isNotEmpty)
                                     SliverPadding(
-                                      padding: const EdgeInsets.all(12),
+                                      padding: EdgeInsets.fromLTRB(
+                                        12,
+                                        shortViewport ? 6 : 10,
+                                        12,
+                                        shortViewport ? 8 : 12,
+                                      ),
                                       sliver: SliverList(
                                         delegate: SliverChildBuilderDelegate((
                                           context,
                                           index,
                                         ) {
-                                          final row = rows[index];
+                                          final row = activeGrid.entries[index];
                                           if (row
                                               is ({String key, int count})) {
                                             if (row.key == 'todayReview' &&
@@ -805,12 +916,25 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                               ),
                                               child: Row(
                                                 children: [
-                                                  Icon(
-                                                    icon,
-                                                    size: 16,
-                                                    color: accent,
+                                                  Container(
+                                                    width: 24,
+                                                    height: 24,
+                                                    decoration: BoxDecoration(
+                                                      color: accent.withValues(
+                                                        alpha: 0.12,
+                                                      ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            7,
+                                                          ),
+                                                    ),
+                                                    child: Icon(
+                                                      icon,
+                                                      size: 14,
+                                                      color: accent,
+                                                    ),
                                                   ),
-                                                  const SizedBox(width: 6),
+                                                  const SizedBox(width: 8),
                                                   Flexible(
                                                     child: Text(
                                                       loc.get(row.key),
@@ -820,6 +944,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                           ?.copyWith(
                                                             fontWeight:
                                                                 FontWeight.w700,
+                                                            letterSpacing: 0.2,
                                                           ),
                                                     ),
                                                   ),
@@ -827,15 +952,15 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                   Container(
                                                     padding:
                                                         const EdgeInsets.symmetric(
-                                                          horizontal: 7,
-                                                          vertical: 1,
+                                                          horizontal: 7.5,
+                                                          vertical: 1.5,
                                                         ),
                                                     decoration: BoxDecoration(
                                                       color: colors
                                                           .surfaceContainer,
                                                       borderRadius:
                                                           BorderRadius.circular(
-                                                            10,
+                                                            999,
                                                           ),
                                                     ),
                                                     child: Text(
@@ -848,11 +973,59 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                                 .onSurfaceVariant,
                                                             fontWeight:
                                                                 FontWeight.w700,
+                                                            fontFeatures: AppTheme
+                                                                .tabularFigures,
                                                           ),
                                                     ),
                                                   ),
                                                 ],
                                               ),
+                                            );
+                                          }
+                                          if (row
+                                              is ({
+                                                String rowKey,
+                                                int cols,
+                                                List<Reminder> tasks,
+                                              })) {
+                                            return Row(
+                                              key: ValueKey(row.rowKey),
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                for (
+                                                  var col = 0;
+                                                  col < row.cols;
+                                                  col++
+                                                ) ...[
+                                                  if (col > 0)
+                                                    const SizedBox(width: 12),
+                                                  Expanded(
+                                                    child:
+                                                        col < row.tasks.length
+                                                        ? TaskCard(
+                                                            key: ValueKey(
+                                                              row.tasks[col].id,
+                                                            ),
+                                                            task:
+                                                                row.tasks[col],
+                                                            referenceNow: now,
+                                                            onPlayMedia: () {
+                                                              final id = row
+                                                                  .tasks[col]
+                                                                  .recordId;
+                                                              if (id != null) {
+                                                                widget
+                                                                    .onPlayMedia(
+                                                                      id,
+                                                                    );
+                                                              }
+                                                            },
+                                                          )
+                                                        : const SizedBox.shrink(),
+                                                  ),
+                                                ],
+                                              ],
                                             );
                                           }
                                           final task = row as Reminder;
@@ -869,10 +1042,10 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                             },
                                           );
                                         },
-                                        childCount: rows.length,
+                                        childCount: activeGrid.entries.length,
                                         findChildIndexCallback: (key) =>
                                             key is ValueKey<String>
-                                            ? _cachedRowIndexByTaskId[key.value]
+                                            ? activeGrid.indexByKey[key.value]
                                             : null,
                                         ),
                                       ),
@@ -1070,8 +1243,9 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                       sliver: SliverList(
                                         delegate: SliverChildBuilderDelegate(
                                           (context, index) {
-                                            final task = completed[index];
-                                            return TaskCard(
+                                            Widget buildCompletedCard(
+                                              Reminder task,
+                                            ) => TaskCard(
                                               key: ValueKey(task.id),
                                               task: task,
                                               referenceNow: now,
@@ -1091,13 +1265,64 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                 }
                                               },
                                             );
+                                            if (completedCols <= 1) {
+                                              return buildCompletedCard(
+                                                completed[index],
+                                              );
+                                            }
+                                            final start = index * completedCols;
+                                            return Row(
+                                              key: ValueKey(
+                                                'completed-row-${completed[start].id}',
+                                              ),
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                for (
+                                                  var col = 0;
+                                                  col < completedCols;
+                                                  col++
+                                                ) ...[
+                                                  if (col > 0)
+                                                    const SizedBox(width: 12),
+                                                  Expanded(
+                                                    child:
+                                                        start + col <
+                                                            completed.length
+                                                        ? buildCompletedCard(
+                                                            completed[start +
+                                                                col],
+                                                          )
+                                                        : const SizedBox.shrink(),
+                                                  ),
+                                                ],
+                                              ],
+                                            );
                                           },
-                                          childCount: completed.length,
-                                          findChildIndexCallback: (key) =>
-                                              key is ValueKey<String>
-                                              ? _cachedCompletedIndexByTaskId[key
-                                                    .value]
-                                              : null,
+                                          childCount: completedRowCount,
+                                          findChildIndexCallback: (key) {
+                                            if (key is! ValueKey<String>) {
+                                              return null;
+                                            }
+                                            if (completedCols <= 1) {
+                                              return _cachedCompletedIndexByTaskId[key
+                                                  .value];
+                                            }
+                                            if (!key.value.startsWith(
+                                              'completed-row-',
+                                            )) {
+                                              return null;
+                                            }
+                                            final firstId = key.value.substring(
+                                              'completed-row-'.length,
+                                            );
+                                            final pos =
+                                                _cachedCompletedIndexByTaskId[firstId];
+                                            return pos != null &&
+                                                    pos % completedCols == 0
+                                                ? pos ~/ completedCols
+                                                : null;
+                                          },
                                         ),
                                       ),
                                     ),
