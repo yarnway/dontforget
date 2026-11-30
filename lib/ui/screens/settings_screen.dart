@@ -22,6 +22,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/providers.dart';
 import '../../services/llm_service.dart';
+import '../../models/model_provider.dart';
 import '../../models/settings.dart';
 import '../../l10n/app_localizations.dart';
 import 'backup_preview_screen.dart';
@@ -31,29 +32,13 @@ import '../../l10n/preferences_strings.dart';
 import '../../l10n/speech_recognition_strings.dart';
 
 export '../../services/console_url_launcher.dart';
+export '../../models/model_provider.dart';
 
 final notificationFailureHistoryReaderProvider =
     Provider<Future<NotificationFailureHistory> Function()>((ref) {
       final database = ref.read(databaseHelperProvider);
       return () => NotificationFailureHistory.read(database);
     });
-
-class ModelProvider {
-  final String name;
-  final String defaultBaseUrl;
-  final String defaultModel;
-  final String? l10nNameKey;
-
-  const ModelProvider(
-    this.name,
-    this.defaultBaseUrl,
-    this.defaultModel, {
-    this.l10nNameKey,
-  });
-
-  String localizedName(AppLocalizations l10n) =>
-      l10nNameKey == null ? name : l10n.get(l10nNameKey!);
-}
 
 const _ollamaPreset = ModelProvider(
   'Ollama (本地离线大模型)',
@@ -63,18 +48,8 @@ const _ollamaPreset = ModelProvider(
 );
 
 const List<ModelProvider> _providers = [
-  ModelProvider(
-    'DeepSeek (推荐默认)',
-    'https://api.deepseek.com',
-    'deepseek-flash',
-    l10nNameKey: 'presetDeepSeek',
-  ),
-  ModelProvider(
-    'Gemini (Google 官方)',
-    'https://generativelanguage.googleapis.com/v1beta/openai',
-    'gemini-3.6-flash',
-    l10nNameKey: 'presetGemini',
-  ),
+  ModelProvider.deepSeek,
+  ModelProvider.gemini,
   _ollamaPreset,
   ModelProvider('OpenAI (ChatGPT)', 'https://api.openai.com/v1', 'gpt-4o-mini'),
   ModelProvider(

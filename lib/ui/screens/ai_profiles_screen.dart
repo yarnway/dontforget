@@ -5,6 +5,7 @@ import '../widgets/editable_text_menu.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/ai_profile.dart';
+import '../../models/model_provider.dart';
 import '../../models/settings.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/providers.dart';
@@ -103,6 +104,54 @@ class _AiProfilesScreenState extends ConsumerState<AiProfilesScreen> {
     final item = profiles.removeAt(index);
     profiles.insert(index + offset, item);
   });
+
+  void addProfile({ModelProvider? preset}) => setState(() {
+    final defaults = AppSettings.defaults();
+    final profile = AiProfile(
+      id: const Uuid().v4(),
+      label:
+          preset?.name ??
+          t(
+            'aiProfilesNameDefault',
+          ).replaceAll('{n}', '${profiles.length + 1}'),
+      settings: preset == null
+          ? defaults
+          : defaults.copyWith(
+              baseUrl: preset.defaultBaseUrl,
+              modelName: preset.defaultModel,
+            ),
+      enabled: false,
+    );
+    final placeholder = preset == ModelProvider.deepSeek
+        ? profiles.indexWhere(isDefaultPlaceholder)
+        : -1;
+    if (placeholder < 0) {
+      profiles.add(profile);
+    } else {
+      profiles[placeholder] = profile;
+    }
+    error = null;
+  });
+
+  bool isDefaultPlaceholder(AiProfile profile) =>
+      profile.id == 'primary' &&
+      profile.label == 'Primary' &&
+      !profile.enabled &&
+      profile.settings.apiKey.isEmpty &&
+      profile.settings.baseUrl == ModelProvider.deepSeek.defaultBaseUrl &&
+      profile.settings.modelName == ModelProvider.deepSeek.defaultModel;
+
+  bool canAddPreset(ModelProvider preset) =>
+      ready &&
+      !saving &&
+      profiles.length < 16 &&
+      !profiles.any((profile) {
+        final saved = profile.settings;
+        return !isDefaultPlaceholder(profile) &&
+            saved.baseUrl.trim().replaceFirst(RegExp(r'/+$'), '') ==
+                preset.defaultBaseUrl &&
+            saved.requestModelName == preset.defaultModel;
+      });
 
   Future<bool> save() async {
     if (saving || !ready) return false;
@@ -212,23 +261,34 @@ class _AiProfilesScreenState extends ConsumerState<AiProfilesScreen> {
                     ),
                   ),
                 ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final preset in [
+                    ModelProvider.deepSeek,
+                    ModelProvider.gemini,
+                  ])
+                    OutlinedButton.icon(
+                      onPressed: canAddPreset(preset)
+                          ? () => addProfile(preset: preset)
+                          : null,
+                      icon: const Icon(Icons.add),
+                      label: Text(
+                        t(
+                          'aiProfilesAddPreset',
+                        ).replaceAll('{name}', preset.name),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
               for (var index = 0; index < profiles.length; index++)
                 profileCard(index),
               OutlinedButton.icon(
                 onPressed: saving || !ready || profiles.length >= 16
                     ? null
-                    : () => setState(
-                        () => profiles.add(
-                          AiProfile(
-                            id: const Uuid().v4(),
-                            label: t(
-                              'aiProfilesNameDefault',
-                            ).replaceAll('{n}', '${profiles.length + 1}'),
-                            settings: AppSettings.defaults(),
-                            enabled: false,
-                          ),
-                        ),
-                      ),
+                    : addProfile,
                 icon: const Icon(Icons.add),
                 label: Text(t('aiProfilesAdd')),
               ),
@@ -267,8 +327,10 @@ class _AiProfilesScreenState extends ConsumerState<AiProfilesScreen> {
                     value: profile.enabled,
                     onChanged: saving || !ready
                         ? null
-                        : (value) =>
-                              change(index, profile.copyWith(enabled: value)),
+                        : (value) => change(
+                            index,
+                            profiles[index].copyWith(enabled: value),
+                          ),
                   ),
                 ),
                 IconButton(
@@ -299,7 +361,7 @@ class _AiProfilesScreenState extends ConsumerState<AiProfilesScreen> {
               'name',
               t('aiProfilesName'),
               profile.label,
-              (v) => change(index, profile.copyWith(label: v)),
+              (v) => change(index, profiles[index].copyWith(label: v)),
             ),
             field(
               profile.id,
@@ -313,26 +375,25 @@ class _AiProfilesScreenState extends ConsumerState<AiProfilesScreen> {
               'model',
               t('aiProfilesModel'),
               profile.settings.modelName,
-              (v) => change(
-                index,
-                profile.copyWith(
-                  settings: profile.settings.copyWith(modelName: v.trim()),
-                ),
-              ),
+              (v) {
+                final current = profiles[index];
+                change(
+                  index,
+                  current.copyWith(
+                    settings: current.settings.copyWith(modelName: v.trim()),
+                  ),
+                );
+              },
             ),
-            field(
-              profile.id,
-              'key',
-              'API Key',
-              profile.settings.apiKey,
-              (v) => change(
+            field(profile.id, 'key', 'API Key', profile.settings.apiKey, (v) {
+              final current = profiles[index];
+              change(
                 index,
-                profile.copyWith(
-                  settings: profile.settings.copyWith(apiKey: v.trim()),
+                current.copyWith(
+                  settings: current.settings.copyWith(apiKey: v.trim()),
                 ),
-              ),
-              secret: true,
-            ),
+              );
+            }, secret: true),
           ],
         ),
       ),

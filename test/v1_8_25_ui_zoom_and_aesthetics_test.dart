@@ -330,15 +330,31 @@ void main() {
 
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          final zoomSection = find.byKey(
+            const ValueKey('preferences-ui-scale-section'),
+          );
+          final zoomTitle = find.descendant(
+            of: zoomSection,
+            matching: find.text('界面缩放'),
+          );
+          final zoomIn = find.byKey(const ValueKey('preferences-ui-scale-in'));
+          Future<void> expandZoom() async {
+            if (zoomIn.evaluate().isEmpty) {
+              await tester.scrollUntilVisible(zoomSection, 250);
+              await tester.tap(zoomTitle);
+              await tester.pumpAndSettle();
+            }
+            expect(zoomIn, findsOneWidget);
+          }
+
+          expect(zoomIn, findsNothing);
+          await expandZoom();
           // Mobile platform (Android/iOS) must NOT show any subtitle/desktop shortcut hint under UI scale!
           expect(
             find.byKey(const ValueKey('preferences-ui-scale-desktop-hint')),
             findsNothing,
           );
-          expect(
-            find.byKey(const ValueKey('preferences-save')),
-            findsNothing,
-          );
+          expect(find.byKey(const ValueKey('preferences-save')), findsNothing);
 
           // Desktop platform (Windows) retains the concise shortcut hint ('支持 Ctrl + 滚轮 或 Ctrl + +/-/0').
           await tester.pumpWidget(
@@ -348,6 +364,7 @@ void main() {
             ),
           );
           await tester.pump(const Duration(milliseconds: 250));
+          await expandZoom();
           expect(
             find.byKey(const ValueKey('preferences-ui-scale-desktop-hint')),
             findsOneWidget,
@@ -356,25 +373,26 @@ void main() {
           // Switch back to mobile shell for the tap + HomeScreen checks.
           await tester.pumpWidget(buildShell(const PreferencesScreen()));
           await tester.pump(const Duration(milliseconds: 250));
+          await expandZoom();
           expect(
             find.byKey(const ValueKey('preferences-ui-scale-desktop-hint')),
             findsNothing,
           );
 
-          await tester.tap(
-            find.byKey(const ValueKey('preferences-ui-scale-in')),
-          );
+          await tester.ensureVisible(zoomIn);
+          await tester.tap(zoomIn);
           await tester.pump(const Duration(milliseconds: 100));
           expect(container.read(uiScaleProvider), closeTo(1.10, 0.001));
           // UI scale is device-local and must not dirty business AppPreferences.
-          expect(
-            find.byKey(const ValueKey('preferences-save')),
-            findsNothing,
-          );
+          expect(find.byKey(const ValueKey('preferences-save')), findsNothing);
           expect(
             find.byKey(const ValueKey('preferences-ui-scale-reset')),
             findsOneWidget,
           );
+          await tester.ensureVisible(zoomTitle);
+          await tester.tap(zoomTitle);
+          await tester.pumpAndSettle();
+          expect(zoomIn, findsNothing);
 
           // Switch to HomeScreen: AppBar shows 110% reset pill and resets on tap.
           await tester.runAsync(() async {

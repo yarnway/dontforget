@@ -427,6 +427,88 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('provider presets keep independent editable credentials', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 1400);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: AiProfilesScreen()),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+
+    for (final provider in ['DeepSeek', 'Gemini']) {
+      final add = find.widgetWithText(OutlinedButton, '添加 $provider');
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(tester.widget<OutlinedButton>(add).onPressed, isNull);
+      final card = find.ancestor(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is TextFormField && widget.initialValue == provider,
+        ),
+        matching: find.byType(Card),
+      );
+      final keyField = find.descendant(
+        of: card,
+        matching: find.widgetWithText(TextFormField, 'API Key'),
+      );
+      await tester.ensureVisible(keyField);
+      expect(tester.widget<TextFormField>(keyField).initialValue, isEmpty);
+      await tester.enterText(keyField, 'fixture-$provider');
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(
+                of: keyField,
+                matching: find.byType(EditableText),
+              ),
+            )
+            .controller
+            .text,
+        'fixture-$provider',
+      );
+      final toggle = find.descendant(of: card, matching: find.byType(Switch));
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(toggle).value, isTrue);
+    }
+    await tester.runAsync(() => tester.tap(find.text('保存模型配置')));
+    for (var i = 0; i < 50; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+      if (container.read(settingsProvider).aiProfiles.length == 2) break;
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('请补全已启用模型的名称、地址、模型标识和密钥，或关闭该项。'), findsNothing);
+    expect(find.text('配置未保存，请检查本地存储后重试。'), findsNothing);
+    final profiles = container.read(settingsProvider).aiProfiles;
+    expect(profiles.map((profile) => profile.label), ['DeepSeek', 'Gemini']);
+    expect(profiles.map((profile) => profile.settings.baseUrl), [
+      'https://api.deepseek.com',
+      'https://generativelanguage.googleapis.com/v1beta/openai',
+    ]);
+    expect(profiles.map((profile) => profile.settings.apiKey), [
+      'fixture-DeepSeek',
+      'fixture-Gemini',
+    ]);
+    expect(profiles.every((profile) => profile.enabled), isTrue);
+    final database = await tester.runAsync(() => helper.database);
+    final rows = await tester.runAsync(() => database!.query('Settings'));
+    expect(jsonEncode(rows), isNot(contains('fixture-')));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'saving inherited model draft does not commit the parent language draft',
     (tester) async {
