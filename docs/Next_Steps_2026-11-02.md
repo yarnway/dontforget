@@ -16,7 +16,11 @@
 | 4 | 49 · 分享与跨设备回归 | 分享草稿、附件与局域网同步专项自动化 63 项通过，iPhone 分享交互已由用户实测。Windows 到 iPhone 的同步服务只读探测返回 HTTP 200，隔离双库双向同步验证了重复冲突保留、显式采用和最终收敛。建联复验保留两台设备的实际任务。[Build 110 同步回执](benchmarks/windows-iphone-sync-110-2026-11-30.json) |
 | 5 | 50 · 发布 v1.8.25（已完成） | 四平台七包发布，全部附件摘要与清单一致。独立下载 Windows 双包，实测运行中覆盖及普通重开，并独立运行应用更新服务校验公开结果。[发布工作流](https://github.com/yarnway/dontforget/actions/runs/46445054900) |
 
-**后续候选 · `v1.8.26+111`。** 「模型配置」增加 DeepSeek 和 Gemini 预设入口，可分别填写和修改 API Key，沿用系统安全存储。「界面缩放」移到偏好页底部并默认折叠。候选源码 `5e9d7be` 已推送到 `codex/model-presets-and-zoom`。Flutter 全量回归 2,766 项通过、20 项跳过，Python 187 项通过、6 项跳过，均无失败。Windows 本地候选已从正式 build 110 可见运行态正常覆盖，27 个文件、业务数据、录音、凭据和开始菜单重开通过。待确认 Windows 设置交互、核对五平台 CI 制品、执行 Pixel 同证书覆盖。公开安装后直接使用的共享凭据需要服务端代理和授权配置。[候选 CI](https://github.com/yarnway/dontforget/actions/runs/46447065367) · [Windows 111 回执](benchmarks/windows-upgrade-111-local-2026-11-30.json)
+**后续候选 · `v1.8.26+111`。** 「模型配置」增加 DeepSeek 和 Gemini 预设入口，允许用户分别填写和修改 API Key，沿用系统安全存储。「界面缩放」移到偏好页底部并默认折叠。运行产物源码 `5e9d7be` 的本地 Flutter 全量回归 2,766 项通过、20 项跳过，Python 187 项通过、6 项跳过。
+
+- **Windows 本地候选。** 正式 build 110 可见运行态正常覆盖至 111。27 个安装文件、业务数据、录音、DPAPI 凭据和开始菜单重开通过。Windows 图形自动化尚无法访问 DontForget，待补设置交互验收。[Windows 111 回执](benchmarks/windows-upgrade-111-local-2026-11-30.json)
+- **Pixel 本地候选。** 固定证书的两份 APK 和 AAB 均通过核验，ARM64 包从 build 110 同签名覆盖至 111。升级前后事项、附件和已有云服务配置一致。实机确认缩放默认折叠、展开调整及恢复 100%，两种预设均可见，Gemini 可创建编辑草稿。测试草稿已退出且未保存。[Pixel 111 回执](benchmarks/pixel-upgrade-111-local-2026-11-30.json)
+- **GitHub 候选。** 第一轮 Windows CI 的 Whisper 渐进转写测试未在固定 60 毫秒内收到预览。测试改为等待真实预览事件，语音专项 12 项通过。仅测试变动的 `858f97a` 已推送并触发复跑。后续校验 CI 制品与最终设备升级，再安排发布。公开安装后直接使用的共享凭据仍需要服务端代理及授权配置。[首次 CI](https://github.com/yarnway/dontforget/actions/runs/46447065367) · [复跑 CI](https://github.com/yarnway/dontforget/actions/runs/46453084638)
 
 本机固定 Flutter 3.44.9 下，备份、恢复、窗口和更新服务专项 101 项通过，通知协议、路由和关于页专项 107 项通过。两组均无失败。阶段 46 的 USB 项按实际开发阻塞处理。下方为各阶段证据和历史执行记录，以上表格为当前排序。
 
