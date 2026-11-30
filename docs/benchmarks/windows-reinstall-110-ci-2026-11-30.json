@@ -1,0 +1,86 @@
+{
+  "timestamp_utc": "2026-11-30T14:00:28.106445+00:00",
+  "version": "1.8.25+110",
+  "mode": "uninstall-and-reinstall",
+  "source": "f716d61952cea4a52f5ef04885d7be20443843ec",
+  "ci_run_id": 46405010026,
+  "package_origin": "verified GitHub Windows candidate",
+  "previous_process": [
+    {
+      "pid": 32896,
+      "had_window": false
+    }
+  ],
+  "before_uninstall": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 4,
+    "external_recordings_equal": true
+  },
+  "previous_instance_gracefully_closed": true,
+  "uninstall_exit": 0,
+  "previous_exe_removed": true,
+  "after_uninstall": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 4,
+    "external_recordings_equal": true
+  },
+  "installer_exit": 0,
+  "matching_files": 27,
+  "after_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 4,
+    "external_recordings_equal": true
+  },
+  "native_cli_ok": true,
+  "ordinary_start_menu_launch": true,
+  "new_window": {
+    "Id": 32540,
+    "SessionId": 1,
+    "Title": "DontForget"
+  },
+  "after_reopen": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 4,
+    "external_recordings_equal": true
+  }
+}

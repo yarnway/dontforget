@@ -1,0 +1,54 @@
+{
+  "iphone_candidate": {
+    "source": "f716d61952cea4a52f5ef04885d7be20443843ec",
+    "github_run": 46437147853,
+    "artifact": 15388336438,
+    "archive_digest": "sha256:ea1650b5111d3f3abfcdfbfe3b578f31f99fcf21f0f6d3ef20e98784545c995f",
+    "ipa_sha256": "d09dcfd74cb5f05707ae73e59119813d9562f3871fab39a3f7f54bf6e7b25d91",
+    "version": "1.8.25+110",
+    "signing": "unsigned"
+  },
+  "overlay": {
+    "previous_build": "1.8.24+107",
+    "installed_build_read_over_usb": "1.8.25+110",
+    "same_signed_identity_verified": true,
+    "comparison": {
+      "integrity_check_passed_for_both": true,
+      "schema_before": 17,
+      "schema_after": 17,
+      "tables": {
+        "Reminders": {
+          "rows_before": 20,
+          "rows_after": 20,
+          "columns_and_all_rows_equal": true
+        },
+        "MediaRecords": {
+          "rows_before": 4,
+          "rows_after": 4,
+          "columns_and_all_rows_equal": true
+        },
+        "Settings": {
+          "rows_before": 1,
+          "rows_after": 1,
+          "columns_and_all_rows_equal": true
+        }
+      },
+      "compared_document_files_before": 11,
+      "compared_document_files_after": 11,
+      "document_file_names_and_hashes_equal": true,
+      "notification_journal_attempt_metadata_changed": false,
+      "preferences_names_and_hashes_equal": true,
+      "share_attachment_count_before": 4,
+      "share_attachment_count_after": 4,
+      "share_attachment_names_and_hashes_equal": true
+    }
+  },
+  "interaction_acceptance": {
+    "reported_by_device_operator": true,
+    "build": 110,
+    "web_draft_opens_in_browser": true,
+    "old_image_opens_directly": true,
+    "pdf_can_turn_to_second_page": true,
+    "chinese_ime_composition_blocks_sending": true
+  }
+}

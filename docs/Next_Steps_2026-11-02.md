@@ -2,7 +2,7 @@
 
 ## 当前执行顺序（2026-11-30）
 
-**已发布 · build 107。** GitHub `latest` 为 [v1.8.24](https://github.com/yarnway/dontforget/releases/tag/v1.8.24)，四平台七包已发布并独立核验。Windows 公开安装包运行中覆盖、Pixel 同签名覆盖、iPhone AltStore 同身份覆盖均有 build 107 实机记录。[发布读回回执](benchmarks/github-release-v1.8.24-2026-11-26.json)
+**已发布 · build 110。** GitHub `latest` 为 [v1.8.25](https://github.com/yarnway/dontforget/releases/tag/v1.8.25)，来源 `f716d61`。四平台七包及配套报告共 20 个附件已核对，Windows 安装器和便携包已独立下载并与候选包比对。Windows 正式安装包运行中覆盖和重开通过，应用内更新服务读取公开端点后识别 build 110 为当前版本。[发布读回](benchmarks/github-release-v1.8.25-2026-11-30.json) · [Windows 正式包覆盖](benchmarks/windows-upgrade-110-release-2026-11-30.json)
 
 **已验收的本地候选 · build 108。** 已实现窗口放大与还原时的动态多列布局、分类页简化及 S2 图标。Flutter 全量回归 2,761 项通过、20 项跳过，Python 187 项通过、6 项跳过，两者均无失败。Windows 本地包完成三轮运行中覆盖，Pixel 8 Pro 固定发行证书包完成同签名覆盖及横竖屏重排、图标和更新检查实机验证。两端已核对业务记录、附件与原凭据。iPhone 最近一次覆盖验收记录是 build 107。[Windows 108 升级回执](benchmarks/windows-upgrade-108-local-2026-11-27.json) · [Pixel 108 实机回执](benchmarks/pixel-upgrade-108-local-2026-11-30.json) · [iPhone 107 升级回执](benchmarks/iphone-upgrade-107-2026-11-26.json)
 
@@ -11,9 +11,12 @@
 | 顺序 | 阶段 | 当前状态与后续按需事项 |
 | --- | --- | --- |
 | 1 | 47／48 · build 110 自动化与本地双端实机 | 已复跑静态分析及全量回归，Flutter 2,765 项通过、20 项跳过，Python 187 项通过、6 项跳过，均无失败。Windows 已安装 build 110，27 个文件均匹配便携包，运行中覆盖和业务保全见本地回执。Pixel USB 读回 build 110 及固定证书候选包相同的 APK 摘要，实测「全部」竖屏单列、横屏双列、回到竖屏恢复原布局，原系统旋转设置已恢复。[Windows 110 回执](benchmarks/windows-upgrade-110-local-2026-11-30.json) · [Pixel 110 回执](benchmarks/pixel-upgrade-110-local-2026-11-30.json) |
-| 2 | 47／48 · GitHub CI 构建与候选实机 | 核对 build 110 五平台 CI 与 8 份制品的来源、版本、摘要和签名。优先用 CI 候选包复验 Windows 运行中覆盖与 Pixel 同签名覆盖。Windows 在交互桌面补测最大化、还原和缩放快捷键。iPhone USB 接入后先取快照，走 AltStore 同身份覆盖 build 110，核对事项、偏好、扩展和草稿附件，并补验中文候选期间的发送行为。 |
-| 3 | 49 · 分享与跨设备回归（待执行） | 在最终 CI 构建复查网页草稿跳转、图片直开、多页 PDF 翻页。Windows 与 iPhone 已于 build 105 实机验证同步，重复同步留下 1 条真实回收站差异，两端数据保持。复验使用隔离测试数据，现有真实差异按原状态保留。见 [同步回执](benchmarks/windows-iphone-sync-105-2026-11-25.json)。 |
-| 4 | 50 · 发布 v1.8.25（待执行） | 确认最终源码已合入 `main` 且 CI／iPhone 验收收口后，从同一通过 CI 的提交发布四平台七包。发布后独立下载核验附件与应用内更新检查，并在本机用公开 Windows 安装包再跑运行中覆盖和数据保全。 |
+| 2 | 47／48 · GitHub 候选制品与 Windows／Pixel | 主线 `f716d61` 两组质量检查和五平台构建通过，已独立下载校验 8 份制品。Windows 旧进程在后台无主窗口，备份后正常退出，卸载重装 GitHub build 110 后从开始菜单打开。随后单独验证可见运行态正常覆盖、27 个文件及业务数据、录音、DPAPI 凭据和重开。最大化、还原、Ctrl+加号和 Ctrl+0 由用户实测通过。Pixel 同签名覆盖、冷重开、备份比对、云服务配置和横竖屏重排通过。[主线 CI](https://github.com/yarnway/dontforget/actions/runs/46405010026) · [Windows 重装](benchmarks/windows-reinstall-110-ci-2026-11-30.json) · [Windows 运行中覆盖](benchmarks/windows-upgrade-110-ci-2026-11-30.json) · [Pixel 覆盖](benchmarks/pixel-upgrade-110-ci-2026-11-30.json) |
+| 3 | 47／48 · iPhone 候选实机 | USB 已确认同签名身份从 build 107 覆盖到 build 110，升级前后事项、媒体、设置、11 份文档和 4 份分享附件均一致。用户已实测网页草稿跳转、旧图片直开、PDF 翻页和中文候选防误发送。[iPhone 覆盖回执](benchmarks/iphone-upgrade-110-2026-11-30.json) |
+| 4 | 49 · 分享与跨设备回归 | 分享草稿、附件与局域网同步专项自动化 63 项通过，iPhone 分享交互已由用户实测。Windows 到 iPhone 的同步服务只读探测返回 HTTP 200，隔离双库双向同步验证了重复冲突保留、显式采用和最终收敛。建联复验保留两台设备的实际任务。[Build 110 同步回执](benchmarks/windows-iphone-sync-110-2026-11-30.json) |
+| 5 | 50 · 发布 v1.8.25（已完成） | 四平台七包发布，全部附件摘要与清单一致。独立下载 Windows 双包，实测运行中覆盖及普通重开，并独立运行应用更新服务校验公开结果。[发布工作流](https://github.com/yarnway/dontforget/actions/runs/46445054900) |
+
+**后续候选 · `v1.8.26+111`。** 「模型配置」增加 DeepSeek 和 Gemini 预设入口，可分别填写和修改 API Key，沿用系统安全存储。「界面缩放」移到偏好页底部并默认折叠。候选源码 `5e9d7be` 已推送到 `codex/model-presets-and-zoom`。Flutter 全量回归 2,766 项通过、20 项跳过，Python 187 项通过、6 项跳过，均无失败。Windows 本地候选已从正式 build 110 可见运行态正常覆盖，27 个文件、业务数据、录音、凭据和开始菜单重开通过。待确认 Windows 设置交互、核对五平台 CI 制品、执行 Pixel 同证书覆盖。公开安装后直接使用的共享凭据需要服务端代理和授权配置。[候选 CI](https://github.com/yarnway/dontforget/actions/runs/46447065367) · [Windows 111 回执](benchmarks/windows-upgrade-111-local-2026-11-30.json)
 
 本机固定 Flutter 3.44.9 下，备份、恢复、窗口和更新服务专项 101 项通过，通知协议、路由和关于页专项 107 项通过。两组均无失败。阶段 46 的 USB 项按实际开发阻塞处理。下方为各阶段证据和历史执行记录，以上表格为当前排序。
 

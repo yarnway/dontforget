@@ -1,0 +1,67 @@
+{
+  "timestamp_utc": "2026-11-30T15:04:25.636481+00:00",
+  "version": "1.8.25+110",
+  "previous_version": "1.8.25+110",
+  "mode": "running-overlay",
+  "source": "f716d61952cea4a52f5ef04885d7be20443843ec",
+  "ci_run_id": 46405010026,
+  "package_origin": "public GitHub release v1.8.25",
+  "running_at_install_pid": 5332,
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "before_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 4,
+    "external_recordings_equal": true
+  },
+  "installer_exit": 0,
+  "graceful_release_logged": true,
+  "previous_pid_exited": true,
+  "matching_files": 27,
+  "after_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 4,
+    "external_recordings_equal": true
+  },
+  "ordinary_start_menu_launch": true,
+  "new_window": {
+    "Id": 34548,
+    "SessionId": 1,
+    "Title": "DontForget"
+  },
+  "after_reopen": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 4,
+    "external_recordings_equal": true
+  }
+}

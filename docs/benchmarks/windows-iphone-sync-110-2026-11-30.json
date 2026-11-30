@@ -1,0 +1,17 @@
+{
+  "build": 110,
+  "iphone_service_read_only": {
+    "http_status": 200,
+    "pairing_code_sent": false,
+    "data_written": false
+  },
+  "isolated_exchange": {
+    "two_disposable_databases": true,
+    "same_conflict_preserved_on_repeat": true,
+    "explicit_peer_text_adoption": true,
+    "valid_attachment_bytes": 4,
+    "final_conflicts": 0
+  },
+  "production_exchange_performed": false,
+  "note": "Windows and iPhone had 20 and 21 reminders respectively before the read-only check"
+}

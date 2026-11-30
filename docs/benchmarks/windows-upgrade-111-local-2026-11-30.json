@@ -1,0 +1,67 @@
+{
+  "timestamp_utc": "2026-11-30T15:06:34.158938+00:00",
+  "version": "1.8.26+111",
+  "previous_version": "1.8.25+110",
+  "mode": "running-overlay",
+  "source": "5e9d7be8daf829d9df40d2da7c27ae3974c66dd5",
+  "ci_run_id": null,
+  "package_origin": "local Windows next-version candidate",
+  "running_at_install_pid": 34548,
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "before_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 4,
+    "external_recordings_equal": true
+  },
+  "installer_exit": 0,
+  "graceful_release_logged": true,
+  "previous_pid_exited": true,
+  "matching_files": 27,
+  "after_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 4,
+    "external_recordings_equal": true
+  },
+  "ordinary_start_menu_launch": true,
+  "new_window": {
+    "Id": 27088,
+    "SessionId": 1,
+    "Title": "DontForget"
+  },
+  "after_reopen": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 20,
+      "MediaRecords": 4,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 4,
+    "external_recordings_equal": true
+  }
+}

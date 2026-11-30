@@ -1,0 +1,125 @@
+{
+  "tag": "v1.8.25",
+  "url": "https://github.com/yarnway/dontforget/releases/tag/v1.8.25",
+  "release_id": 463527249,
+  "revision": "f716d61952cea4a52f5ef04885d7be20443843ec",
+  "ci_run": 46405010026,
+  "release_workflow": 46445054900,
+  "latest": true,
+  "windows_public_downloads_match_ci": true,
+  "independently_downloaded": [
+    "SHA256SUMS.txt",
+    "release-provenance.json",
+    "DontForget_Setup_v1.8.25.exe",
+    "DontForget_Windows_Portable_v1.8.25.zip"
+  ],
+  "verified_assets": [
+    {
+      "name": "DontForget_Android_arm64_v1.8.25.apk",
+      "size": 10746839,
+      "digest": "sha256:43aba46e0242717192e4854a5b87af959171d18b79234765b943c130d4dbcbf9"
+    },
+    {
+      "name": "DontForget_Android_v1.8.25.aab",
+      "size": 63383466,
+      "digest": "sha256:b5f80c4deca6f224ba6e4b00415e9504d1ae47de1e4ca589d27923df65a1f963"
+    },
+    {
+      "name": "DontForget_Android_v1.8.25.apk",
+      "size": 29639794,
+      "digest": "sha256:58b39cffc04b8c78b6b3ce75710d8c7f2198b87fcfb16fda25d05633be25e8de"
+    },
+    {
+      "name": "DontForget_Linux_x64_v1.8.25.tar.gz",
+      "size": 12811984,
+      "digest": "sha256:4d354c639a1f36b3b321a605756179ca2f2d5fd7874453e44f94dc5380d0cbf8"
+    },
+    {
+      "name": "DontForget_Setup_v1.8.25.exe",
+      "size": 13504030,
+      "digest": "sha256:643b757c8a162f53a5be2803b9bcbbf26c052395d3bb670760040e7cd81fd6d3"
+    },
+    {
+      "name": "DontForget_Windows_Portable_v1.8.25.zip",
+      "size": 15901667,
+      "digest": "sha256:c64a2382be5d5e8118a6681c3a7da95f71dded3379aa869accc1cf86b9b51a58"
+    },
+    {
+      "name": "DontForget_iOS_unsigned_v1.8.25.ipa",
+      "size": 11071276,
+      "digest": "sha256:e8984cf5d81900170ae3df89b9c50647f66c710c1b8c3999e5db6aa12b1ea699"
+    },
+    {
+      "name": "android-SHA256SUMS.txt",
+      "size": 297,
+      "digest": "sha256:4af7100ed158ec280639e836d14fbbedc6b12fb9f9543af42b372d5cb4bce499"
+    },
+    {
+      "name": "android-manifest.json",
+      "size": 1302,
+      "digest": "sha256:6d31e8f994fa39c26939948d4078848d099951fccc0da96d339f432ecfe4b746"
+    },
+    {
+      "name": "ios-SHA256SUMS.txt",
+      "size": 102,
+      "digest": "sha256:525b31cdb8133c782b249d9888476ae8e6ef3c40c54d2d7a551b6c26f857916d"
+    },
+    {
+      "name": "ios-manifest.json",
+      "size": 765,
+      "digest": "sha256:03d5284316239051d0f988d7bdf8e880f12431a9f05e6f83081da5480b2da476"
+    },
+    {
+      "name": "linux-SHA256SUMS.txt",
+      "size": 102,
+      "digest": "sha256:893b0a0ae24b9ce442554ec9b313886f9eca652fc386171fcb9b64fb1c6f3905"
+    },
+    {
+      "name": "linux-manifest.json",
+      "size": 404,
+      "digest": "sha256:d61c45ebf29740bf6a45e2abd14f4bf9a98a48e71e40c5748563f91c8e940dd8"
+    },
+    {
+      "name": "linux-startup.json",
+      "size": 571,
+      "digest": "sha256:5482afc0dc4abb42fb8f36adb1a68ef763e12bf4f1768f10aae1ee51bac81a2f"
+    },
+    {
+      "name": "release-provenance.json",
+      "size": 4433,
+      "digest": "sha256:c563cc0d2b792f73746a0f14d77494207321b9bc330a2316496d5c35f2afdff1"
+    },
+    {
+      "name": "windows-SHA256SUMS.txt",
+      "size": 203,
+      "digest": "sha256:f4e6b5351ac10baba7ba2367a7e648d88f2574883bfd23e0a228d48f47e3b4ff"
+    },
+    {
+      "name": "windows-installation.json",
+      "size": 290,
+      "digest": "sha256:421db6fd970a7a3eacfec4846f3160f8db8b30d61a6c9bb6ffdfbe33f46146d8"
+    },
+    {
+      "name": "windows-manifest.json",
+      "size": 661,
+      "digest": "sha256:4dd5a0b2c7c2e60295ccfe8c301210655206ab9a27761e26461ee36d226dc37e"
+    },
+    {
+      "name": "windows-startup.json",
+      "size": 443,
+      "digest": "sha256:4cf218f4c42caada782404cf07ca5f099b52789e228916179e2feb5cb489fad7"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 1752,
+      "digest": "sha256:dc69ea514ff6a33fab35eff377cb4aea85a852cb74710c5a83ce181c4419b29a"
+    }
+  ],
+  "notes_verified_after_update": true,
+  "application_update_service": {
+    "installed_version": "1.8.25",
+    "installed_build": 110,
+    "comparison": "current",
+    "windows_downloads": 2
+  }
+}
