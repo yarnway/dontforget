@@ -1,10 +1,12 @@
 # 后续阶段与任务（2026-11-02）
 
-## 当前执行顺序（2026-12-01）
+## 当前执行顺序（2026-12-02）
 
 **当前正式版 · build 112。** [v1.8.26](https://github.com/yarnway/dontforget/releases/tag/v1.8.26) 已发布，来源 `23386ef`。Windows、Pixel 8 Pro 和 iPhone 已完成候选覆盖并通过空密钥提示实机验证。Windows 正式安装器已单独下载并完成运行中覆盖与普通重开，应用更新服务识别 build 112 为当前版本。[正式发布读回](benchmarks/github-release-v1.8.26-2026-12-01.json) · [Windows 正式包覆盖](benchmarks/windows-upgrade-112-release-2026-12-01.json)
 
-**主线候选 · build 113（已通过五平台 CI 及 Windows／Pixel 8 Pro 实机验收，待 iPhone 验收与发版）。** `18c3e2e` 版本为 `1.8.27+113`，完成源码规范化、架构模块化重构、热路径性能优化、页内标记完成静默化（取消当前页面应用内弹窗通知）、数据库压缩与存储空间卫生清理，以及五平台安装包体积优化。五平台 CI 全部通过，全部发布包均实现净减重；Windows 与 Pixel 8 Pro 已完成 CI 候选覆盖升级与数据／凭据保全验收，iPhone 同身份覆盖验收及 `v1.8.27` 正式发版待执行。[制品核验回执](benchmarks/github-candidate-113-2026-12-01.json) · [Windows CI 覆盖](benchmarks/windows-upgrade-113-ci-2026-12-01.json) · [Pixel CI 覆盖](benchmarks/pixel-upgrade-113-ci-2026-12-01.json)
+**主线最新候选 · build 114（已通过五平台 CI 及 Windows／Pixel 8 Pro 实机验收，待 iPhone 验收与发版）。** `dfb63bd` 版本为 `1.8.27+114`，在 build 113 全部重构、体积与存储治理基础上，新增跨移动端与桌面端的「使用期系统通知权限三选流程」（「始终允许」／「使用时允许」／「本次允许」），支持设备级独立策略文件（`device-notification-policy.json`，不侵入业务库 schema 17 与 DFBK2 备份）、`whileUsing` 仅前台活跃提醒范围、Windows Toast 启用状态探测、Android／iOS／macOS／Windows 一键跳转系统通知设置，并在首页、事项编辑页定时区与设置页全面接入。五平台 CI 全部 7 项任务一次通过；Windows 本地与 CI 候选运行中零强杀覆盖升级及 Pixel 8 Pro 同签名覆盖升级与三选提示／跳转 Android 原生通知设置页实测均已通过，iPhone 同身份覆盖验收及 `v1.8.27` 正式发版待执行。[制品核验回执](benchmarks/github-candidate-114-2026-12-02.json) · [Windows CI 覆盖](benchmarks/windows-upgrade-114-ci-2026-12-02.json) · [Pixel CI 覆盖](benchmarks/pixel-upgrade-114-ci-2026-12-02.json)
+
+**前序主线候选 · build 113（已被 build 114 取代）。** `18c3e2e` 版本为 `1.8.27+113`，完成源码规范化、架构模块化重构、热路径性能优化、页内标记完成静默化（取消当前页面应用内弹窗通知）、数据库压缩与存储空间卫生清理，以及五平台安装包体积优化。五平台 CI 及 Windows／Pixel 8 Pro 实机验收均已通过。[制品核验回执](benchmarks/github-candidate-113-2026-12-01.json) · [Windows CI 覆盖](benchmarks/windows-upgrade-113-ci-2026-12-01.json) · [Pixel CI 覆盖](benchmarks/pixel-upgrade-113-ci-2026-12-01.json)
 
 **上一正式版 · build 110。** [v1.8.25](https://github.com/yarnway/dontforget/releases/tag/v1.8.25) 来源为 `f716d61`。四平台七包及配套报告共 20 个附件已核对，Windows 安装器和便携包已独立下载并与候选包比对。Windows 正式安装包运行中覆盖和重开通过，应用更新服务在当时的公开端点识别 build 110 为当前版本。[发布读回](benchmarks/github-release-v1.8.25-2026-11-30.json) · [Windows 正式包覆盖](benchmarks/windows-upgrade-110-release-2026-11-30.json)
 
@@ -49,6 +51,22 @@
 - **正式发布。** 发布工作流通过。读回确认 `v1.8.26` 为 GitHub 最新版，全部 20 个附件摘要与发布清单一致，四平台七包均与独立核对的候选包匹配。另行下载 Windows 正式安装器和便携包并逐个核对摘要。[发布工作流](https://github.com/yarnway/dontforget/actions/runs/46595121668) · [发布读回](benchmarks/github-release-v1.8.26-2026-12-01.json)
 - **Windows 正式包。** 先备份最新数据，再从可见运行态的 GitHub 候选执行正式安装器覆盖。旧进程正常退出，27 个安装文件、21 条事项、4 条媒体记录、4 份录音、设置及 DPAPI 凭据保持一致，从开始菜单重开通过。应用更新服务直连公开端点识别 Windows build 112 为当前版本，并列出两份 Windows 下载。[正式包覆盖回执](benchmarks/windows-upgrade-112-release-2026-12-01.json)
 - **结项。** 阶段 49 的 Windows／Pixel 实机同步复验和 DeepSeek 事项提取已通过。按用户要求结束本轮验收，iPhone 独立版同步和原验收版的测试事项清理保留为未验证记录。本轮无继续执行项。
+
+### 12 月 2 日 · build 114 移动端与桌面端使用期系统通知权限三选流程
+
+- **源码与架构（已合入 `main` · `b74d689` + `dfb63bd`）。**
+  - **设备级通知策略隔离存储：** `DeviceWindowPreferencesStore` 新增 `device-notification-policy.json` 原子读写与校验（仅持久化 `'always'`／`'whileUsing'`；选择「本次允许」时落盘 `null`，仅在当前启动会话内生效并在下次启动重新询问），不修改 SQLite schema 17、不进入 DFBK2 业务备份，并在 `DatabaseLocationMigrator` 中纳入数据目录迁移清单。
+  - **投递作用域与桌面／移动端生命周期联动：** `NotificationService` 新增 `NotificationDeliveryScope`（`always`／`whileUsing`）与 `setAppActive`；`whileUsing` 取消后台原生系统通知调度、仅保留应用内到期流并在 Windows 隐藏至托盘时抑制系统 Toast；`app.dart` 与 `app_desktop_lifecycle.dart` 联动前后台与托盘显隐状态并在恢复前台时刷新系统通知授权快照。
+  - **跨平台系统通知设置桥接与 Windows Toast 探测：** Android `MainActivity.kt` 新增 `com.yarnway.dontforget/system_settings` 通道（`Settings.ACTION_APP_NOTIFICATION_SETTINGS` 及应用详情页降级）；`SystemNotificationSettings` 覆盖 Android、iOS（`app-settings:`）、macOS（`x-apple.systempreferences:com.apple.Notifications-Settings.extension`）与 Windows（`ms-settings:notifications` 及 WinRT `ToastNotificationManager.Setting` 状态探测）。
+  - **使用期三选引导 UI 与多语言：** 新增中／英／日三语 `notification_permission_prompt_strings.dart` 与 `NotificationPermissionPromptBanner`／`NotificationAccessModeSection`，提供「始终允许」「使用时允许」「本次允许」及阻塞时一键「系统通知设置」，接入首页顶部非阻塞引导条（键盘收起／非工具态显示，新增定时提醒时自动重新唤出）、事项编辑页定时区以及设置页／修复页的「系统通知」面板。
+- **自动化测试（本地与 CI 均通过）。** 固定 Flutter `3.44.9` 下 `check_flutter_version.py --strict` 通过，`flutter analyze --no-pub` **0 问题**；Python 工程门禁（含无障碍静态检查）`187` 通过、`6` 项 macOS 跳过、`0` 失败；新增 `test/notification_permission_policy_test.dart` 16 项单元与组件测试；全量 Flutter 回归在本地及 GitHub Ubuntu／Windows 双端质量检查均全部通过（初次 CI `#46684560598` 捕获 Windows runner 8.3 短路径 `RUNNER~1` 导致 3 项租约测试路径未规范化，`dfb63bd` 修复后全量零失败）。
+- **GitHub 五平台候选制品（已构建并全量核验）。** 主线 `dfb63bd` 的 [Build 114 主线 CI](https://github.com/yarnway/dontforget/actions/runs/46689505081) 全部 7 个作业一次通过。独立下载并核对 5 平台 8 份包：Windows 安装器 `13,482,780 B`、Windows 便携包 `15,854,326 B`、Android ARM64 APK `10,640,431 B`、Android 通用 APK `29,479,738 B`、Android AAB `63,161,577 B`（三包均验证固定发行证书 `3db49656...`）、Linux tar.gz `12,776,029 B`、iOS unsigned IPA `11,003,979 B`（主应用与两个扩展均为 `1.8.27 (114)`）、macOS unnotarized ZIP `25,596,708 B`（通用 `arm64`/`x86_64`）。[制品核验回执](benchmarks/github-candidate-114-2026-12-02.json)
+- **Windows 本地与 GitHub CI 候选验收（均已通过）。** 本地候选完成从运行中 `1.8.27+113`（`PID 26308`）到 `1.8.27+114` 的零强杀运行中覆盖升级；GitHub CI 候选包已从可见运行态（`PID 34520`）零强杀覆盖升级，Inno 日志确认经 `Local\DontForget.GracefulUpgradeExit` 优雅释放单实例锁退出，安装退出码 `0`、`27/27` 载荷逐字节一致，开始菜单重开（`PID 38048`）确认可见主窗 `FLUTTER_RUNNER_WIN32_WINDOW`（标题 `DontForget`）、零崩溃日志，重开前后 34 条事项、10 条媒体记录、10 份外部录音、1 条设置、受保护快照与 1 项 DPAPI 凭据 100% 一致。[Windows CI 覆盖回执](benchmarks/windows-upgrade-114-ci-2026-12-02.json)
+- **Pixel 8 Pro GitHub CI 候选验收与通知三选实机测试（已通过）。** 导出升级前 DFBK2 备份后，使用固定证书 ARM64 `1.8.27+114` 从 `1.8.27+113` 同签名覆盖安装并正常冷重开（`scoped_runtime_errors: 0`）。升级前后 DFBK2 核对 30 条事项、8 条媒体记录、8 份附件与设置完全一致，系统安全存储模型密钥保留。实机验证：首页顶部单行清晰呈现「始终允许」「使用时允许」「本次允许」三选引导条；点击「始终允许」后引导条即时收起并持久化；进入「设置 → 通知与提醒」确认显示 `本设备授权方式: 始终允许（后台与锁屏也会提醒）` 与三选模式切换区；点击「系统通知设置」成功跳转 Android 原生应用通知设置页（`com.android.settings/.Settings$AppNotificationSettingsActivity`）；「关于与更新」确认 `1.8.27 (114)`。[Pixel CI 覆盖回执](benchmarks/pixel-upgrade-114-ci-2026-12-02.json)
+- **剩余待执行阶段（未执行）。**
+  - **iPhone 同身份实机覆盖验收：** 当前 Windows 宿主机未枚举到 USB iPhone；待连接 iPhone 后通过 `ios_device_candidate.yml`（或 AltStore 使用已核验的 `DontForget_iOS_unsigned_v1.8.27.ipa`）执行覆盖与 USB 数据回读验收，并实测 iOS 通知三选引导与 `app-settings:` 跳转。
+  - **Windows 桌面交互目视确认：** 由用户在真实桌面上打开已安装的 `1.8.27+114`，目视确认首页通知三选引导条、设置页「系统通知设置」（`ms-settings:notifications`）跳转、当前页面标记完成静默化及数据库压缩界面。
+  - **正式发布 `v1.8.27`：** 上述确认后触发 `publish_platform_release.yml`（`run_id: 46689505081`），并在正式发布后独立下载 Windows 正式安装器复验运行中覆盖升级与更新检查。
 
 ### 12 月 1 日 · build 113 源码重构、性能优化、页内完成静默化与体积／存储治理
 
