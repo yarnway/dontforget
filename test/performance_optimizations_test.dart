@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dont_forget/data/database_helper.dart';
@@ -121,9 +122,9 @@ void main() {
         await drafts.ready;
 
         for (var i = 0; i < 10; i++) {
-          drafts.putDebounced('capture', {'text': 'typing-$i'});
+          unawaited(drafts.putDebounced('capture', {'text': 'typing-$i'}));
         }
-        drafts.putDebounced('goal', 'Ship v1.8.21');
+        unawaited(drafts.putDebounced('goal', 'Ship v1.8.21'));
 
         // Reading or awaiting flushed commits all buffered keys immediately.
         final persistedCapture = await drafts.readPersistedKey('capture');
@@ -131,7 +132,7 @@ void main() {
         expect(await drafts.readPersistedKey('goal'), 'Ship v1.8.21');
 
         // Clearing via immediate put cancels any pending debounced write.
-        drafts.putDebounced('capture', {'text': 'stale'});
+        unawaited(drafts.putDebounced('capture', {'text': 'stale'}));
         await drafts.put('capture', null);
         await drafts.flushed;
         expect(await drafts.readPersistedKey('capture'), isNull);

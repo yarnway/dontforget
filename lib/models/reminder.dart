@@ -55,7 +55,8 @@ class Reminder {
   final String? captureProposalJson;
   final String? wordProgressJson;
   final String? detailsJson;
-  late final TaskDetails details = TaskDetails.decode(detailsJson);
+  TaskDetails? _cachedDetails;
+  TaskDetails get details => _cachedDetails ??= TaskDetails.decode(detailsJson);
   bool get isVisible => !details.hidden;
   bool get isWorkspaceItem =>
       isVisible &&
@@ -201,16 +202,18 @@ class Reminder {
 
   factory Reminder.fromJson(Map<String, dynamic> json) {
     final rawLinked = json['linked_task_ids'];
-    List<String> linkedIds = [];
-    if (rawLinked != null && rawLinked is String && rawLinked.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(rawLinked);
-        if (decoded is List) {
-          linkedIds = decoded.map((e) => e.toString()).toList();
-        }
-      } catch (_) {}
-    } else if (rawLinked is List) {
-      linkedIds = rawLinked.map((e) => e.toString()).toList();
+    List<String> linkedIds = const [];
+    if (rawLinked is String) {
+      if (rawLinked.isNotEmpty && rawLinked != '[]') {
+        try {
+          final decoded = jsonDecode(rawLinked);
+          if (decoded is List && decoded.isNotEmpty) {
+            linkedIds = [for (final e in decoded) e.toString()];
+          }
+        } catch (_) {}
+      }
+    } else if (rawLinked is List && rawLinked.isNotEmpty) {
+      linkedIds = [for (final e in rawLinked) e.toString()];
     }
 
     final qLevel = json['quadrant_level'] as int;
@@ -443,7 +446,8 @@ class Reminder {
     Object? snoozedAt = _unchanged,
     Object? recurrenceAnchorTime = _unchanged,
   }) {
-    return Reminder(
+    final detailsUnchanged = identical(detailsJson, _unchanged);
+    final copied = Reminder(
       id: id,
       recordId: identical(recordId, _unchanged)
           ? this.recordId
@@ -489,9 +493,7 @@ class Reminder {
       wordProgressJson: identical(wordProgressJson, _unchanged)
           ? this.wordProgressJson
           : wordProgressJson as String?,
-      detailsJson: identical(detailsJson, _unchanged)
-          ? this.detailsJson
-          : detailsJson as String?,
+      detailsJson: detailsUnchanged ? this.detailsJson : detailsJson as String?,
       isPinned: isPinned ?? this.isPinned,
       recurrenceEventAnchorTime:
           identical(recurrenceEventAnchorTime, _unchanged)
@@ -535,6 +537,72 @@ class Reminder {
           ? this.recurrenceAnchorTime
           : recurrenceAnchorTime as DateTime?,
     );
+    if (detailsUnchanged && _cachedDetails != null) {
+      copied._cachedDetails = _cachedDetails;
+    }
+    return copied;
+  }
+
+  /// Zero-allocation persisted-state comparison equivalent to
+  /// `mapEquals(toJson(), other.toJson())`.
+  bool samePersistedState(Reminder other) {
+    if (identical(this, other)) return true;
+    return id == other.id &&
+        recordId == other.recordId &&
+        taskTitle == other.taskTitle &&
+        taskSummary == other.taskSummary &&
+        quadrantLevel == other.quadrantLevel &&
+        originalQuadrantLevel == other.originalQuadrantLevel &&
+        isDynamicallyPromoted == other.isDynamicallyPromoted &&
+        urgencyLevel == other.urgencyLevel &&
+        importanceLevel == other.importanceLevel &&
+        _sameStoredDate(triggerTime, other.triggerTime) &&
+        timeOrigin == other.timeOrigin &&
+        _sameStoredDate(eventTime, other.eventTime) &&
+        _sameStoredDate(suggestedTriggerTime, other.suggestedTriggerTime) &&
+        sourceText == other.sourceText &&
+        capturePending == other.capturePending &&
+        captureProposalJson == other.captureProposalJson &&
+        wordProgressJson == other.wordProgressJson &&
+        detailsJson == other.detailsJson &&
+        isPinned == other.isPinned &&
+        _sameStoredDate(
+          recurrenceEventAnchorTime,
+          other.recurrenceEventAnchorTime,
+        ) &&
+        isCompleted == other.isCompleted &&
+        isRecurring == other.isRecurring &&
+        (recurrenceRule ?? 'none') == (other.recurrenceRule ?? 'none') &&
+        recurrenceDescription == other.recurrenceDescription &&
+        isEmotionFiltered == other.isEmotionFiltered &&
+        subTasks == other.subTasks &&
+        _sameStoredDate(createdAt, other.createdAt) &&
+        spacedRepetitionLevel == other.spacedRepetitionLevel &&
+        _sameStoredDate(nextReviewAt, other.nextReviewAt) &&
+        reviewNotificationsEnabled == other.reviewNotificationsEnabled &&
+        _sameStringList(linkedTaskIds, other.linkedTaskIds) &&
+        contextTrigger == other.contextTrigger &&
+        noticeRevision == other.noticeRevision &&
+        _sameStoredDate(noticeAcknowledgedAt, other.noticeAcknowledgedAt) &&
+        _sameStoredDate(upcomingDismissedAt, other.upcomingDismissedAt) &&
+        _sameStoredDate(snoozedAt, other.snoozedAt) &&
+        _sameStoredDate(recurrenceAnchorTime, other.recurrenceAnchorTime);
+  }
+
+  static bool _sameStoredDate(DateTime? a, DateTime? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return false;
+    return a.isUtc == b.isUtc &&
+        a.microsecondsSinceEpoch == b.microsecondsSinceEpoch;
+  }
+
+  static bool _sameStringList(List<String> a, List<String> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   List<String>? _subTasksView;

@@ -4,6 +4,8 @@
 
 **当前正式版 · build 112。** [v1.8.26](https://github.com/yarnway/dontforget/releases/tag/v1.8.26) 已发布，来源 `23386ef`。Windows、Pixel 8 Pro 和 iPhone 已完成候选覆盖并通过空密钥提示实机验证。Windows 正式安装器已单独下载并完成运行中覆盖与普通重开，应用更新服务识别 build 112 为当前版本。[正式发布读回](benchmarks/github-release-v1.8.26-2026-12-01.json) · [Windows 正式包覆盖](benchmarks/windows-upgrade-112-release-2026-12-01.json)
 
+**本地开发候选 · build 113（工作区未提交）。** 在 `8625020` 基础上将版本设为 `1.8.27+113`，完成源码规范化、架构模块化重构、热路径性能优化、数据库压缩与存储空间卫生清理，以及跨平台安装包体积优化。自动化测试、Windows 本地候选包与本机运行中覆盖升级验收分别记录在下方 `build 113` 节；GitHub 五平台 CI 候选构建、Android／Pixel 实机验收、iPhone 实机验收与正式发版尚未执行。[Windows 113 升级回执](benchmarks/windows-upgrade-113-local-2026-12-01.json)
+
 **上一正式版 · build 110。** [v1.8.25](https://github.com/yarnway/dontforget/releases/tag/v1.8.25) 来源为 `f716d61`。四平台七包及配套报告共 20 个附件已核对，Windows 安装器和便携包已独立下载并与候选包比对。Windows 正式安装包运行中覆盖和重开通过，应用更新服务在当时的公开端点识别 build 110 为当前版本。[发布读回](benchmarks/github-release-v1.8.25-2026-11-30.json) · [Windows 正式包覆盖](benchmarks/windows-upgrade-110-release-2026-11-30.json)
 
 **已验收的本地候选 · build 108。** 已实现窗口放大与还原时的动态多列布局、分类页简化及 S2 图标。Flutter 全量回归 2,761 项通过、20 项跳过，Python 187 项通过、6 项跳过，两者均无失败。Windows 本地包完成三轮运行中覆盖，Pixel 8 Pro 固定发行证书包完成同签名覆盖及横竖屏重排、图标和更新检查实机验证。两端已核对业务记录、附件与原凭据。iPhone 最近一次覆盖验收记录是 build 107。[Windows 108 升级回执](benchmarks/windows-upgrade-108-local-2026-11-27.json) · [Pixel 108 实机回执](benchmarks/pixel-upgrade-108-local-2026-11-30.json) · [iPhone 107 升级回执](benchmarks/iphone-upgrade-107-2026-11-26.json)
@@ -47,6 +49,20 @@
 - **正式发布。** 发布工作流通过。读回确认 `v1.8.26` 为 GitHub 最新版，全部 20 个附件摘要与发布清单一致，四平台七包均与独立核对的候选包匹配。另行下载 Windows 正式安装器和便携包并逐个核对摘要。[发布工作流](https://github.com/yarnway/dontforget/actions/runs/46595121668) · [发布读回](benchmarks/github-release-v1.8.26-2026-12-01.json)
 - **Windows 正式包。** 先备份最新数据，再从可见运行态的 GitHub 候选执行正式安装器覆盖。旧进程正常退出，27 个安装文件、21 条事项、4 条媒体记录、4 份录音、设置及 DPAPI 凭据保持一致，从开始菜单重开通过。应用更新服务直连公开端点识别 Windows build 112 为当前版本，并列出两份 Windows 下载。[正式包覆盖回执](benchmarks/windows-upgrade-112-release-2026-12-01.json)
 - **结项。** 阶段 49 的 Windows／Pixel 实机同步复验和 DeepSeek 事项提取已通过。按用户要求结束本轮验收，iPhone 独立版同步和原验收版的测试事项清理保留为未验证记录。本轮无继续执行项。
+
+### 12 月 1 日 · build 113 源码重构、性能优化与体积／存储治理（本地候选）
+
+- **源码与架构模块化（已完成，工作区未提交）。**
+  - **模型与热路径服务：** 优化 `StoredJson`、`TaskDetails`（含修复泛型空列表 `const []` 推断为 `List<Never>` 的回归缺陷）、`Reminder`（跨 `copyWith` 保留缓存 `details`、新增零分配 `samePersistedState`）、`DynamicUrgencyService`（无变更心跳零分配）、`TaskSearchIndex`（复用 `subTasksView`）与 `BackupInspector`（流式 SHA-256、单次解码）。将 `lan_sync_service.dart` 拆分为 `lan_sync/{lan_sync_models,lan_sync_network,lan_sync_merge}.dart`，并修复用药完成同步将 `dose_taken_at` 误写至 `TaskDetails` 顶层而非 `data` 字段的缺陷。
+  - **AI 与状态层解耦：** 将 `llm_service.dart` 拆分为 `services/ai/{openai_chat_client,llm_error_formatter,local_endpoint_prober,llm_task_parser}.dart`，使 `multi_agent_service.dart` 与 `study_plan_service.dart` 复用统一协议层；拆分 `providers.dart`（独立 `database_provider`/`settings_provider`/`media_records_provider`/`focus_context_providers` 及三个 `RemindersNotifier` mixin）、`home_controller.dart`（语音／媒体捕获 mixin、O(1) 索引查询、大图 `Isolate.run` Base64 编码）与 `app.dart`（桌面生命周期与平台路由拆分，并将 `DatabaseHelper.instance` 硬编码改为 Riverpod DI）。
+  - **大体积 UI 拆分、重建收敛与页内完成静默化：** 提取纯 Dart 投影模块 `task_workspace_projection.dart`；拆分 `task_card.dart`、`home_screen.dart`、`input_bottom_bar.dart`、`task_detail_screen.dart`；将 `task_detail_screen.dart` 与 `task_reader_screen.dart` 中关联任务标签的整表监听收窄为按 ID 粒度的 `.select((m) => m[id])`；移除当前页面标记完成时的应用内弹窗通知（任务卡片、情境摘要页、页内到期提醒条），保留异常／同步失败告警与系统外部通知动作反馈。
+  - **数据库压缩与运行期存储治理：** 在严格保持 SQLite schema 17、回滚日志模式（`DELETE`）且不创建 `sqlite_stat1` 的前提下，新增 `DatabaseHelper.inspectStorageStats` / `compactDatabase`（空闲页 > 0 时执行 `VACUUM`）；新增 `StorageHygieneService` 启动期保守清理过期临时录音、备份检查／导出缓存（严格豁免 `recovery-*`/`schema-upgrade-*`/`pre-migration-*`/镜像库/`ha_snapshot.json` 与活跃导出目录）；清理已完成事项后自动触发压缩，并在内容管理面板提供数据库占用统计与一键压缩入口（中／英／日三语）。
+  - **跨平台安装包与仓库体积优化：** 五平台发布脚本统一启用 `--obfuscate --split-debug-info`；Windows Release 启用 MSVC `/Gy /Gw /OPT:REF /OPT:ICF /INCREMENTAL:NO`；Android 20 张 `mipmap-*` 图标转为无损 WebP（`-87,441 B`）；Android／macOS／iOS 构建剔除未使用的 Windows `app_icon.ico` 与 `packages/record_web`（macOS 剔除后保留完整重签与 `codesign --verify --deep --strict`）；删除仓库中 7.32 MB 废弃 `windows_redist/` 2015 UCRT 目录。
+  - **静态分析规范化：** `analysis_options.yaml` 增补 `cancel_subscriptions`、`prefer_const_declarations`、`use_super_parameters`、`unawaited_futures` 并清零全仓告警。
+- **自动化测试（已通过）。** 固定 Flutter `3.44.9` 下 `check_flutter_version.py --strict` 通过，`flutter analyze --no-pub` **0 问题**；Python 门禁 `187` 通过、`6` 项 macOS 跳过、`0` 失败（含扩展后的 `test_bundle_size_optimizations.py` 与 UI 无障碍检查）；Flutter 全量回归 **`2,774` 通过、`20` 项 Windows 平台跳过、`0` 失败**（含新增 `test/architecture_and_storage_optimization_test.dart`）。
+- **Windows 本地候选包（已构建并核验）。** 生成 `DontForget_Setup_v1.8.27.exe`（`13,498,349 B`，较 v1.8.26 `-10,545 B`）与 `DontForget_Windows_Portable_v1.8.27.zip`（`15,869,590 B`，较 v1.8.26 `-35,551 B`），PE 版本核验 `1.8.27.113`，清单与 SHA-256 核验通过。其中 `data/app.so` 净减少约 `147 KB`，主程序及插件 DLL 净减少 `8,192 B`（本机新装 VS 2026 BuildTools 14.52 CRT 较 v1.8.26 VS 2022 CRT 增重 `+147,104 B`，抵消后仍实现双包净减重）。
+- **Windows 本机运行中覆盖升级验收（已通过两轮）。** 首轮从 `v1.8.26+112`（`PID 34440`）运行态覆盖至 `1.8.27+113`（重开 `PID 31956`）；加入页内完成静默化后，复验从运行中 `PID 35656` 覆盖至最新本地 `1.8.27+113`（重开 `PID 11704`）。两轮均先经 SQLite 在线备份 API 备份业务库、10 份外部录音及 DPAPI 凭据（`Reminders: 34`、`MediaRecords: 10`、`Settings: 1`、`credential_count: 1`、schema 17、`integrity_check: ok`），Inno 日志确认经 `Local\DontForget.GracefulUpgradeExit` 正常释放单实例锁退出，安装退出码 `0`、`27/27` 载荷文件逐字节一致，开始菜单重开后可见主窗 `FLUTTER_RUNNER_WIN32_WINDOW`（标题 `DontForget`）、零崩溃日志，全部业务字段、外部录音、受保护迁移快照与 DPAPI 凭据 100% 一致。[Windows 113 升级回执](benchmarks/windows-upgrade-113-local-2026-12-01.json)
+- **剩余待执行阶段（未执行）。** 工作区改动提交与推送；GitHub 五平台 CI 质量检查与候选制品构建／核验（含 Android/macOS/Linux/iOS 体积对比实测）；Pixel 8 Pro 同签名覆盖升级与交互实机验收；iPhone 同身份覆盖升级与交互实机验收；Windows 桌面端交互目视复核（内容管理数据库压缩按钮）；正式发布 `v1.8.27`。
 
 ### 12 月 1 日 · README 更新与阶段 49 同步复验
 

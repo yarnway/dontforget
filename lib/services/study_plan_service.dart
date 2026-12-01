@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../models/settings.dart';
 import '../models/study_plan.dart';
 import '../models/vocabulary_entry.dart';
+import 'ai/openai_chat_client.dart';
 import 'ai/priority_router.dart';
 
 class StudyPlanService {
@@ -68,15 +69,9 @@ class StudyPlanService {
                 if (cancelToken.isCancelled) throw cancelToken.cancelError!;
                 if (token.isCancelled) throw token.cancelError!;
                 final response = await _dio.post(
-                  '${config.baseUrl.trim().replaceFirst(RegExp(r'/+$'), '')}/chat/completions',
+                  OpenAiChatProtocol.chatCompletionsUrl(config.baseUrl),
                   cancelToken: token,
-                  options: Options(
-                    followRedirects: false,
-                    headers: {
-                      'Authorization': 'Bearer ${config.apiKey}',
-                      'Content-Type': 'application/json',
-                    },
-                  ),
+                  options: OpenAiChatProtocol.jsonPostOptions(config.apiKey),
                   data: {
                     'model': config.requestModelName,
                     'messages': [

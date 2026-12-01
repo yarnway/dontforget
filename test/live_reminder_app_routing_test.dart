@@ -215,7 +215,7 @@ void main() {
 
   Future<void> nativeTap(String value) async {
     final done = Completer<void>();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
           liveChannel.name,
           const StandardMethodCodec().encodeMethodCall(

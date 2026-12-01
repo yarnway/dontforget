@@ -40,7 +40,7 @@ class TaskSearchIndex {
                 ),
                 if (task.taskSummary != null) task.taskSummary!.toLowerCase(),
                 if (task.sourceText != null) task.sourceText!.toLowerCase(),
-                ...task.getSubTasksList().map((text) => text.toLowerCase()),
+                ...task.subTasksView.map((text) => text.toLowerCase()),
               ],
       );
       _entries.add(entry);

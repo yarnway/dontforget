@@ -156,7 +156,9 @@ final class PendingNotificationActions {
       }
     } finally {
       done.complete();
-      if (identical(_tails[canonical], tail)) _tails.remove(canonical);
+      if (identical(_tails[canonical], tail)) {
+        final _ = _tails.remove(canonical);
+      }
     }
   }
 

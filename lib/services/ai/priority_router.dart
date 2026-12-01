@@ -105,9 +105,11 @@ class PriorityModelRouter {
       var settled = false;
       // Ignore cancellation after this attempt finishes, and never forward the
       // parent's potentially sensitive cancellation reason to another provider.
-      cancelToken?.whenCancel.then((_) {
-        if (!settled) attemptToken.cancel('Request cancelled');
-      });
+      unawaited(
+        cancelToken?.whenCancel.then((_) {
+          if (!settled) attemptToken.cancel('Request cancelled');
+        }),
+      );
       attempts.add(profile.id);
       try {
         final value =

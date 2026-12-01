@@ -124,7 +124,24 @@ class BundleSizeOptimizationsTest(unittest.TestCase):
         self.assertIn('**/libsqlite3.so', gradle)
         self.assertIn('resourceConfigurations += listOf("en", "zh", "zh-rCN", "zh-rTW", "ja")', gradle)
         self.assertIn('kotlin/*.kotlin_builtins', gradle)
+        self.assertIn('ignoreAssetsPattern', gradle)
+        self.assertIn('app_icon.ico', gradle)
+        self.assertIn('record_web', gradle)
         self.assertNotIn('multiDexEnabled = true', gradle)
+
+        # Android launcher mipmaps use lossless WebP (minSdk = 24), with no stale PNG duplicates.
+        mipmap_res = ROOT / 'android' / 'app' / 'src' / 'main' / 'res'
+        self.assertEqual(list(mipmap_res.glob('mipmap-*/*.png')), [])
+        self.assertGreaterEqual(len(list(mipmap_res.glob('mipmap-*/*.webp'))), 20)
+
+        # Dead 2015 legacy UCRT directory must stay removed from the repository.
+        self.assertFalse((ROOT / 'windows_redist').exists())
+
+        win_cmake = (ROOT / 'windows' / 'CMakeLists.txt').read_text(encoding='utf-8')
+        self.assertIn('/OPT:REF', win_cmake)
+        self.assertIn('/OPT:ICF', win_cmake)
+        self.assertIn('/INCREMENTAL:NO', win_cmake)
+        self.assertIn('/Gy;/Gw', win_cmake)
 
         app_dart = (ROOT / 'lib' / 'app.dart').read_text(encoding='utf-8')
         self.assertIn('AppMaterialLocalizationsDelegate', app_dart)
@@ -132,17 +149,26 @@ class BundleSizeOptimizationsTest(unittest.TestCase):
         self.assertTrue((ROOT / 'lib' / 'l10n' / 'framework_localizations.dart').is_file())
 
         win_pkg = (ROOT / 'scripts' / 'package_windows.ps1').read_text(encoding='utf-8')
+        self.assertIn('--obfuscate', win_pkg)
         self.assertIn('--split-debug-info=', win_pkg)
         self.assertIn('-dTreeShakeIcons=true', win_pkg)
         self.assertIn('prune_windows_bundle.py', win_pkg)
 
         linux_sh = (ROOT / 'scripts' / 'build_linux.sh').read_text(encoding='utf-8')
+        self.assertIn('--obfuscate', linux_sh)
         self.assertIn('--split-debug-info=build/symbols/linux', linux_sh)
         self.assertIn('-dTreeShakeIcons=true', linux_sh)
         self.assertIn('packages/record_web', linux_sh)
 
         for rel in ('scripts/build_macos.sh', 'scripts/build_ios.sh', 'scripts/build_android_variants.py'):
-            self.assertIn('--split-debug-info', (ROOT / rel).read_text(encoding='utf-8'))
+            text = (ROOT / rel).read_text(encoding='utf-8')
+            self.assertIn('--obfuscate', text)
+            self.assertIn('--split-debug-info', text)
+
+        for rel in ('scripts/build_macos.sh', 'scripts/build_ios.sh'):
+            text = (ROOT / rel).read_text(encoding='utf-8')
+            self.assertIn('app_icon.ico', text)
+            self.assertIn('packages/record_web', text)
 
         iss = (ROOT / 'windows_installer' / 'installer.iss').read_text(encoding='utf-8')
         self.assertIn('Compression=lzma2/ultra64', iss)

@@ -1,4 +1,10 @@
-part of 'providers.dart';
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/database_helper.dart';
+import '../models/media_record.dart';
+import 'database_provider.dart';
 
 final mediaRecordsProvider =
     StateNotifierProvider<MediaRecordsNotifier, List<MediaRecord>>((ref) {

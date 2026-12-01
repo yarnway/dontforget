@@ -6,6 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/reminder.dart';
 import '../../providers/global_capture_provider.dart';
 import '../../providers/workspace_drafts_provider.dart';
+import '../../services/task_workspace_projection.dart';
 import '../theme/app_theme.dart';
 import 'completed_tasks_toolbar.dart';
 import 'inline_feedback.dart';
@@ -66,40 +67,6 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
   int _cachedActiveAllCount = 0;
   String _currentView = 'today';
 
-  static String? _todayGroupFor(
-    Reminder task,
-    DateTime now,
-    DateTime todayStart,
-    DateTime tomorrow,
-  ) {
-    final deadline = task.eventTime;
-    final reminder = task.triggerTime;
-    final time = deadline ?? reminder;
-    final review =
-        task.spacedRepetitionLevel > 0 &&
-        (task.nextReviewAt == null || task.nextReviewAt!.isBefore(tomorrow));
-    return task.spacedRepetitionLevel > 0
-        ? (review ? 'todayReview' : null)
-        : (task.capturePending ||
-              task.captureProposalJson != null ||
-              (task.triggerTime == null &&
-                  task.sourceText != null &&
-                  task.createdAt?.isBefore(todayStart) == false))
-        ? 'captureInbox'
-        : task.quadrantLevel == 1 &&
-              (task.isPinned || (time?.isBefore(tomorrow) ?? false))
-        ? 'todayUrgent'
-        : task.isPinned
-        ? 'todayPinned'
-        : (deadline != null && deadline.isBefore(now)) ||
-              (reminder != null && reminder.isBefore(now))
-        ? 'todayOverdue'
-        : (deadline != null && deadline.isBefore(tomorrow)) ||
-              (reminder != null && reminder.isBefore(tomorrow))
-        ? 'todayTasks'
-        : null;
-  }
-
   void _ensureProjected(String view, DateTime now) {
     final minuteBucket = now.millisecondsSinceEpoch ~/ 60000;
     if (identical(_cachedReminders, widget.reminders) &&
@@ -110,144 +77,28 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
         _cachedRefreshRevision == _refreshRevision) {
       return;
     }
-    final missedTasks =
-        (widget.missedReminders ?? selectMissedReminders(widget.reminders, now))
-            .where((r) => r.isWorkspaceItem)
-            .toList();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final tomorrow = DateTime(now.year, now.month, now.day + 1);
-    final dayAfterTomorrow = DateTime(now.year, now.month, now.day + 2);
-    final nextWeekStart = DateTime(now.year, now.month, now.day + 7);
-    final rows = <Object>[];
-    final completedList = <Reminder>[];
-    final tasks = <Reminder>[];
-    final todayGroupById = <String, String>{};
-    var completedCount = 0;
-    var todayCount = 0;
-    var futureCount = 0;
-    for (final r in widget.reminders) {
-      if (r.isCompleted &&
-          r.isWorkspaceItem &&
-          r.details.data['learning_archive'] != true) {
-        completedCount++;
-        if (view == 'completed' || (view == 'all' && _showCompleted)) {
-          completedList.add(r);
-        }
-      } else if (!r.isCompleted && r.isWorkspaceItem) {
-        tasks.add(r);
-        final todayGroup = _todayGroupFor(r, now, todayStart, tomorrow);
-        if (todayGroup != null) {
-          todayCount++;
-          if (view == 'today') {
-            todayGroupById[r.id] = todayGroup;
-          }
-        }
-        if ((r.eventTime ?? r.triggerTime ?? r.nextReviewAt)
-                ?.isBefore(tomorrow) ==
-            false) {
-          futureCount++;
-        }
-      }
-    }
-    if (completedList.length > 1) {
-      completedList.sort(compareCompletedTasksNewestFirst);
-    }
-    final completed = (view == 'completed' || (view == 'all' && _showCompleted))
-        ? completedList
-        : const <Reminder>[];
-    // Board renders via TaskBoard directly; skip O(N log N) sorting and row build.
-    if (view != 'board' && view != 'completed') {
-      tasks.sort((a, b) {
-        final learning = (a.spacedRepetitionLevel > 0 ? 1 : 0).compareTo(
-          b.spacedRepetitionLevel > 0 ? 1 : 0,
-        );
-        if (learning != 0) return learning;
-        if ((a.quadrantLevel == 1) != (b.quadrantLevel == 1)) {
-          return a.quadrantLevel == 1 ? -1 : 1;
-        }
-        final at = a.eventTime ?? a.triggerTime ?? a.nextReviewAt;
-        final bt = b.eventTime ?? b.triggerTime ?? b.nextReviewAt;
-        if (at == null) return bt == null ? a.id.compareTo(b.id) : 1;
-        if (bt == null) return -1;
-        return at.compareTo(bt);
-      });
-      if (view == 'today') {
-        final groups = <String, List<Reminder>>{
-          'todayUrgent': [],
-          'todayPinned': [],
-          'todayOverdue': [],
-          'todayTasks': [],
-          'captureInbox': [],
-          'todayReview': [],
-        };
-        for (final task in tasks) {
-          final group = todayGroupById[task.id];
-          if (group != null) groups[group]!.add(task);
-        }
-        for (final group in groups.entries) {
-          if (group.value.isNotEmpty) {
-            rows.addAll([
-              (key: group.key, count: group.value.length),
-              ...group.value,
-            ]);
-          }
-        }
-      } else if (view == 'missed') {
-        rows.addAll(missedTasks);
-      } else if (view == 'future') {
-        final groups = <String, List<Reminder>>{
-          'futureTomorrow': [],
-          'futureThisWeek': [],
-          'futureLater': [],
-        };
-        for (final task in tasks) {
-          final time = task.eventTime ?? task.triggerTime ?? task.nextReviewAt;
-          if (time == null || time.isBefore(tomorrow)) continue;
-          if (time.isBefore(dayAfterTomorrow)) {
-            groups['futureTomorrow']!.add(task);
-          } else if (time.isBefore(nextWeekStart)) {
-            groups['futureThisWeek']!.add(task);
-          } else {
-            groups['futureLater']!.add(task);
-          }
-        }
-        for (final group in groups.entries) {
-          if (group.value.isNotEmpty) {
-            rows.addAll([
-              (key: group.key, count: group.value.length),
-              ...group.value,
-            ]);
-          }
-        }
-      } else {
-        rows.addAll(tasks);
-      }
-    }
-    final rowIndexByTaskId = <String, int>{};
-    for (var i = 0; i < rows.length; i++) {
-      final row = rows[i];
-      if (row is Reminder) {
-        rowIndexByTaskId[row.id] = i;
-      }
-    }
-    final completedIndexByTaskId = <String, int>{
-      for (var i = 0; i < completed.length; i++) completed[i].id: i,
-    };
+    final projection = TaskWorkspaceProjection.build(
+      reminders: widget.reminders,
+      view: view,
+      showCompleted: _showCompleted,
+      now: now,
+      missedReminders: widget.missedReminders,
+    );
     _cachedReminders = widget.reminders;
     _cachedMissedProp = widget.missedReminders;
     _cachedView = view;
     _cachedShowCompleted = _showCompleted;
     _cachedMinuteBucket = minuteBucket;
     _cachedRefreshRevision = _refreshRevision;
-    _cachedMissedTasks = missedTasks;
-    _cachedCompleted = completed;
-    _cachedRows = rows;
-    _cachedRowIndexByTaskId = rowIndexByTaskId;
-    _cachedCompletedIndexByTaskId = completedIndexByTaskId;
-    _cachedCompletedCount = completedCount;
-    _cachedTodayCount = todayCount;
-    _cachedFutureCount = futureCount;
-    _cachedActiveAllCount = tasks.length;
+    _cachedMissedTasks = projection.missedTasks;
+    _cachedCompleted = projection.completed;
+    _cachedRows = projection.rows;
+    _cachedRowIndexByTaskId = projection.rowIndexByTaskId;
+    _cachedCompletedIndexByTaskId = projection.completedIndexByTaskId;
+    _cachedCompletedCount = projection.completedCount;
+    _cachedTodayCount = projection.todayCount;
+    _cachedFutureCount = projection.futureCount;
+    _cachedActiveAllCount = projection.activeAllCount;
   }
 
   ({List<Object> entries, Map<String, int> indexByKey}) _ensureGridRows(

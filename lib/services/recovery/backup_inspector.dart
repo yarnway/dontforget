@@ -145,6 +145,8 @@ class BackupInspector {
       token.throwIfCancelled();
       final copy = File(paths.join(temporary.path, 'candidate'));
       final output = await copy.open(mode: FileMode.write);
+      final digestSink = _SingleDigestSink();
+      final hashInput = sha256.startChunkedConversion(digestSink);
       var copiedBytes = 0;
       try {
         await for (final chunk in File(original.path).openRead()) {
@@ -153,17 +155,19 @@ class BackupInspector {
           if (copiedBytes > maxBytes) {
             _fail(BackupInspectionError.tooLarge);
           }
+          hashInput.add(chunk);
           await output.writeFrom(chunk);
         }
       } finally {
         await output.close();
       }
+      hashInput.close();
       token.throwIfCancelled();
       final afterCopy = await _sourceState(source);
       if (!original.matches(afterCopy) || copiedBytes != original.stat.size) {
         _fail(BackupInspectionError.sourceChanged);
       }
-      final digest = (await sha256.bind(copy.openRead()).first).toString();
+      final digest = digestSink.digest.toString();
       token.throwIfCancelled();
       final header = await copy.open();
       late List<int> signature;
@@ -219,33 +223,44 @@ class BackupInspector {
         token,
       );
       var missing = 0;
+      final uniquePaths = <String>{};
+      final pathMissing = <String, bool>{};
       for (final path in validated.paths) {
         token.throwIfCancelled();
-        // Never fetch a URI, expand a relative path, follow a media symlink,
-        // or read attachment contents. Inaccessible paths count as unavailable.
-        var exists = false;
-        if (paths.isAbsolute(path) &&
-            !path.startsWith('//') &&
-            !path.startsWith(r'\\') &&
-            !path.contains('\u0000')) {
-          try {
-            exists =
-                await FileSystemEntity.type(path, followLinks: false) ==
-                FileSystemEntityType.file;
-            if (!exists) {
-              final resolved = await _mediaStore.resolvePath(path);
-              token.throwIfCancelled();
-              if (resolved != path) {
-                exists =
-                    await FileSystemEntity.type(resolved, followLinks: false) ==
-                    FileSystemEntityType.file;
+        uniquePaths.add(path);
+        var isMissing = pathMissing[path];
+        if (isMissing == null) {
+          // Never fetch a URI, expand a relative path, follow a media symlink,
+          // or read attachment contents. Inaccessible paths count as unavailable.
+          var exists = false;
+          if (paths.isAbsolute(path) &&
+              !path.startsWith('//') &&
+              !path.startsWith(r'\\') &&
+              !path.contains('\u0000')) {
+            try {
+              exists =
+                  await FileSystemEntity.type(path, followLinks: false) ==
+                  FileSystemEntityType.file;
+              if (!exists) {
+                final resolved = await _mediaStore.resolvePath(path);
+                token.throwIfCancelled();
+                if (resolved != path) {
+                  exists =
+                      await FileSystemEntity.type(
+                        resolved,
+                        followLinks: false,
+                      ) ==
+                      FileSystemEntityType.file;
+                }
               }
+            } on FileSystemException {
+              exists = false;
             }
-          } on FileSystemException {
-            exists = false;
           }
+          isMissing = !exists;
+          pathMissing[path] = isMissing;
         }
-        if (!exists) {
+        if (isMissing) {
           missing++;
         }
       }
@@ -264,7 +279,7 @@ class BackupInspector {
         missingMedia: missing,
         unresolvedReferences: validated.unresolved,
         timestamp: validated.timestamp,
-        referencedMediaPaths: Set.unmodifiable(validated.paths),
+        referencedMediaPaths: Set.unmodifiable(uniquePaths),
       );
     } on BackupInspectionException {
       rethrow;
@@ -291,6 +306,19 @@ class BackupInspector {
 
 Never _fail(BackupInspectionError code) =>
     throw BackupInspectionException(code);
+
+final class _SingleDigestSink implements Sink<Digest> {
+  Digest? _digest;
+  Digest get digest => _digest!;
+
+  @override
+  void add(Digest data) {
+    _digest = data;
+  }
+
+  @override
+  void close() {}
+}
 
 class _SourceState {
   _SourceState(this.path, this.stat);
@@ -862,7 +890,7 @@ _Validated _validate(Map<String, dynamic> data, int maxRows) {
     for (final row in rows) {
       if (row is! Map ||
           row.length != fields.length ||
-          !row.keys.toSet().containsAll(fields.keys)) {
+          !fields.keys.every(row.containsKey)) {
         _fail(BackupInspectionError.invalidSchema);
       }
       for (final field in fields.entries) {
@@ -931,20 +959,38 @@ _Validated _validate(Map<String, dynamic> data, int maxRows) {
     }
   }
   var unresolved = 0;
+  final version = data['version'] as int;
+  final v16ReminderColumns = version >= 14 ? _columnsFor('reminders', 16) : null;
+  final mediaIds = ids['media_records']!;
+  final reminderIds = ids['reminders']!;
+  const validOrigins = {'unknown', 'manual', 'aiSuggested'};
+  const validRecurrenceRules = {
+    'none',
+    'daily',
+    'workday',
+    'weekly',
+    'monthly',
+    'yearly',
+  };
+  const validContextTypes = {'wifi', 'profile'};
+  const validContextProfiles = {
+    'general',
+    'office',
+    'deepWork',
+    'home',
+    'commute',
+  };
+  final checkOrigin =
+      version >= 16 ||
+      (version == 15 && version15Shape == Schema15Shape.recordReminder) ||
+      (version == 14 && version14Shape == Schema14Shape.reminderOrigin);
+
   for (final row in data['reminders']) {
-    if ((data['version'] >= 16 ||
-            (data['version'] == 15 &&
-                version15Shape == Schema15Shape.recordReminder) ||
-            (data['version'] == 14 &&
-                version14Shape == Schema14Shape.reminderOrigin)) &&
-        !const [
-          'unknown',
-          'manual',
-          'aiSuggested',
-        ].contains(row['trigger_time_origin'])) {
+    if (checkOrigin && !validOrigins.contains(row['trigger_time_origin'])) {
       _fail(BackupInspectionError.invalidData);
     }
-    for (final field in ['capture_proposal_json', 'word_progress_json']) {
+    Object? decodedProposal;
+    for (final field in const ['capture_proposal_json', 'word_progress_json']) {
       final encoded = row[field];
       if (encoded == null) continue;
       if (encoded is! String || encoded.length > 300000) {
@@ -978,23 +1024,24 @@ _Validated _validate(Map<String, dynamic> data, int maxRows) {
             )) {
           _fail(BackupInspectionError.invalidData);
         }
+        decodedProposal = decoded;
       } else if (decoded is! Map && decoded is! List) {
         _fail(BackupInspectionError.invalidData);
       }
     }
+    late final TaskDetails details;
     try {
-      final details = TaskDetails.decode(row['details_json'] as String?);
-      unresolved += details.attachmentIds
-          .where((id) => !ids['media_records']!.contains(id))
-          .length;
+      details = TaskDetails.decode(row['details_json'] as String?);
+      for (final id in details.attachmentIds) {
+        if (!mediaIds.contains(id)) unresolved++;
+      }
     } catch (_) {
       _fail(BackupInspectionError.invalidData);
     }
-    if (row['record_id'] != null &&
-        !ids['media_records']!.contains(row['record_id'])) {
+    if (row['record_id'] != null && !mediaIds.contains(row['record_id'])) {
       unresolved++;
     }
-    for (final field in ['linked_task_ids', 'sub_tasks']) {
+    for (final field in const ['linked_task_ids', 'sub_tasks']) {
       final encoded = row[field] as String?;
       if (encoded != null && encoded.trim().isNotEmpty) {
         final list = _decodeJson(encoded);
@@ -1005,29 +1052,21 @@ _Validated _validate(Map<String, dynamic> data, int maxRows) {
           _fail(BackupInspectionError.tooManyRows);
         }
         if (field == 'linked_task_ids') {
-          if (list.any((id) => (id as String).trim().isEmpty)) {
-            _fail(BackupInspectionError.invalidData);
+          for (final id in list) {
+            if ((id as String).trim().isEmpty) {
+              _fail(BackupInspectionError.invalidData);
+            }
+            if (!reminderIds.contains(id)) unresolved++;
           }
-          unresolved += list
-              .where((id) => !ids['reminders']!.contains(id))
-              .length;
         }
       }
     }
     if (row['recurrence_rule'] != null &&
-        !const [
-          'none',
-          'daily',
-          'workday',
-          'weekly',
-          'monthly',
-          'yearly',
-        ].contains(row['recurrence_rule'])) {
+        !validRecurrenceRules.contains(row['recurrence_rule'])) {
       _fail(BackupInspectionError.invalidData);
     }
-    if (data['version'] >= 15) {
+    if (version >= 15) {
       try {
-        final details = TaskDetails.decode(row['details_json'] as String?);
         if (details.kind == 'medicationPlan') {
           MedicationPlan.fromJson(details.data);
         }
@@ -1037,30 +1076,20 @@ _Validated _validate(Map<String, dynamic> data, int maxRows) {
         _fail(BackupInspectionError.invalidData);
       }
     }
-    if (data['version'] >= 14) {
+    if (version >= 14) {
       try {
         LearningQueueService.decode(row['word_progress_json'] as String?);
-        final details = row['details_json'] as String?;
-        if (details != null) _decodeJson(details);
-        TaskDetails.decode(details);
-        final proposal = row['capture_proposal_json'];
-        if (proposal != null) {
-          final values = _decodeJson(proposal as String);
-          if (values is! List || values.isEmpty || values.length > 32) {
-            throw const FormatException();
-          }
-          for (final candidate in values) {
+        if (decodedProposal is List) {
+          for (final candidate in decodedProposal) {
             if (candidate is! Map ||
                 candidate.keys.any(
-                  (key) => !_columnsFor('reminders', 16).containsKey(key),
+                  (key) => !v16ReminderColumns!.containsKey(key),
                 )) {
               throw const FormatException();
             }
-            final parsed = Reminder.fromJson(
-              Map<String, dynamic>.from(candidate),
-            );
-            if (parsed.detailsJson != null) _decodeJson(parsed.detailsJson!);
-            TaskDetails.decode(parsed.detailsJson);
+            // Reminder.fromJson eagerly calls TaskDetails.decode (which runs
+            // decodeStoredJson) when details_json is present.
+            Reminder.fromJson(Map<String, dynamic>.from(candidate));
           }
         }
       } catch (_) {
@@ -1071,20 +1100,17 @@ _Validated _validate(Map<String, dynamic> data, int maxRows) {
     if (context != null && context.trim().isNotEmpty) {
       final rule = _decodeJson(context);
       if (rule is! Map ||
-          !rule.keys.toSet().containsAll(['type', 'value']) ||
-          rule.keys.any((key) => !['type', 'value', 'prompt'].contains(key)) ||
-          !['wifi', 'profile'].contains(rule['type']) ||
+          !rule.containsKey('type') ||
+          !rule.containsKey('value') ||
+          rule.keys.any(
+            (key) => key != 'type' && key != 'value' && key != 'prompt',
+          ) ||
+          !validContextTypes.contains(rule['type']) ||
           rule['value'] is! String ||
           (rule['value'] as String).trim().isEmpty ||
           (rule.containsKey('prompt') && rule['prompt'] is! String) ||
           (rule['type'] == 'profile' &&
-              ![
-                'general',
-                'office',
-                'deepWork',
-                'home',
-                'commute',
-              ].contains(rule['value']))) {
+              !validContextProfiles.contains(rule['value']))) {
         _fail(BackupInspectionError.invalidData);
       }
     }

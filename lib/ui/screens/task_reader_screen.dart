@@ -580,75 +580,71 @@ class _TaskReaderState extends ConsumerState<TaskDetailScreen> {
                       ),
                     if (task.linkedTaskIds.isNotEmpty)
                       _card(
-                        Consumer(
-                          builder: (context, ref, _) {
-                            final byId = ref.watch(remindersByIdProvider);
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text(
-                                  loc.get('bidirectionalLinks'),
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                for (final id in task.linkedTaskIds)
-                                  Builder(
-                                    builder: (context) {
-                                      final row = byId[id];
-                                      final visibleRow =
-                                          row != null && row.isVisible
-                                          ? row
-                                          : null;
-                                      return ListTile(
-                                        key: ValueKey('reader-linked-$id'),
-                                        contentPadding: EdgeInsets.zero,
-                                        leading: Icon(
-                                          Icons.link,
-                                          color: colors.primary,
-                                        ),
-                                        title: Text(
-                                          visibleRow?.taskTitle ??
-                                              loc.get('linkedTaskUnavailable'),
-                                        ),
-                                        trailing: visibleRow == null
-                                            ? null
-                                            : const Icon(Icons.chevron_right),
-                                        onTap: visibleRow == null
-                                            ? null
-                                            : () {
-                                                final playMedia = ref
-                                                    .read(
-                                                      workspaceToolsCommandProvider,
-                                                    )
-                                                    .playMedia;
-                                                Navigator.push(
-                                                  context,
-                                                  MaterialPageRoute<void>(
-                                                    builder: (_) =>
-                                                        TaskDetailScreen(
-                                                          task: visibleRow,
-                                                          onPlayMedia:
-                                                              visibleRow.recordId ==
-                                                                      null ||
-                                                                  playMedia ==
-                                                                      null
-                                                              ? null
-                                                              : () => playMedia(
-                                                                  visibleRow
-                                                                      .recordId!,
-                                                                ),
-                                                        ),
-                                                  ),
-                                                );
-                                              },
-                                      );
-                                    },
-                                  ),
-                              ],
-                            );
-                          },
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              loc.get('bidirectionalLinks'),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            for (final id in task.linkedTaskIds)
+                              Consumer(
+                                builder: (context, ref, _) {
+                                  final row = ref.watch(
+                                    remindersByIdProvider.select((m) => m[id]),
+                                  );
+                                  final visibleRow =
+                                      row != null && row.isVisible
+                                      ? row
+                                      : null;
+                                  return ListTile(
+                                    key: ValueKey('reader-linked-$id'),
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(
+                                      Icons.link,
+                                      color: colors.primary,
+                                    ),
+                                    title: Text(
+                                      visibleRow?.taskTitle ??
+                                          loc.get('linkedTaskUnavailable'),
+                                    ),
+                                    trailing: visibleRow == null
+                                        ? null
+                                        : const Icon(Icons.chevron_right),
+                                    onTap: visibleRow == null
+                                        ? null
+                                        : () {
+                                            final playMedia = ref
+                                                .read(
+                                                  workspaceToolsCommandProvider,
+                                                )
+                                                .playMedia;
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute<void>(
+                                                builder: (_) =>
+                                                    TaskDetailScreen(
+                                                      task: visibleRow,
+                                                      onPlayMedia:
+                                                          visibleRow.recordId ==
+                                                                  null ||
+                                                              playMedia == null
+                                                          ? null
+                                                          : () => playMedia(
+                                                              visibleRow
+                                                                  .recordId!,
+                                                            ),
+                                                    ),
+                                              ),
+                                            );
+                                          },
+                                  );
+                                },
+                              ),
+                          ],
                         ),
                       ),
                     if (hasAttachments)

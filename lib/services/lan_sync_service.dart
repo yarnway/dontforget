@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -10,84 +9,17 @@ import 'package:sqflite/sqflite.dart';
 import '../data/database_helper.dart';
 import '../models/media_record.dart';
 import '../models/reminder.dart';
-import '../models/medication_plan.dart';
-import '../models/departure_plan.dart';
-import '../models/ordinary_series.dart';
 import '../models/task_details.dart';
+import 'lan_sync/lan_sync_merge.dart';
+import 'lan_sync/lan_sync_models.dart';
+import 'lan_sync/lan_sync_network.dart';
 import 'local_media_store.dart';
 import 'text_bounds.dart';
 
+export 'lan_sync/lan_sync_models.dart';
+
 class _PayloadTooLargeException implements Exception {
   const _PayloadTooLargeException();
-}
-
-class LanSyncServerInfo {
-  final bool isRunning;
-  final String ip;
-  final int port;
-  final String pin;
-
-  LanSyncServerInfo({
-    required this.isRunning,
-    required this.ip,
-    required this.port,
-    required this.pin,
-  });
-}
-
-typedef LanSyncPeerAddress = ({String host, int port});
-
-typedef LanSyncTaskContent = ({String title, String note, bool inTrash});
-
-enum LanSyncFailure {
-  invalidPin,
-  pinLocked,
-  payloadTooLarge,
-  timeout,
-  unreachable,
-  invalidResponse,
-  storageUnavailable,
-  unknown,
-}
-
-class LanSyncConflict {
-  const LanSyncConflict({
-    required this.taskId,
-    required this.local,
-    required this.peer,
-  });
-
-  final String taskId;
-  final LanSyncTaskContent local, peer;
-
-  bool canAdoptText(Reminder reminder) =>
-      reminder.id == taskId &&
-      reminder.isVisible &&
-      !reminder.capturePending &&
-      reminder.details.kind == 'task' &&
-      !OrdinarySeries.isOwner(reminder) &&
-      !OrdinarySeries.isOccurrence(reminder) &&
-      contentOf(reminder) == local &&
-      (peer.title == local.title || peer.title.trim().isNotEmpty) &&
-      (local.title != peer.title || local.note != peer.note);
-
-  bool canAdoptTrash(Reminder reminder) =>
-      local.inTrash != peer.inTrash &&
-      reminder.id == taskId &&
-      !reminder.capturePending &&
-      !reminder.isRecurring &&
-      reminder.details.kind == 'task' &&
-      reminder.details.planId == null &&
-      reminder.details.archivedAt == null &&
-      !OrdinarySeries.isOwner(reminder) &&
-      !OrdinarySeries.isOccurrence(reminder) &&
-      contentOf(reminder) == local;
-
-  static LanSyncTaskContent contentOf(Reminder reminder) => (
-    title: reminder.taskTitle,
-    note: reminder.taskSummary ?? '',
-    inTrash: reminder.details.deletedAt != null,
-  );
 }
 
 class LanSyncService {
@@ -132,10 +64,9 @@ class LanSyncService {
   Future<void>? _pausing;
   final Set<HttpClient> _clients = {};
   final Set<Future<bool>> _syncs = {};
-  String _lastPin = '';
-  int _pinFailures = 0;
-  int _pinLockouts = 0;
-  DateTime? _pinLockedUntil;
+  final LanSyncPinGuard _pinGuard = LanSyncPinGuard(
+    failuresBeforeLockout: pinFailuresBeforeLockout,
+  );
 
   bool get pausedForRecovery => _recoveryPaused;
 
@@ -177,110 +108,21 @@ class LanSyncService {
     // A new server/PIN is created only by a new explicit start request.
   }
 
-  String _currentPin = '';
   int _serverPort = defaultPort;
   String _localIp = '127.0.0.1';
 
   bool get isRunning => _server != null && _accepting;
-  String get pin => _currentPin;
+  String get pin => _pinGuard.pin;
   int get port => _serverPort;
   String get localIp => _localIp;
-
-  static final _virtualInterfacePattern = RegExp(
-    r'vethernet|wsl|hyper-v|docker|vmware|virtualbox|vbox|loopback|teredo|isatap|tailscale|zerotier|utun|hamachi|wireguard|tun\d|tap\d|br-|virbr',
-    caseSensitive: false,
-  );
-
-  static bool _isRfc1918Private172(String address) {
-    if (!address.startsWith('172.')) return false;
-    final parts = address.split('.');
-    if (parts.length != 4) return false;
-    final second = int.tryParse(parts[1]);
-    return second != null && second >= 16 && second <= 31;
-  }
 
   /// Prefer physical LAN interfaces (192.168.x > 10.x > 172.16-31.x) over
   /// virtual/container/VPN adapters so peers receive a reachable Wi-Fi IP.
   static String selectPreferredLocalIp(
     Iterable<({String name, String address})> candidates,
-  ) {
-    String? bestAddress;
-    var bestScore = -1;
-    for (final candidate in candidates) {
-      final address = candidate.address.trim();
-      final parsed = InternetAddress.tryParse(address);
-      if (parsed == null ||
-          parsed.type != InternetAddressType.IPv4 ||
-          parsed.isLoopback ||
-          address.startsWith('169.254.')) {
-        continue;
-      }
-      final virtual = _virtualInterfacePattern.hasMatch(candidate.name);
-      final rangeScore = address.startsWith('192.168.')
-          ? 30
-          : address.startsWith('10.')
-          ? 20
-          : _isRfc1918Private172(address)
-          ? 10
-          : 5;
-      final score = (virtual ? 0 : 100) + rangeScore;
-      if (score > bestScore) {
-        bestScore = score;
-        bestAddress = address;
-      }
-    }
-    return bestAddress ?? '127.0.0.1';
-  }
+  ) => LanSyncNetwork.selectPreferredLocalIp(candidates);
 
-  Future<String> getLocalIpAddress() async {
-    try {
-      final interfaces = await NetworkInterface.list(
-        type: InternetAddressType.IPv4,
-        includeLoopback: false,
-      );
-      final candidates = <({String name, String address})>[
-        for (final iface in interfaces)
-          for (final addr in iface.addresses)
-            (name: iface.name, address: addr.address),
-      ];
-      return selectPreferredLocalIp(candidates);
-    } catch (e) {
-      debugPrint('Error getting local IP: $e');
-    }
-    return '127.0.0.1';
-  }
-
-  String _generatePin() {
-    final rand = Random.secure();
-    return (100000 + rand.nextInt(900000)).toString();
-  }
-
-  bool get _pinLocked {
-    final until = _pinLockedUntil;
-    return until != null && DateTime.now().isBefore(until);
-  }
-
-  /// Compare without an early exit so response timing does not reveal digits.
-  bool _pinMatches(Object? value) {
-    final expected = _currentPin;
-    if (value is! String || expected.isEmpty) return false;
-    var difference = value.length ^ expected.length;
-    for (var i = 0; i < expected.length; i++) {
-      difference |=
-          expected.codeUnitAt(i) ^ (i < value.length ? value.codeUnitAt(i) : 0);
-    }
-    return difference == 0;
-  }
-
-  /// A six-digit PIN cannot withstand unlimited guesses from the network.
-  /// Repeated failures close sync admission for an increasing period.
-  void _recordPinFailure() {
-    if (++_pinFailures < pinFailuresBeforeLockout) return;
-    _pinFailures = 0;
-    final seconds = 30 * (1 << min(_pinLockouts, 6));
-    _pinLockouts++;
-    _pinLockedUntil = DateTime.now().add(Duration(seconds: seconds));
-  }
+  Future<String> getLocalIpAddress() => LanSyncNetwork.getLocalIpAddress();
 
   /// Bound memory use before the PIN has been checked or a peer response parsed.
   /// Enforcing [timeout] directly on the stream guarantees the subscription is
@@ -338,7 +180,7 @@ class LanSyncService {
     isRunning: _server != null && _accepting,
     ip: _localIp,
     port: _serverPort,
-    pin: _currentPin,
+    pin: _pinGuard.pin,
   );
 
   Future<LanSyncServerInfo> _startServer(
@@ -348,14 +190,7 @@ class LanSyncService {
     int epoch,
   ) async {
     _checkRuntime(epoch);
-    do {
-      _currentPin = _generatePin();
-    } while (_currentPin == _lastPin);
-    _lastPin = _currentPin;
-    // A new PIN starts a new guessing budget.
-    _pinFailures = 0;
-    _pinLockouts = 0;
-    _pinLockedUntil = null;
+    _pinGuard.rotate();
     _localIp = _bindAddress.isLoopback
         ? _bindAddress.address
         : await getLocalIpAddress();
@@ -390,7 +225,7 @@ class LanSyncService {
     } catch (e) {
       _server = null;
       _accepting = false;
-      _currentPin = '';
+      _pinGuard.clear();
       rethrow;
     }
   }
@@ -406,37 +241,11 @@ class LanSyncService {
     }
   }
 
-  static final _cjkDots = RegExp('[。．]');
-  static final _invalidHostChars = RegExp(r'\s|[/\\?#@%]');
-  static final _validHost = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.-]*$');
-  static final _portSuffix = RegExp(r':([0-9]+)$');
   static final _unsafeFileNameChars = RegExp(r'[/\\:\x00-\x1F\x7F]');
   static final _controlChars = RegExp(r'[\x00-\x1F\x7F]');
 
-  static LanSyncPeerAddress? parsePeerAddress(String input) {
-    final value = input
-        .trim()
-        .replaceAll(_cjkDots, '.')
-        .replaceAll('：', ':');
-    final numeric = InternetAddress.tryParse(value);
-    if (numeric != null) return (host: numeric.address, port: defaultPort);
-    if (value.isEmpty ||
-        value.endsWith(':') ||
-        _invalidHostChars.hasMatch(value)) {
-      return null;
-    }
-    final uri = Uri.tryParse('http://$value');
-    if (uri == null || uri.host.isEmpty) return null;
-    final host = uri.host;
-    if (InternetAddress.tryParse(host) == null && !_validHost.hasMatch(host)) {
-      return null;
-    }
-    final suffix = _portSuffix.firstMatch(value)?.group(1);
-    final port = suffix == null ? defaultPort : int.tryParse(suffix);
-    return port != null && port > 0 && port <= 65535
-        ? (host: host, port: port)
-        : null;
-  }
+  static LanSyncPeerAddress? parsePeerAddress(String input) =>
+      LanSyncNetwork.parsePeerAddress(input, defaultPort: defaultPort);
 
   Future<void> _handleRequest(
     HttpRequest request,
@@ -478,7 +287,7 @@ class LanSyncService {
       // Capture at admission, before waiting for even the request body. A body
       // arriving after recovery must not be admitted against the new database.
       final generation = dbHelper.captureGeneration();
-      if (_pinLocked) {
+      if (_pinGuard.isLocked) {
         await _respond(request, HttpStatus.tooManyRequests, {
           'error': 'Too many invalid PIN attempts',
         });
@@ -492,15 +301,14 @@ class LanSyncService {
         ),
       );
       _checkRuntime(epoch);
-      if (!_pinMatches(data['pin'])) {
-        _recordPinFailure();
+      if (!_pinGuard.matches(data['pin'])) {
+        _pinGuard.recordFailure();
         await _respond(request, HttpStatus.unauthorized, {
           'error': 'Invalid PIN',
         });
         return;
       }
-      _pinFailures = 0;
-      _pinLockouts = 0;
+      _pinGuard.resetFailures();
       final incoming = _reminders(data);
       final incomingMedia = _parseIncomingMedia(data);
       final existingMediaIds = incomingMedia.attachments.isEmpty
@@ -640,7 +448,7 @@ class LanSyncService {
       }
     } finally {
       _closingServer = null;
-      _currentPin = '';
+      _pinGuard.clear();
     }
   }
 
@@ -1065,25 +873,8 @@ class LanSyncService {
     return decoded;
   }
 
-  static List<Reminder> _reminders(Map<String, dynamic> data) {
-    try {
-      return (data['reminders'] as List).map((row) {
-        final reminder = Reminder.fromJson(row as Map<String, dynamic>);
-        if (reminder.quadrantLevel < 1 || reminder.quadrantLevel > 4) {
-          throw const FormatException('Invalid quadrantLevel');
-        }
-        final details = reminder.details;
-        if (details.kind == 'medicationPlan') {
-          MedicationPlan.fromJson(details.data);
-        }
-        if (details.kind == 'medication') Medicine.fromJson(details.data);
-        if (details.kind == 'departure') DeparturePlan.fromJson(details.data);
-        return reminder;
-      }).toList();
-    } catch (_) {
-      throw const FormatException('Invalid sync reminders');
-    }
-  }
+  static List<Reminder> _reminders(Map<String, dynamic> data) =>
+      LanSyncMergeEngine.parseReminders(data);
 
   static Future<Set<String>> _merge(
     DatabaseExecutor db,
@@ -1091,164 +882,13 @@ class LanSyncService {
     List<MediaRecord> incomingMedia = const <MediaRecord>[],
     Map<String, String> stagedPaths = const <String, String>{},
     Map<String, LanSyncConflict>? conflicts,
-  }) async {
-    final usedStaged = <String>{};
-    final newlyInsertedMediaIds = <String>{};
-    var knownMediaIds = <String>{};
-    final needsMediaLookup =
-        incomingMedia.isNotEmpty ||
-        incoming.any(
-          (r) => r.recordId != null || r.details.attachmentIds.isNotEmpty,
-        );
-    if (needsMediaLookup) {
-      final rows = await db.query('MediaRecords', columns: ['id']);
-      knownMediaIds = {for (final row in rows) row['id'] as String};
-    }
-    for (final record in incomingMedia) {
-      if (knownMediaIds.contains(record.id)) continue;
-      if (record.type == 'text') {
-        await db.insert('MediaRecords', record.toJson());
-        knownMediaIds.add(record.id);
-        newlyInsertedMediaIds.add(record.id);
-        continue;
-      }
-      final stagedPath = stagedPaths[record.id];
-      if (stagedPath == null) continue;
-      await db.insert(
-        'MediaRecords',
-        MediaRecord(
-          id: record.id,
-          type: record.type,
-          contentOrPath: stagedPath,
-          createdAt: record.createdAt,
-        ).toJson(),
-      );
-      usedStaged.add(record.id);
-      knownMediaIds.add(record.id);
-      newlyInsertedMediaIds.add(record.id);
-    }
-
-    final existingById = <String, Map<String, Object?>>{
-      for (final row in await db.query('Reminders'))
-        if (row['id'] is String) row['id'] as String: row,
-    };
-
-    for (final reminder in incoming) {
-      final stored = existingById[reminder.id];
-      if (stored == null) {
-        // A peer's acknowledgement belongs to that device. Keep the shared
-        // effective time and recurrence anchor, but start a local occurrence.
-        var candidate = reminder.copyWith(
-          noticeRevision: 0,
-          noticeAcknowledgedAt: null,
-          upcomingDismissedAt: null,
-        );
-        if (candidate.details.attachmentIds.any(
-          (id) => !knownMediaIds.contains(id),
-        )) {
-          final validAttachments = [
-            for (final id in candidate.details.attachmentIds)
-              if (knownMediaIds.contains(id)) id,
-          ];
-          candidate = candidate.copyWith(
-            detailsJson: candidate.details
-                .patch({'attachment_ids': validAttachments})
-                .encode(),
-          );
-        }
-        final row = candidate.toJson();
-        if (candidate.recordId != null &&
-            !knownMediaIds.contains(candidate.recordId)) {
-          row['record_id'] = null;
-        }
-        await db.insert('Reminders', row);
-        existingById[reminder.id] = row;
-        continue;
-      }
-      final completes = stored['is_completed'] != 1 && reminder.isCompleted;
-      final hasNewAttachments =
-          newlyInsertedMediaIds.isNotEmpty &&
-          reminder.details.attachmentIds.any(newlyInsertedMediaIds.contains);
-      if (conflicts == null && !completes && !hasNewAttachments) continue;
-      final current = Reminder.fromJson(stored);
-      if (conflicts != null) {
-        final local = LanSyncConflict.contentOf(current);
-        final peer = LanSyncConflict.contentOf(reminder);
-        if (local != peer) {
-          conflicts[reminder.id] = LanSyncConflict(
-            taskId: reminder.id,
-            local: local,
-            peer: peer,
-          );
-        }
-      }
-      final addedAttachments =
-          current.details.kind == 'task' && reminder.details.kind == 'task'
-          ? [
-              for (final id in reminder.details.attachmentIds)
-                if (newlyInsertedMediaIds.contains(id) &&
-                    knownMediaIds.contains(id) &&
-                    !current.details.attachmentIds.contains(id))
-                  id,
-            ]
-          : const <String>[];
-      final canAddAttachments =
-          addedAttachments.isNotEmpty &&
-          current.details.attachmentIds.length < TaskDetails.maxAttachments;
-      if (completes || canAddAttachments) {
-        // Completion wins, and newly received peer attachments are linked,
-        // without overwriting this device's newer title, snooze time, or
-        // locally assigned revision.
-        var updated = current;
-        if (canAddAttachments) {
-          final mergedIds = [
-            ...current.details.attachmentIds,
-            ...addedAttachments,
-          ].take(TaskDetails.maxAttachments).toList();
-          updated = updated.copyWith(
-            detailsJson: current.details
-                .patch({'attachment_ids': mergedIds})
-                .encode(),
-          );
-        }
-        if (completes) {
-          final completedAt = reminder.details.completedAt ?? DateTime.now();
-          final completionPatch = <String, dynamic>{
-            'completed_at': completedAt.toIso8601String(),
-            if (current.details.kind == 'medication' &&
-                reminder.details.doseOutcome != null)
-              'dose_outcome': reminder.details.doseOutcome,
-            if (current.details.kind == 'medication' &&
-                reminder.details.data['dose_taken_at'] is String)
-              'dose_taken_at': reminder.details.data['dose_taken_at'],
-          };
-          var nextDetails = updated.details.patch(completionPatch);
-          if (!nextDetails.history.any((e) => e.action == 'completed')) {
-            nextDetails = nextDetails.record('completed', completedAt);
-          }
-          updated = updated.copyWith(
-            isCompleted: true,
-            noticeRevision: current.noticeRevision + 1,
-            noticeAcknowledgedAt: null,
-            upcomingDismissedAt: null,
-            snoozedAt: null,
-            recurrenceAnchorTime: null,
-            recurrenceEventAnchorTime: null,
-            detailsJson: nextDetails.encode(),
-          );
-        }
-        final updatedRow = updated.toJson();
-        await db.update(
-          'Reminders',
-          updatedRow,
-          where: 'id = ?',
-          whereArgs: [reminder.id],
-        );
-        existingById[reminder.id] = updatedRow;
-      }
-    }
-    return usedStaged;
-  }
+  }) => LanSyncMergeEngine.merge(
+    db,
+    incoming,
+    incomingMedia: incomingMedia,
+    stagedPaths: stagedPaths,
+    conflicts: conflicts,
+  );
 
   static void _notify(VoidCallback? callback) {
     try {

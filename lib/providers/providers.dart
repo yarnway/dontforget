@@ -3,47 +3,44 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
-import '../services/recovery/runtime_gate.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/database_helper.dart';
-import '../models/settings.dart';
 import '../models/reminder.dart';
 import '../models/ordinary_series.dart';
 import '../models/notification_payload.dart';
 import '../models/task_details.dart';
 import '../models/task_metadata_patch.dart';
-import '../services/security/credential_repository.dart';
 import '../models/medication_plan.dart';
 import '../models/departure_plan.dart';
 import '../services/departure_weather_service.dart';
 import '../models/notification_schedule_status.dart';
 import '../services/notification_schedule_reader.dart';
 import '../services/notification_permission_service.dart';
-import '../models/media_record.dart';
 import '../services/task_attachment_files.dart';
-import '../services/llm_service.dart';
 import '../services/notification_service.dart';
 import '../services/notification_window.dart';
 import '../services/notification_journal.dart';
 import '../services/startup_trace.dart';
 import '../services/lan_sync_service.dart';
-import '../services/dp_scheduler_service.dart';
-import '../services/multi_agent_service.dart';
-import '../services/spaced_repetition_service.dart';
 import '../models/study_plan_group.dart';
 import '../services/study_plan_service.dart';
 import '../services/study_schedule_service.dart';
 import '../services/learning_queue_service.dart';
 import '../services/word_archive_cleanup_service.dart';
 import '../models/vocabulary_entry.dart';
-import '../services/data_export_service.dart';
 import '../services/dynamic_urgency_service.dart';
 import '../services/bidirectional_link_service.dart';
-import '../services/context_trigger_service.dart';
 import '../services/capture_automation_policy.dart';
 import '../services/scheduled_task_reminder.dart';
 import '../services/shared_text_inbox.dart';
+import 'database_provider.dart';
+import 'focus_context_providers.dart';
+
+export 'database_provider.dart';
+export 'focus_context_providers.dart';
+export 'media_records_provider.dart';
+export 'settings_provider.dart';
 
 part 'task_management.dart';
 part 'study_plan_management.dart';
@@ -52,18 +49,14 @@ part 'departure_routines.dart';
 part 'ordinary_routines.dart';
 part 'routine_dates.dart';
 part 'capture_routines.dart';
-part 'settings_provider.dart';
-part 'media_records_provider.dart';
-part 'focus_context_providers.dart';
+part 'reminders_notification_sync.dart';
+part 'reminders_occurrence_actions.dart';
+part 'reminders_linking_and_urgency.dart';
 
 final departureWeatherProvider = Provider<DepartureWeatherService>((ref) {
   final service = DepartureWeatherService();
   ref.onDispose(service.dispose);
   return service;
-});
-
-final databaseHelperProvider = Provider<DatabaseHelper>((ref) {
-  return DatabaseHelper.instance;
 });
 
 final studyPlanServiceProvider = Provider<StudyPlanService>((ref) {
@@ -72,25 +65,25 @@ final studyPlanServiceProvider = Provider<StudyPlanService>((ref) {
   return service;
 });
 
-/// Reading settings must not instantiate the reminder scheduling controller.
-final notificationScheduleStatusReaderProvider =
-    Provider<Future<NotificationScheduleStatus> Function()>((ref) {
+final _notificationScheduleReaderProvider =
+    Provider<NotificationScheduleReader>((ref) {
       return NotificationScheduleReader(
         ref.read(databaseHelperProvider),
         nativePendingLimit: NotificationWindow.platformLimit,
         isSuppressed: (task) =>
             ref.read(notificationServiceProvider).isSuppressed(task),
-      ).read;
+      );
+    });
+
+/// Reading settings must not instantiate the reminder scheduling controller.
+final notificationScheduleStatusReaderProvider =
+    Provider<Future<NotificationScheduleStatus> Function()>((ref) {
+      return ref.read(_notificationScheduleReaderProvider).read;
     });
 
 final reminderScheduleReaderProvider =
     Provider<Future<ReminderSchedulePhase> Function(Reminder)>((ref) {
-      return NotificationScheduleReader(
-        ref.read(databaseHelperProvider),
-        nativePendingLimit: NotificationWindow.platformLimit,
-        isSuppressed: (task) =>
-            ref.read(notificationServiceProvider).isSuppressed(task),
-      ).readReminder;
+      return ref.read(_notificationScheduleReaderProvider).readReminder;
     });
 
 final notificationPermissionReaderProvider =
@@ -100,29 +93,9 @@ final notificationPermissionReaderProvider =
 
 final routineScheduleStatusReaderProvider =
     Provider<Future<NotificationScheduleStatus> Function(String)>((ref) {
-      final reader = NotificationScheduleReader(
-        ref.read(databaseHelperProvider),
-        nativePendingLimit: NotificationWindow.platformLimit,
-        isSuppressed: ref.read(notificationServiceProvider).isSuppressed,
-      );
+      final reader = ref.read(_notificationScheduleReaderProvider);
       return (planId) => reader.read(planId: planId);
     });
-
-final runtimeRecoveryGateProvider = Provider<RuntimeRecoveryGate>((ref) {
-  return RuntimeRecoveryGate();
-});
-
-/// Synchronous registration by the visible workspace; native menu calls do not
-/// navigate over an editor or replay into a new recovery session.
-final workspaceToolsCommandProvider = Provider(
-  (ref) => WorkspaceToolsCommand(),
-);
-
-class WorkspaceToolsCommand {
-  bool Function()? open;
-  bool Function()? search;
-  void Function(String recordId)? playMedia;
-}
 
 final remindersProvider =
     StateNotifierProvider<RemindersNotifier, List<Reminder>>((ref) {
@@ -188,7 +161,7 @@ enum _ReminderAction {
   skip,
 }
 
-class RemindersNotifier extends StateNotifier<List<Reminder>> {
+abstract class _RemindersNotifierBase extends StateNotifier<List<Reminder>> {
   final DatabaseHelper _dbHelper;
   final NotificationService _notifications;
   late final Future<void> ready;
@@ -199,20 +172,7 @@ class RemindersNotifier extends StateNotifier<List<Reminder>> {
   String? _notificationRetryCursor;
   final Map<String, DateTime> _departureWeatherAttempts = {};
 
-  RemindersNotifier(
-    this._dbHelper, {
-    NotificationService? notifications,
-    bool runLoadEffects = true,
-  }) : _notifications =
-           notifications ?? NotificationService.forDatabase(_dbHelper),
-       super([]) {
-    ready = _enqueue(
-      (generation) =>
-          _loadReminders(generation, startup: true, runEffects: runLoadEffects),
-      requiresCurrentState: false,
-    );
-    unawaited(ready.then<void>((_) {}, onError: (Object _, StackTrace __) {}));
-  }
+  _RemindersNotifierBase(this._dbHelper, this._notifications) : super([]);
 
   // Capture at enqueue time, not when an older queued operation completes.
   // Failed operations reach their caller without poisoning subsequent work.
@@ -244,6 +204,45 @@ class RemindersNotifier extends StateNotifier<List<Reminder>> {
       onError: (Object _, StackTrace __) {},
     );
     return result;
+  }
+
+  List<Reminder> get _managedReminders => state;
+
+  void _publishManaged(Iterable<Reminder> saved) {
+    if (!mounted) return;
+    final updates = {for (final item in saved) item.id: item};
+    state = [
+      for (final item in state) updates.remove(item.id) ?? item,
+      ...updates.values,
+    ];
+  }
+
+  void _publish(Iterable<Reminder> saved) {
+    if (!mounted) return;
+    final changes = {for (final reminder in saved) reminder.id: reminder};
+    state = [for (final item in state) changes[item.id] ?? item];
+  }
+}
+
+class RemindersNotifier extends _RemindersNotifierBase
+    with
+        _RemindersNotificationSync,
+        _RemindersOccurrenceActions,
+        _RemindersLinkingAndUrgency {
+  RemindersNotifier(
+    DatabaseHelper dbHelper, {
+    NotificationService? notifications,
+    bool runLoadEffects = true,
+  }) : super(
+         dbHelper,
+         notifications ?? NotificationService.forDatabase(dbHelper),
+       ) {
+    ready = _enqueue(
+      (generation) =>
+          _loadReminders(generation, startup: true, runEffects: runLoadEffects),
+      requiresCurrentState: false,
+    );
+    unawaited(ready.then<void>((_) {}, onError: (Object _, StackTrace __) {}));
   }
 
   Future<void> _loadReminders(
@@ -390,81 +389,6 @@ class RemindersNotifier extends StateNotifier<List<Reminder>> {
     }
   }
 
-  // Bound admitted work while the service separately caps native calls.
-  // Allow independent intents/results to share a
-  // durable journal replacement. Future.wait drains the batch before recovery
-  // or a following batch can proceed, even when one operation throws.
-  Future<void> _startupBatches<T>(
-    Iterable<T> values,
-    Future<void> Function(T) operation,
-  ) async {
-    final pending = <Future<void>>[];
-    for (final value in values) {
-      pending.add(operation(value));
-      if (pending.length == NotificationService.reconciliationBatchSize) {
-        await Future.wait(pending);
-        pending.clear();
-      }
-    }
-    await Future.wait(pending);
-  }
-
-  Future<Map<String, NotificationJournalEntry>> _notificationEntries(
-    DataGeneration generation,
-  ) async => (await _notificationJournalState(generation)).entries;
-
-  Future<({bool hasCurrentEpoch, Map<String, NotificationJournalEntry> entries})>
-  _notificationJournalState(DataGeneration generation) async {
-    final snapshot = await _dbHelper.withNotificationJournal((j) => j.read());
-    _dbHelper.checkGeneration(generation);
-    if (snapshot == null) {
-      return (
-        hasCurrentEpoch: false,
-        entries: const <String, NotificationJournalEntry>{},
-      );
-    }
-    final epoch = await _dbHelper.readNotificationEpoch();
-    _dbHelper.checkGeneration(generation);
-    if (snapshot.epoch != epoch) {
-      return (
-        hasCurrentEpoch: false,
-        entries: const <String, NotificationJournalEntry>{},
-      );
-    }
-    return (hasCurrentEpoch: true, entries: snapshot.entries);
-  }
-
-  void _rememberUnfinished(Iterable<NotificationJournalEntry> entries) {
-    for (final entry in entries.where((e) => e.unfinished)) {
-      _pendingNotificationRetries[entry.reminderId] = DateTime.tryParse(
-        entry.attemptedAt ?? '',
-      );
-      if (entry.action == 'cancel') {
-        _pendingNotificationCancellations.add(entry.reminderId);
-      }
-    }
-  }
-
-  bool _requiresPastCancellation(
-    Reminder reminder,
-    NotificationJournalEntry? entry,
-    DateTime now,
-  ) {
-    if (reminder.triggerTime == null || reminder.triggerTime!.isAfter(now)) {
-      return false;
-    }
-    if (_pendingNotificationCancellations.contains(reminder.id) ||
-        (entry?.action == 'cancel' && (entry?.unfinished ?? false))) {
-      return true;
-    }
-    // Preserve a delivered current occurrence. Cancel a previous occurrence
-    // when a time edit committed but the process exited before native sync.
-    return entry?.action == 'schedule' &&
-        (entry!.triggerUtcMicros !=
-                reminder.triggerTime!.toUtc().microsecondsSinceEpoch ||
-            entry.noticeRevision != reminder.noticeRevision);
-  }
-
   Future<ReminderActionResult> addReminder(Reminder reminder) async {
     final generation = _dbHelper.captureGeneration();
     return addReminderForGeneration(reminder, generation);
@@ -507,12 +431,10 @@ class RemindersNotifier extends StateNotifier<List<Reminder>> {
             if (rows.isNotEmpty) existing.add(Reminder.fromJson(rows.single));
           }
           if (existing.isNotEmpty) {
+            final plannedById = {for (final p in planned) p.id: p};
             if (existing.length != planned.length ||
                 existing.any(
-                  (r) => !mapEquals(
-                    r.toJson(),
-                    planned.firstWhere((p) => p.id == r.id).toJson(),
-                  ),
+                  (r) => !r.samePersistedState(plannedById[r.id]!),
                 )) {
               throw StateError('Study plan already changed');
             }
@@ -544,191 +466,6 @@ class RemindersNotifier extends StateNotifier<List<Reminder>> {
       generation: generation,
     );
   }
-
-  /// Quiet foreground retries process durable unfinished work and failures
-  /// observed before an intent could be persisted (for example plugin init).
-  /// A manual rebuild remains immediate and reconciles all saved occurrences.
-  Future<({int attempted, int failed})> retryFailedNotificationDelivery({
-    required bool canSchedule,
-    required bool Function() isActive,
-    DateTime? now,
-  }) => _enqueue(
-    (generation) => _dbHelper.runOperation(generation, () async {
-      void checkCurrent() {
-        _dbHelper.checkGeneration(generation);
-        if (!mounted || _notifications.isPausedForMaintenance) {
-          throw StateError('Reminder runtime is unavailable.');
-        }
-      }
-
-      checkCurrent();
-      if (!isActive()) return (attempted: 0, failed: 0);
-      final instant = now ?? DateTime.now();
-      final entries = await _notificationEntries(generation);
-      checkCurrent();
-      final failureTimes = <String, DateTime?>{
-        for (final entry in entries.values)
-          if (entry.unfinished)
-            entry.reminderId: DateTime.tryParse(entry.attemptedAt ?? ''),
-        for (final failure in _pendingNotificationRetries.entries)
-          if (!(entries[failure.key]?.unfinished ?? false))
-            failure.key: failure.value,
-      };
-      final candidates =
-          failureTimes.keys.where((id) {
-            final attempted = failureTimes[id];
-            // A clock moved backwards must not strand a retry indefinitely.
-            return attempted == null ||
-                instant.difference(attempted).abs() >=
-                    const Duration(minutes: 1);
-          }).toList()..sort(
-            (a, b) => (failureTimes[a]?.microsecondsSinceEpoch ?? 0).compareTo(
-              failureTimes[b]?.microsecondsSinceEpoch ?? 0,
-            ),
-          );
-      var attempted = 0;
-      var failed = 0;
-      final cursor = candidates.indexOf(_notificationRetryCursor ?? '');
-      final start = cursor < 0 ? 0 : cursor + 1;
-      // Bound both native calls and SQL reads. Rotate so permission-blocked
-      // schedules cannot starve cancellation work later in the journal.
-      final batch = [
-        ...candidates.skip(start),
-        ...candidates.take(start),
-      ].take(8);
-      for (final id in batch) {
-        checkCurrent();
-        if (!isActive()) break;
-        _notificationRetryCursor = id;
-        final rows = await _dbHelper.read(
-          generation,
-          (db) =>
-              db.query('Reminders', where: 'id = ?', whereArgs: [id], limit: 1),
-        );
-        checkCurrent();
-        if (!isActive()) break;
-        final reminder = rows.isEmpty ? null : Reminder.fromJson(rows.single);
-        final cancel =
-            reminder == null ||
-            !reminder.canNotify ||
-            reminder.noticeAcknowledgedAt != null ||
-            reminder.triggerTime == null ||
-            _requiresPastCancellation(reminder, entries[id], instant);
-        // Do not replay an expired current occurrence, even after a failure.
-        if (!cancel &&
-            (!canSchedule || !reminder.triggerTime!.isAfter(instant))) {
-          continue;
-        }
-        attempted++;
-        if (await _synchronizeNotification(
-          id,
-          generation,
-          () => cancel
-              ? _notifications.cancelReminderStrict(id)
-              : _notifications.scheduleReminderStrict(reminder),
-          cancellation: cancel,
-        )) {
-          failed++;
-        }
-      }
-      return (attempted: attempted, failed: failed);
-    }),
-  );
-
-  /// Explicitly reconcile saved occurrences after permission or native errors.
-  /// This does not edit tasks, acknowledge past occurrences, or request access.
-  Future<({int attempted, int failed})> retryNotificationDelivery({
-    DateTime? now,
-  }) => _enqueue(
-    (generation) => _dbHelper.runOperation(generation, () async {
-      void checkCurrent() {
-        _dbHelper.checkGeneration(generation);
-        if (!mounted) throw StateError('Reminder state is no longer active.');
-        if (_notifications.isPausedForMaintenance) {
-          throw StateError('Notification recovery is in progress.');
-        }
-      }
-
-      checkCurrent();
-      await _notifications.init();
-      checkCurrent();
-      final journal = await _notificationEntries(generation);
-      _rememberUnfinished(journal.values);
-      checkCurrent();
-      final rows = await _dbHelper.read(
-        generation,
-        (db) => db.query('Reminders'),
-      );
-      checkCurrent();
-      var attempted = 0;
-      var failed = 0;
-      final existingIds = <String>{};
-      final instant = now ?? DateTime.now();
-      for (final row in rows) {
-        checkCurrent();
-        final reminder = Reminder.fromJson(row);
-        existingIds.add(reminder.id);
-        final cancel =
-            !reminder.canNotify ||
-            reminder.noticeAcknowledgedAt != null ||
-            reminder.triggerTime == null ||
-            _requiresPastCancellation(
-              reminder,
-              journal[reminder.id],
-              instant,
-            );
-        // Existing overdue notices remain available. Retrying must not replay
-        // them, erase their delivered banner, or persist an acknowledgement.
-        if (!cancel && !reminder.triggerTime!.isAfter(instant)) {
-          continue;
-        }
-        attempted++;
-        try {
-          if (cancel) {
-            await _notifications.cancelReminderStrict(reminder.id);
-          } else {
-            await _notifications.scheduleReminderStrict(reminder);
-          }
-          _pendingNotificationRetries.remove(reminder.id);
-          _pendingNotificationCancellations.remove(reminder.id);
-        } catch (_) {
-          _pendingNotificationRetries[reminder.id] = DateTime.now();
-          if (cancel) {
-            _pendingNotificationCancellations.add(reminder.id);
-          } else {
-            _pendingNotificationCancellations.remove(reminder.id);
-          }
-          failed++;
-        }
-        // Recovery/disposal is not a native failure to collect and continue.
-        checkCurrent();
-      }
-      // A failed cancellation can outlive the saved row in this session.
-      // Retain that ID until cancellation succeeds; do not recreate the task.
-      final orphaned = <String>{
-        ..._pendingNotificationRetries.keys.toSet().difference(existingIds),
-        for (final entry in journal.values)
-          if (!existingIds.contains(entry.reminderId) &&
-              entry.needsCancellation)
-            entry.reminderId,
-      };
-      for (final id in orphaned) {
-        checkCurrent();
-        attempted++;
-        try {
-          await _notifications.cancelReminderStrict(id);
-          _pendingNotificationRetries.remove(id);
-          _pendingNotificationCancellations.remove(id);
-        } catch (_) {
-          _pendingNotificationRetries[id] = DateTime.now();
-          _pendingNotificationCancellations.add(id);
-          failed++;
-        }
-        checkCurrent();
-      }
-      return (attempted: attempted, failed: failed);
-    }),
-  );
 
   Future<ReminderActionResult> addReminderForGeneration(
     Reminder reminder,
@@ -1124,7 +861,7 @@ class RemindersNotifier extends StateNotifier<List<Reminder>> {
         if (extracted.length > 32) {
           throw const FormatException('Too many extracted tasks');
         }
-        final unchanged = mapEquals(current.toJson(), baseline.toJson());
+        final unchanged = current.samePersistedState(baseline);
         var imageSource = false;
         if (current.recordId != null) {
           final media = await txn.query(
@@ -1301,18 +1038,19 @@ class RemindersNotifier extends StateNotifier<List<Reminder>> {
             target.spacedRepetitionLevel <= 0) {
           throw const StaleReminderOccurrenceException();
         }
+        final all = LearningQueueService.progress(tasks);
         final queue = LearningQueueService.queue(
           tasks,
           now: at,
           dailyLimit: dailyLimit,
           newLimit: newLimit,
+          precomputedProgress: all,
         );
         if (!queue.items.any(
           (item) => item.key == key && item.task.id == expected.id,
         )) {
           throw const StaleReminderOccurrenceException();
         }
-        final all = LearningQueueService.progress(tasks);
         final progress = LearningQueueService.grade(
           all[key],
           grade,
@@ -1404,69 +1142,6 @@ class RemindersNotifier extends StateNotifier<List<Reminder>> {
       a.taskSummary != b.taskSummary ||
       a.quadrantLevel != b.quadrantLevel;
 
-  /// Runs inside the mutation queue and its database admission, after commit.
-  /// A native failure never turns a saved row into a failed database write.
-  Future<bool> _synchronizeReminder(
-    Reminder reminder,
-    DataGeneration generation, {
-    bool cancelOverdue = false,
-  }) async {
-    _dbHelper.checkGeneration(generation);
-    if (!mounted) throw StateError('Reminder state is no longer active.');
-    final cancel =
-        !reminder.canNotify ||
-        reminder.noticeAcknowledgedAt != null ||
-        reminder.triggerTime == null;
-    if (!cancel && !reminder.triggerTime!.isAfter(DateTime.now())) {
-      // Do not replay an overdue occurrence or erase its delivered banner.
-      // Moving a future alarm into the past must still remove its old request.
-      return cancelOverdue ||
-              _pendingNotificationCancellations.contains(reminder.id)
-          ? _synchronizeNotification(
-              reminder.id,
-              generation,
-              () => _notifications.cancelReminderStrict(reminder.id),
-              cancellation: true,
-            )
-          : false;
-    }
-    return _synchronizeNotification(
-      reminder.id,
-      generation,
-      () => cancel
-          ? _notifications.cancelReminderStrict(reminder.id)
-          : _notifications.scheduleReminderStrict(reminder),
-      cancellation: cancel,
-    );
-  }
-
-  Future<bool> _synchronizeNotification(
-    String id,
-    DataGeneration generation,
-    Future<void> Function() action, {
-    bool cancellation = false,
-  }) async {
-    _dbHelper.checkGeneration(generation);
-    if (!mounted) throw StateError('Reminder state is no longer active.');
-    var failed = false;
-    try {
-      await action();
-      _pendingNotificationRetries.remove(id);
-      _pendingNotificationCancellations.remove(id);
-    } catch (_) {
-      failed = true;
-      _pendingNotificationRetries[id] = DateTime.now();
-      if (cancellation) {
-        _pendingNotificationCancellations.add(id);
-      } else {
-        _pendingNotificationCancellations.remove(id);
-      }
-    }
-    _dbHelper.checkGeneration(generation);
-    if (!mounted) throw StateError('Reminder state is no longer active.');
-    return failed;
-  }
-
   static DateTime _eventForTrigger(Reminder current, DateTime trigger) {
     final event = current.recurrenceEventAnchorTime ?? current.eventTime!;
     final alarm = current.recurrenceAnchorTime ?? current.triggerTime!;
@@ -1520,513 +1195,6 @@ class RemindersNotifier extends StateNotifier<List<Reminder>> {
       a.isVisible != b.isVisible ||
       jsonEncode(a.details.repeat?.toJson()) !=
           jsonEncode(b.details.repeat?.toJson());
-
-  List<Reminder> get _managedReminders => state;
-
-  void _publishManaged(Iterable<Reminder> saved) {
-    if (!mounted) return;
-    final updates = {for (final item in saved) item.id: item};
-    state = [
-      for (final item in state) updates.remove(item.id) ?? item,
-      ...updates.values,
-    ];
-  }
-
-  void _publish(Iterable<Reminder> saved) {
-    if (!mounted) return;
-    final changes = {for (final reminder in saved) reminder.id: reminder};
-    state = [for (final item in state) changes[item.id] ?? item];
-  }
-
-  Future<ReminderActionResult> acknowledgeOccurrence(
-    Reminder expected, {
-    required ReminderNoticePhase phase,
-    DateTime? now,
-  }) => _actOnOccurrences(
-    [expected],
-    [
-      phase == ReminderNoticePhase.upcoming
-          ? _ReminderAction.acknowledgeUpcoming
-          : _ReminderAction.acknowledgeDue,
-    ],
-    now ?? DateTime.now(),
-  ).then((results) => results.single);
-
-  Future<List<ReminderActionResult>> acknowledgeOccurrences(
-    List<Reminder> expected, {
-    DateTime? now,
-  }) {
-    final at = now ?? DateTime.now();
-    final snapshot = List<Reminder>.of(expected);
-    return _actOnOccurrences(snapshot, [
-      for (final item in snapshot)
-        item.triggerTime?.isAfter(at) ?? false
-            ? _ReminderAction.acknowledgeUpcoming
-            : _ReminderAction.acknowledgeDue,
-    ], at);
-  }
-
-  Future<ReminderActionResult> snoozeOccurrence(
-    Reminder expected, {
-    DateTime? now,
-    Duration duration = const Duration(minutes: 5),
-  }) {
-    if (duration <= Duration.zero) {
-      return Future.error(ArgumentError.value(duration, 'duration'));
-    }
-    return _actOnOccurrences(
-      [expected],
-      [_ReminderAction.snooze],
-      now ?? DateTime.now(),
-      snoozeDuration: duration,
-    ).then((results) => results.single);
-  }
-
-  Future<ReminderActionResult> completeOccurrence(
-    Reminder expected, {
-    DateTime? now,
-  }) => _actOnOccurrences(
-    [expected],
-    [_ReminderAction.complete],
-    now ?? DateTime.now(),
-  ).then((results) => results.single);
-
-  /// Payload validation is repeated under the existing operation/generation
-  /// gate and in the same transaction that edits the occurrence.
-  Future<ReminderActionResult> performNotificationAction(
-    Reminder expected, {
-    required NotificationPayload payload,
-    required String actionId,
-    required DateTime occurredAt,
-    DateTime? now,
-  }) {
-    final at = now ?? DateTime.now();
-    final action = switch (actionId) {
-      'complete' => _ReminderAction.complete,
-      'snooze_15' || 'snooze_60' => _ReminderAction.snooze,
-      'skip_occurrence' => _ReminderAction.skip,
-      _ => null,
-    };
-    if (action == null ||
-        (action == _ReminderAction.skip && !expected.canSkipOccurrence) ||
-        occurredAt.isAfter(at.add(const Duration(minutes: 5)))) {
-      return Future.value(
-        const ReminderActionResult(ReminderActionDisposition.stale),
-      );
-    }
-    var target = occurredAt.add(
-      Duration(minutes: actionId == 'snooze_60' ? 60 : 15),
-    );
-    if (!target.isAfter(at)) target = at.add(const Duration(minutes: 1));
-    return _actOnOccurrences(
-      [expected],
-      [action],
-      at,
-      snoozeDuration: target.difference(at),
-      notificationPayload: payload,
-    ).then((results) => results.single);
-  }
-
-  Future<ReminderActionResult> skipOccurrence(
-    Reminder expected, {
-    DateTime? now,
-  }) => _actOnOccurrences(
-    [expected],
-    [_ReminderAction.skip],
-    now ?? DateTime.now(),
-  ).then((results) => results.single);
-
-  Future<List<ReminderActionResult>> _actOnOccurrences(
-    List<Reminder> expected,
-    List<_ReminderAction> actions,
-    DateTime now, {
-    Duration snoozeDuration = const Duration(minutes: 5),
-    NotificationPayload? notificationPayload,
-  }) => _enqueue(
-    (generation) => _dbHelper.runOperation(generation, () async {
-      if (!mounted) {
-        return [
-          for (final _ in expected)
-            const ReminderActionResult(ReminderActionDisposition.stale),
-        ];
-      }
-      final epoch = notificationPayload == null
-          ? null
-          : await _dbHelper.readNotificationEpoch();
-      _dbHelper.checkGeneration(generation);
-      final results = await _dbHelper.writeTransaction(generation, (txn) async {
-        final saved = <ReminderActionResult>[];
-        for (var index = 0; index < expected.length; index++) {
-          final wanted = expected[index];
-          final action = actions[index];
-          final rows = await txn.query(
-            'Reminders',
-            where: 'id = ?',
-            whereArgs: [wanted.id],
-          );
-          final current = rows.isEmpty ? null : Reminder.fromJson(rows.single);
-          if (current == null ||
-              (notificationPayload != null &&
-                  (!notificationPayload.matches(
-                        current,
-                        currentDatasetEpoch: epoch!,
-                      ) ||
-                      (action == _ReminderAction.skip &&
-                          !current.canSkipOccurrence))) ||
-              (!current.isVisible ||
-                  current.details.paused ||
-                  current.isCompleted ||
-                  OrdinarySeries.isOwner(current) ||
-                  current.details.kind == 'medicationPlan') ||
-              (action == _ReminderAction.skip && !current.canSkipOccurrence) ||
-              current.occurrenceIdentity != wanted.occurrenceIdentity ||
-              (action == _ReminderAction.snooze &&
-                  (!current.canNotify ||
-                      current.noticeAcknowledgedAt != null)) ||
-              (action != _ReminderAction.complete &&
-                  current.triggerTime == null) ||
-              ((action == _ReminderAction.snooze ||
-                      action == _ReminderAction.acknowledgeDue) &&
-                  current.triggerTime!.isAfter(now))) {
-            saved.add(
-              const ReminderActionResult(ReminderActionDisposition.stale),
-            );
-            continue;
-          }
-          Reminder next;
-          if (action == _ReminderAction.acknowledgeUpcoming ||
-              action == _ReminderAction.acknowledgeDue) {
-            final upcoming = action == _ReminderAction.acknowledgeUpcoming;
-            if ((upcoming
-                    ? current.upcomingDismissedAt
-                    : current.noticeAcknowledgedAt) !=
-                null) {
-              saved.add(
-                ReminderActionResult(
-                  ReminderActionDisposition.alreadyApplied,
-                  reminder: current,
-                ),
-              );
-              continue;
-            }
-            next = upcoming
-                ? current.copyWith(upcomingDismissedAt: now)
-                : current.copyWith(noticeAcknowledgedAt: now);
-          } else {
-            final snooze = action == _ReminderAction.snooze;
-            // A retained calendar anchor can precede the current occurrence.
-            // Completing that occurrence early must still advance past it.
-            final cutoff = current.triggerTime?.isAfter(now) ?? false
-                ? current.triggerTime!
-                : now;
-            final nextTime = snooze
-                ? now.add(snoozeDuration)
-                : current.getNextOccurrence(after: cutoff);
-            next = current.copyWith(
-              triggerTime: nextTime ?? current.triggerTime,
-              timeOrigin: snooze
-                  ? ReminderTimeOrigin.manual
-                  : ReminderTimeOrigin.unknown,
-              eventTime:
-                  !snooze &&
-                      nextTime != null &&
-                      current.details.kind == 'departure'
-                  ? nextTime.add(
-                      Duration(minutes: current.details.data['lead'] as int),
-                    )
-                  : !snooze &&
-                        nextTime != null &&
-                        current.eventTime != null &&
-                        current.details.repeat != null &&
-                        (current.details.repeat!.anchor != null ||
-                            !current.details.repeat!.exceptions.isEmpty ||
-                            !const {
-                              'monthly',
-                              'yearly',
-                            }.contains(current.recurrenceRule))
-                  ? _eventForTrigger(current, nextTime)
-                  : !snooze && nextTime != null && current.eventTime != null
-                  ? current
-                        .copyWith(
-                          triggerTime:
-                              current.recurrenceEventAnchorTime ??
-                              current.eventTime,
-                          recurrenceAnchorTime:
-                              current.recurrenceEventAnchorTime ??
-                              current.eventTime,
-                        )
-                        .getNextOccurrence(
-                          after: current.eventTime!.isAfter(now)
-                              ? current.eventTime
-                              : now,
-                        )
-                  : current.eventTime,
-              detailsJson:
-                  current.detailsJson == null &&
-                      current.details.kind == 'task' &&
-                      current.details.history.isEmpty
-                  ? const TaskDetails()
-                        .record(
-                          snooze
-                              ? 'snoozed'
-                              : action == _ReminderAction.skip
-                              ? 'skipped'
-                              : 'completed',
-                          now,
-                          scheduled: current.eventTime ?? current.triggerTime,
-                        )
-                        .patch({
-                          'completed_at': nextTime == null
-                              ? now.toIso8601String()
-                              : null,
-                        })
-                        .encode()
-                  : current.details
-                        .record(
-                          snooze
-                              ? 'snoozed'
-                              : action == _ReminderAction.skip
-                              ? current.details.kind == 'medication'
-                                    ? 'not_taken'
-                                    : 'skipped'
-                              : current.details.kind == 'medication'
-                              ? 'taken'
-                              : 'completed',
-                          now,
-                          scheduled: current.eventTime ?? current.triggerTime,
-                        )
-                        .patch({
-                          'completed_at': nextTime == null
-                              ? now.toIso8601String()
-                              : null,
-                          if (!snooze && current.details.kind == 'medication')
-                            'dose_outcome': action == _ReminderAction.skip
-                                ? 'not_taken'
-                                : 'taken',
-                          if (!snooze && current.details.kind == 'medication')
-                            'data': {
-                              ...current.details.data,
-                              'dose_taken_at': action == _ReminderAction.skip
-                                  ? null
-                                  : now.toIso8601String(),
-                            },
-                          if (!snooze && nextTime != null)
-                            'checklist': [
-                              for (final item in current.details.checklist)
-                                item
-                                    .copyWith(done: item.once && item.done)
-                                    .toJson(),
-                            ],
-                        })
-                        .encode(),
-              isCompleted: nextTime == null,
-              isPinned: snooze ? current.isPinned : false,
-              noticeRevision: current.noticeRevision + 1,
-              noticeAcknowledgedAt: null,
-              upcomingDismissedAt: null,
-              snoozedAt: snooze ? now : null,
-              recurrenceAnchorTime: snooze || nextTime != null
-                  ? current.recurrenceAnchorTime ?? current.triggerTime
-                  : null,
-              recurrenceEventAnchorTime: snooze || nextTime != null
-                  ? current.recurrenceEventAnchorTime ?? current.eventTime
-                  : null,
-            );
-          }
-          if (action == _ReminderAction.snooze &&
-              current.details.kind == 'departure' &&
-              current.details.planId != null &&
-              current.eventTime != null) {
-            final owners = await txn.query(
-              'Reminders',
-              where: 'id = ?',
-              whereArgs: [current.details.planId],
-            );
-            if (owners.isEmpty) throw const StaleReminderOccurrenceException();
-            final owner = Reminder.fromJson(owners.single);
-            final plan = _departurePlan(owner);
-            next = next.copyWith(
-              taskSummary: plan.summaryFor(
-                current.eventTime!,
-                current.details.checklist,
-                delivery: next.triggerTime,
-                language:
-                    current.details.data['notification_language'] as String? ??
-                    'zh',
-              ),
-            );
-          }
-          await txn.update(
-            'Reminders',
-            next.toJson()..remove('id'),
-            where: 'id = ?',
-            whereArgs: [next.id],
-          );
-          saved.add(
-            ReminderActionResult(
-              ReminderActionDisposition.applied,
-              reminder: next,
-            ),
-          );
-        }
-        return saved;
-      });
-      _dbHelper.checkGeneration(generation);
-      _publish(results.map((r) => r.reminder).whereType<Reminder>());
-      final reconciled = <ReminderActionResult>[];
-      for (var index = 0; index < results.length; index++) {
-        final result = results[index];
-        if (!result.accepted ||
-            actions[index] == _ReminderAction.acknowledgeUpcoming) {
-          reconciled.add(result);
-          continue;
-        }
-        final saved = result.reminder!;
-        final failed = await _synchronizeNotification(
-          saved.id,
-          generation,
-          () => saved.isCompleted || saved.noticeAcknowledgedAt != null
-              ? _notifications.cancelReminderStrict(saved.id)
-              : _notifications.scheduleReminderStrict(saved),
-          cancellation: saved.isCompleted || saved.noticeAcknowledgedAt != null,
-        );
-        _dbHelper.checkGeneration(generation);
-        reconciled.add(
-          ReminderActionResult(
-            result.disposition,
-            reminder: result.reminder,
-            nativeSyncFailed: failed,
-          ),
-        );
-      }
-      return reconciled;
-    }),
-  );
-
-  Future<void> linkTwoTasks(String id1, String id2) =>
-      _enqueue((generation) async {
-        if (id1 == id2 || !mounted) {
-          return;
-        }
-        final byId = {for (final item in state) item.id: item};
-        final task1 = byId[id1], task2 = byId[id2];
-        if (task1 == null || task2 == null) {
-          return;
-        }
-        final replacements = <String, Reminder>{
-          if (!task1.linkedTaskIds.contains(id2))
-            id1: task1.copyWith(linkedTaskIds: [...task1.linkedTaskIds, id2]),
-          if (!task2.linkedTaskIds.contains(id1))
-            id2: task2.copyWith(linkedTaskIds: [...task2.linkedTaskIds, id1]),
-        };
-        if (replacements.isEmpty) return;
-        await _dbHelper.writeTransaction(generation, (txn) async {
-          for (final item in replacements.values) {
-            await txn.update(
-              'Reminders',
-              {'linked_task_ids': item.toJson()['linked_task_ids']},
-              where: 'id = ?',
-              whereArgs: [item.id],
-            );
-          }
-        });
-        _dbHelper.checkGeneration(generation);
-        if (mounted) {
-          state = [for (final item in state) replacements[item.id] ?? item];
-        }
-      });
-
-  Future<void> unlinkTwoTasks(String id1, String id2) =>
-      _enqueue((generation) async {
-        if (!mounted) {
-          return;
-        }
-        final replacements = <String, Reminder>{};
-        for (final item in state) {
-          final otherId = item.id == id1 ? id2 : (item.id == id2 ? id1 : null);
-          if (otherId != null && item.linkedTaskIds.contains(otherId)) {
-            replacements[item.id] = item.copyWith(
-              linkedTaskIds: item.linkedTaskIds
-                  .where((id) => id != otherId)
-                  .toList(),
-            );
-          }
-        }
-        if (replacements.isEmpty) return;
-        await _dbHelper.writeTransaction(generation, (txn) async {
-          for (final item in replacements.values) {
-            await txn.update(
-              'Reminders',
-              {'linked_task_ids': item.toJson()['linked_task_ids']},
-              where: 'id = ?',
-              whereArgs: [item.id],
-            );
-          }
-        });
-        _dbHelper.checkGeneration(generation);
-        if (mounted) {
-          state = [for (final item in state) replacements[item.id] ?? item];
-        }
-      });
-
-  Future<ReminderBatchResult> scanAndApplyDynamicUrgency() =>
-      _enqueue(_applyDynamicUrgency);
-
-  Future<ReminderBatchResult> _applyDynamicUrgency(
-    DataGeneration generation, {
-    bool synchronize = true,
-  }) {
-    _dbHelper.checkGeneration(generation);
-    if (!mounted) {
-      throw StateError('Reminder state is no longer active.');
-    }
-    // Most heartbeats have no candidate. Avoid a whole-table SQL read/write
-    // transaction in that case; a LAN refresh evaluates its newly loaded rows.
-    final candidates = const DynamicUrgencyService().evaluatePromotions(state);
-    if (identical(candidates, state)) {
-      return Future.value(const ReminderBatchResult());
-    }
-    return _dbHelper.runOperation(generation, () async {
-      final result = await _dbHelper.writeTransaction(generation, (txn) async {
-        // LAN writes may have changed a row since the last provider refresh.
-        final original = (await txn.query(
-          'Reminders',
-        )).map(Reminder.fromJson).toList();
-        final updated = const DynamicUrgencyService().evaluatePromotions(
-          original,
-        );
-        final promoted = [
-          for (var i = 0; i < updated.length; i++)
-            if (!identical(updated[i], original[i])) updated[i],
-        ];
-        for (final item in promoted) {
-          await txn.update(
-            'Reminders',
-            {
-              'quadrant_level': item.quadrantLevel,
-              'original_quadrant_level': item.originalQuadrantLevel,
-              'is_dynamically_promoted': item.isDynamicallyPromoted ? 1 : 0,
-            },
-            where: 'id = ?',
-            whereArgs: [item.id],
-          );
-        }
-        return (updated: updated, promoted: promoted);
-      });
-      _dbHelper.checkGeneration(generation);
-      if (mounted) state = result.updated;
-      var failures = 0;
-      if (synchronize) {
-        for (final item in result.promoted) {
-          if (await _synchronizeReminder(item, generation)) failures++;
-        }
-      }
-      return ReminderBatchResult(
-        changed: result.promoted.length,
-        nativeSyncFailures: failures,
-      );
-    });
-  }
 
   Future<ReminderActionResult> trashTask(
     Reminder expected,
@@ -2136,6 +1304,14 @@ class RemindersNotifier extends StateNotifier<List<Reminder>> {
           )) {
             failures++;
           }
+        }
+        try {
+          await _dbHelper.compactDatabase(
+            generation,
+            minReclaimableBytes: 64 * 1024,
+          );
+        } catch (_) {
+          // Compaction is best-effort and must not fail a committed clear.
         }
       }
       return ReminderBatchResult(

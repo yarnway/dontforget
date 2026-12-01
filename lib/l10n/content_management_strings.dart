@@ -187,4 +187,21 @@ const _strings = <String, List<String>>{
   'medicationPlan': ['用药计划', 'Medication plan', '服薬計画'],
   'departure': ['出门计划', 'Departure plan', '外出計画'],
   'study': ['学习批次', 'Study batch', '学習バッチ'],
+  'dbStorageTitle': ['数据库空间', 'Database storage', 'データベース容量'],
+  'dbStorageSummary': [
+    '数据库占用 {total}，可回收约 {reclaimable}',
+    'Database uses {total}, about {reclaimable} reclaimable',
+    'データベース使用中 {total}・解放可能 約 {reclaimable}',
+  ],
+  'dbStorageCompact': ['压缩数据库', 'Compact database', 'データベースを圧縮'],
+  'dbStorageCompacted': [
+    '已完成数据库压缩，释放 {bytes}',
+    'Database compacted, reclaimed {bytes}',
+    'データベースを圧縮し {bytes} を解放しました',
+  ],
+  'dbStorageAlreadyCompact': [
+    '数据库当前无需压缩',
+    'Database is already compact',
+    'データベースはすでに最適化されています',
+  ],
 };

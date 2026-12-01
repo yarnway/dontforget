@@ -47,6 +47,41 @@ class TaskDetails {
   final Map<String, dynamic> data;
   bool get hidden => deletedAt != null || archivedAt != null;
 
+  static const _allowedVersions = <int>{1, 2, 3, 4, 5};
+  static const _allowedKeys = <String>{
+    'version',
+    'repeat',
+    'checklist',
+    'attachment_ids',
+    'tags',
+    'project',
+    'history',
+    'paused',
+    'deleted_at',
+    'archived_at',
+    'completed_at',
+    'dose_outcome',
+    'kind',
+    'plan_id',
+    'data',
+  };
+  static const _allowedKinds = <String>{
+    'task',
+    'medication',
+    'medicationPlan',
+    'departure',
+    'study',
+  };
+  static const _allowedOutcomes = <String>{'taken', 'not_taken'};
+  static const _ordinaryRules = <String>{
+    'daily',
+    'workday',
+    'weekly',
+    'monthly',
+    'yearly',
+  };
+  static const _weatherStatuses = <String>{'pending', 'ok', 'failed'};
+
   static TaskDetails decode(String? raw) {
     if (raw == null) return const TaskDetails();
     if (raw.length > 262144) {
@@ -55,147 +90,145 @@ class TaskDetails {
     final json = decodeStoredJson(raw);
     if (json is! Map<String, dynamic> ||
         json['version'] is! int ||
-        !const [1, 2, 3, 4, 5].contains(json['version']) ||
+        !_allowedVersions.contains(json['version']) ||
         json['version'] != _formatVersion(json)) {
       throw const FormatException('Invalid task details');
     }
-    const keys = {
-      'version',
-      'repeat',
-      'checklist',
-      'attachment_ids',
-      'tags',
-      'project',
-      'history',
-      'paused',
-      'deleted_at',
-      'archived_at',
-      'completed_at',
-      'dose_outcome',
-      'kind',
-      'plan_id',
-      'data',
-    };
-    if (json.keys.any((key) => !keys.contains(key))) {
-      throw const FormatException('Unknown task detail');
+    for (final key in json.keys) {
+      if (!_allowedKeys.contains(key)) {
+        throw const FormatException('Unknown task detail');
+      }
     }
-    List<T> list<T>(String key, int limit, T Function(dynamic) parse) {
-      final values = json[key] ?? [];
+    List<T> list<T>(
+      String key,
+      int limit,
+      T Function(dynamic) parse, {
+      required List<T> empty,
+    }) {
+      final values = json[key];
+      if (values == null) return empty;
       if (values is! List || values.length > limit) {
         throw const FormatException('Invalid list');
       }
-      return List.unmodifiable(values.map(parse));
+      if (values.isEmpty) return empty;
+      return List<T>.unmodifiable(values.map(parse));
     }
 
     final paused = json['paused'] ?? false;
     if (paused is! bool) throw const FormatException('Invalid pause');
     final kind = text(json['kind'] ?? 'task', 32);
-    if (!const {
-      'task',
-      'medication',
-      'medicationPlan',
-      'departure',
-      'study',
-    }.contains(kind)) {
+    if (!_allowedKinds.contains(kind)) {
       throw const FormatException('Invalid task kind');
     }
     final outcome = json['dose_outcome'];
-    if (outcome != null && !const {'taken', 'not_taken'}.contains(outcome)) {
+    if (outcome != null && !_allowedOutcomes.contains(outcome)) {
       throw const FormatException('Invalid dose outcome');
     }
-    final data = json['data'] ?? <String, dynamic>{};
-    if (data is! Map<String, dynamic> || jsonEncode(data).length > 65536) {
+    final rawData = json['data'];
+    final data = rawData ?? const <String, dynamic>{};
+    if (data is! Map<String, dynamic> ||
+        (data.isNotEmpty &&
+            raw.length > 65536 &&
+            jsonEncode(data).length > 65536)) {
       throw const FormatException('Invalid task data');
     }
-    HolidayPolicy.fromJson(data['holiday_policy']);
-    if (data['ordinary_series'] != null) {
-      final series = data['ordinary_series'];
-      if (kind != 'task' ||
-          json['plan_id'] != null ||
-          series is! Map ||
-          !const [1, 2].contains(series['version']) ||
-          series.length != (series['version'] == 2 ? 5 : 4) ||
-          !series.keys.toSet().containsAll([
-            'version',
-            'rule',
-            'trigger_anchor',
-            'event_anchor',
-            if (series['version'] == 2) 'suggestion_anchor',
-          ]) ||
-          series['version'] is! int ||
-          !const [
-            'daily',
-            'workday',
-            'weekly',
-            'monthly',
-            'yearly',
-          ].contains(series['rule']) ||
-          date(series['trigger_anchor']) == null) {
-        throw const FormatException('Invalid ordinary series');
+    if (data.isNotEmpty) {
+      HolidayPolicy.fromJson(data['holiday_policy']);
+      if (data['ordinary_series'] != null) {
+        final series = data['ordinary_series'];
+        final isV2 = series is Map && series['version'] == 2;
+        if (kind != 'task' ||
+            json['plan_id'] != null ||
+            series is! Map ||
+            (series['version'] != 1 && series['version'] != 2) ||
+            series.length != (isV2 ? 5 : 4) ||
+            !series.containsKey('version') ||
+            !series.containsKey('rule') ||
+            !series.containsKey('trigger_anchor') ||
+            !series.containsKey('event_anchor') ||
+            (isV2 && !series.containsKey('suggestion_anchor')) ||
+            series['version'] is! int ||
+            !_ordinaryRules.contains(series['rule']) ||
+            date(series['trigger_anchor']) == null) {
+          throw const FormatException('Invalid ordinary series');
+        }
+        date(series['event_anchor']);
+        date(series['suggestion_anchor']);
       }
-      date(series['event_anchor']);
-      date(series['suggestion_anchor']);
-    }
-    if (data.containsKey('ordinary_occurrence')) {
-      if (kind != 'task' ||
-          data['ordinary_occurrence'] != true ||
-          json['plan_id'] == null ||
-          data['ordinary_series'] != null ||
-          date(data['scheduled_at']) == null) {
-        throw const FormatException('Invalid independent date');
+      if (data.containsKey('ordinary_occurrence')) {
+        if (kind != 'task' ||
+            data['ordinary_occurrence'] != true ||
+            json['plan_id'] == null ||
+            data['ordinary_series'] != null ||
+            date(data['scheduled_at']) == null) {
+          throw const FormatException('Invalid independent date');
+        }
       }
-    }
-    if (data.containsKey('ordinary_occurrence_version') &&
-        (data['ordinary_occurrence'] != true ||
-            data['ordinary_occurrence_version'] is! int ||
-            data['ordinary_occurrence_version'] != 2)) {
-      throw const FormatException('Invalid occurrence format');
-    }
-    if (data['weather_background'] != null &&
-        data['weather_background'] is! bool) {
-      throw const FormatException('Invalid background consent');
-    }
-    if (data['_weather_refresh'] != null) {
-      final refresh = data['_weather_refresh'];
-      if (kind != 'departure' ||
-          json['plan_id'] != null ||
-          refresh is! Map ||
-          refresh.length != 4 ||
-          !refresh.keys.toSet().containsAll([
-            'attempt',
-            'next',
-            'status',
-            'failures',
-          ]) ||
-          !const ['pending', 'ok', 'failed'].contains(refresh['status']) ||
-          refresh['failures'] is! int ||
-          refresh['failures'] < 0 ||
-          refresh['failures'] > 4) {
-        throw const FormatException('Invalid weather refresh');
+      if (data.containsKey('ordinary_occurrence_version') &&
+          (data['ordinary_occurrence'] != true ||
+              data['ordinary_occurrence_version'] is! int ||
+              data['ordinary_occurrence_version'] != 2)) {
+        throw const FormatException('Invalid occurrence format');
       }
-      final attempt = date(refresh['attempt']), next = date(refresh['next']);
-      if (attempt == null ||
-          next == null ||
-          !next.isAfter(attempt) ||
-          next.difference(attempt) > const Duration(hours: 8)) {
-        throw const FormatException('Invalid weather retry time');
+      if (data['weather_background'] != null &&
+          data['weather_background'] is! bool) {
+        throw const FormatException('Invalid background consent');
+      }
+      if (data['_weather_refresh'] != null) {
+        final refresh = data['_weather_refresh'];
+        if (kind != 'departure' ||
+            json['plan_id'] != null ||
+            refresh is! Map ||
+            refresh.length != 4 ||
+            !refresh.containsKey('attempt') ||
+            !refresh.containsKey('next') ||
+            !refresh.containsKey('status') ||
+            !refresh.containsKey('failures') ||
+            !_weatherStatuses.contains(refresh['status']) ||
+            refresh['failures'] is! int ||
+            refresh['failures'] < 0 ||
+            refresh['failures'] > 4) {
+          throw const FormatException('Invalid weather refresh');
+        }
+        final attempt = date(refresh['attempt']), next = date(refresh['next']);
+        if (attempt == null ||
+            next == null ||
+            !next.isAfter(attempt) ||
+            next.difference(attempt) > const Duration(hours: 8)) {
+          throw const FormatException('Invalid weather retry time');
+        }
+      }
+      if (kind == 'medication' && data['dose_taken_at'] != null) {
+        date(data['dose_taken_at']);
       }
     }
-    if (kind == 'medication' && data['dose_taken_at'] != null) {
-      date(data['dose_taken_at']);
-    }
-    final items = list('checklist', 64, ChecklistItem.fromJson);
-    if (items.map((e) => e.id).toSet().length != items.length) {
-      throw const FormatException('Duplicate checklist ID');
+    final items = list(
+      'checklist',
+      64,
+      ChecklistItem.fromJson,
+      empty: const <ChecklistItem>[],
+    );
+    if (items.length > 1) {
+      final seen = <String>{};
+      for (final item in items) {
+        if (!seen.add(item.id)) {
+          throw const FormatException('Duplicate checklist ID');
+        }
+      }
     }
     final attachments = list(
       'attachment_ids',
       maxAttachments,
       (v) => text(v, 160),
+      empty: const <String>[],
     );
-    if (attachments.any((id) => id.trim().isEmpty) ||
-        attachments.toSet().length != attachments.length) {
-      throw const FormatException('Invalid attachment references');
+    if (attachments.isNotEmpty) {
+      final seen = <String>{};
+      for (final id in attachments) {
+        if (id.trim().isEmpty || !seen.add(id)) {
+          throw const FormatException('Invalid attachment references');
+        }
+      }
     }
     return TaskDetails(
       attachmentIds: attachments,
@@ -203,9 +236,14 @@ class TaskDetails {
           ? null
           : RepeatWindow.fromJson(json['repeat']),
       checklist: items,
-      tags: list('tags', 16, (v) => text(v, 64)),
+      tags: list('tags', 16, (v) => text(v, 64), empty: const <String>[]),
       project: text(json['project'] ?? '', 128),
-      history: list('history', 512, TaskEvent.fromJson),
+      history: list(
+        'history',
+        512,
+        TaskEvent.fromJson,
+        empty: const <TaskEvent>[],
+      ),
       paused: paused,
       deletedAt: date(json['deleted_at']),
       archivedAt: date(json['archived_at']),
@@ -213,9 +251,11 @@ class TaskDetails {
       doseOutcome: outcome as String?,
       kind: kind,
       planId: json['plan_id'] == null ? null : text(json['plan_id'], 160),
-      data: Map<String, dynamic>.unmodifiable(
-        data.map((key, value) => MapEntry(key, _freeze(value))),
-      ),
+      data: data.isEmpty
+          ? const <String, dynamic>{}
+          : Map<String, dynamic>.unmodifiable(
+              data.map((key, value) => MapEntry(key, _freeze(value))),
+            ),
     );
   }
 
@@ -242,28 +282,31 @@ class TaskDetails {
     return raw;
   }
 
-  Map<String, dynamic> toJson() => {
-    'version': _formatVersion({
-      'attachment_ids': attachmentIds,
+  Map<String, dynamic> toJson() {
+    final repeatJson = repeat?.toJson();
+    return {
+      'version': _formatVersion({
+        'attachment_ids': attachmentIds,
+        'kind': kind,
+        'repeat': repeatJson,
+        'data': data,
+      }),
+      'repeat': repeatJson,
+      if (attachmentIds.isNotEmpty) 'attachment_ids': attachmentIds,
+      'checklist': checklist.map((e) => e.toJson()).toList(),
+      'tags': tags,
+      'project': project,
+      'history': history.map((e) => e.toJson()).toList(),
+      'paused': paused,
+      'deleted_at': deletedAt?.toIso8601String(),
+      'archived_at': archivedAt?.toIso8601String(),
+      'completed_at': completedAt?.toIso8601String(),
+      'dose_outcome': doseOutcome,
       'kind': kind,
-      'repeat': repeat?.toJson(),
+      'plan_id': planId,
       'data': data,
-    }),
-    'repeat': repeat?.toJson(),
-    if (attachmentIds.isNotEmpty) 'attachment_ids': attachmentIds,
-    'checklist': checklist.map((e) => e.toJson()).toList(),
-    'tags': tags,
-    'project': project,
-    'history': history.map((e) => e.toJson()).toList(),
-    'paused': paused,
-    'deleted_at': deletedAt?.toIso8601String(),
-    'archived_at': archivedAt?.toIso8601String(),
-    'completed_at': completedAt?.toIso8601String(),
-    'dose_outcome': doseOutcome,
-    'kind': kind,
-    'plan_id': planId,
-    'data': data,
-  };
+    };
+  }
   static int _formatVersion(Map<String, dynamic> data) {
     final extended = data['data'];
     if (extended is Map && extended['ordinary_occurrence_version'] != null) {
@@ -485,9 +528,50 @@ class RepeatWindow {
     if (!exceptions.isEmpty) 'exceptions': exceptions.toJson(),
   };
 
+  void _validate() {
+    if (interval < 1 || interval > 365) {
+      throw const FormatException('Invalid repeat interval');
+    }
+    if (weekdays.length > 7) {
+      throw const FormatException('Invalid weekdays');
+    }
+    if (weekdays.isNotEmpty) {
+      var seenMask = 0;
+      for (final d in weekdays) {
+        if (d < 1 || d > 7) {
+          throw const FormatException('Invalid weekdays');
+        }
+        final bit = 1 << d;
+        if ((seenMask & bit) != 0) {
+          throw const FormatException('Invalid weekdays');
+        }
+        seenMask |= bit;
+      }
+    }
+    for (final value in [start, end, anchor]) {
+      if (value != null && (value.year < 1900 || value.year > 2200)) {
+        throw const FormatException('Invalid date');
+      }
+    }
+    if (start != null && end != null && end!.isBefore(start!)) {
+      throw const FormatException('Invalid repeat range');
+    }
+    if (!exceptions.isEmpty) {
+      CalendarExceptions.fromJson(exceptions.toJson());
+      final startKey = start == null ? null : CalendarExceptions.key(start!);
+      final endKey = end == null ? null : CalendarExceptions.key(end!);
+      for (final date in exceptions.add) {
+        if ((startKey != null && date.compareTo(startKey) < 0) ||
+            (endKey != null && date.compareTo(endKey) > 0)) {
+          throw const FormatException('Extra date outside repeat range');
+        }
+      }
+    }
+  }
+
   /// Calendar arithmetic, never 24-hour additions across DST boundaries.
   DateTime? next(DateTime base, DateTime after, String rule) {
-    RepeatWindow.fromJson(toJson());
+    _validate();
     base = anchor ?? base;
     var ordinary = _nextRegular(base, after, rule);
     // Advance one regular interval per excluded date. A sparse long interval

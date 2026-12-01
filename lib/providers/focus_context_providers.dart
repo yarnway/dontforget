@@ -1,4 +1,17 @@
-part of 'providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/database_helper.dart';
+import '../services/bidirectional_link_service.dart';
+import '../services/context_trigger_service.dart';
+import '../services/data_export_service.dart';
+import '../services/dp_scheduler_service.dart';
+import '../services/dynamic_urgency_service.dart';
+import '../services/lan_sync_service.dart';
+import '../services/llm_service.dart';
+import '../services/multi_agent_service.dart';
+import '../services/notification_service.dart';
+import '../services/spaced_repetition_service.dart';
+import 'database_provider.dart';
 
 final llmServiceProvider = Provider<LLMService>((ref) {
   final service = LLMService();

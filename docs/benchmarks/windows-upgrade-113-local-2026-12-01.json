@@ -1,0 +1,117 @@
+{
+  "timestamp_utc": "2026-12-01T11:48:44+00:00",
+  "version": "1.8.27+113",
+  "previous_version": "1.8.27+113",
+  "initial_upgrade_from_version": "1.8.26+112",
+  "mode": "running-overlay",
+  "source": "862502099f2f63fe1bfb1b5326d2ceb3b6b3921e+working-tree",
+  "ci_run_id": null,
+  "package_origin": "local Windows build 113 candidate (with quiet in-page completion UX)",
+  "artifacts": {
+    "setup_exe": {
+      "file": "DontForget_Setup_v1.8.27.exe",
+      "bytes": 13498349,
+      "sha256": "53b312dcc1b9b5d472dda70a2a11fa73adb79994b072ec0a1b948c3e6da2d4b3"
+    },
+    "portable_zip": {
+      "file": "DontForget_Windows_Portable_v1.8.27.zip",
+      "bytes": 15869590,
+      "sha256": "d2d5f23d5fa904ca3cf11b8cdd9b00ebebb14dc27445e3ef296010bf4376681c"
+    },
+    "installed_pe_version": "1.8.27.113"
+  },
+  "bundle_size_comparison_vs_112": {
+    "setup_exe_bytes": {
+      "before": 13508894,
+      "after": 13498349,
+      "delta": -10545
+    },
+    "portable_zip_bytes": {
+      "before": 15905141,
+      "after": 15869590,
+      "delta": -35551
+    }
+  },
+  "first_pass_112_to_113": {
+    "running_at_install_pid": 34440,
+    "installer_exit": 0,
+    "graceful_release_logged": true,
+    "previous_pid_exited": true,
+    "matching_files": 27,
+    "reopen_pid": 31956
+  },
+  "running_at_install_pid": 35656,
+  "force_close_allowed": false,
+  "pre_upgrade_backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-upgrade-113b-backup-20261201-194818",
+  "before_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "journal_mode": "delete",
+    "db_bytes": 57344,
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  },
+  "installer_exit": 0,
+  "graceful_release_logged": true,
+  "previous_pid_exited": true,
+  "matching_files": 27,
+  "after_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "journal_mode": "delete",
+    "db_bytes": 57344,
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  },
+  "ordinary_start_menu_launch": true,
+  "new_window": {
+    "Id": 11704,
+    "SessionId": 1,
+    "Class": "FLUTTER_RUNNER_WIN32_WINDOW",
+    "Title": "DontForget",
+    "Visible": true,
+    "GracefulExitVerified": true,
+    "ErrorLogCreated": false
+  },
+  "after_reopen": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "journal_mode": "delete",
+    "db_bytes": 57344,
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  }
+}

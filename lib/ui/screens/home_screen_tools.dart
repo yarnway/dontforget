@@ -1,0 +1,670 @@
+part of 'home_screen.dart';
+
+/// Media playback/preview, workspace tool switching, command palette, global
+/// keyboard shortcuts, and inline search bar for [HomeScreen].
+extension _HomeScreenTools on _HomeScreenState {
+  void _confirmClearCompleted() {
+    if (!mounted || !_runtimeActive || _confirmClearCompletedOpen) return;
+    _confirmClearCompletedOpen = true;
+    unawaited(
+      confirmAndClearCompletedTasks(
+        context,
+        ref,
+        ref.read(remindersProvider),
+      ).whenComplete(() {
+        _confirmClearCompletedOpen = false;
+      }),
+    );
+  }
+
+  Future<void> _stopPlaybackManually() async {
+    try {
+      await _releasePlayback();
+    } catch (_) {}
+    if (mounted && _runtimeActive) {
+      final l10n = AppLocalizations.of(context);
+      InlineFeedback.of(context).hideCurrentSnackBar();
+      InlineFeedback.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          content: Text(l10n.get('playbackStopped')),
+        ),
+        dismissAfter: const Duration(seconds: 3),
+      );
+    }
+  }
+
+  Future<void> _playAudio(
+    String recordId,
+    String path,
+    AppLocalizations l10n,
+  ) => _serializePlayback(() async {
+    if (!_runtimeActive) return;
+    if (_playingRecordId == recordId) {
+      await _stopPlaybackManually();
+      return;
+    }
+    try {
+      await _releasePlayback();
+      if (!_runtimeActive) return;
+      // This playback control has no position indicator to update.
+      final player = AudioPlayer()..positionUpdater = null;
+      _audioPlayer = player;
+      _playingRecordId = recordId;
+      var completed = false;
+      _playerCompleteSubscription = player.onPlayerComplete.listen((_) {
+        completed = true;
+        unawaited(
+          _serializePlayback(() async {
+            if (identical(_audioPlayer, player)) await _releasePlayback();
+          }).catchError((Object _) {}),
+        );
+      });
+      await player.play(DeviceFileSource(path));
+      if (!mounted || completed || !_runtimeActive) return;
+      final feedback = InlineFeedback.of(context);
+      final message = SnackBar(
+        duration: const Duration(seconds: 6),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        content: Text(l10n.get('playingAudio')),
+        action: SnackBarAction(
+          label: l10n.get('stopPlayback'),
+          onPressed: () => unawaited(
+            _serializePlayback(() async {
+              if (identical(_audioPlayer, player)) {
+                await _stopPlaybackManually();
+              }
+            }),
+          ),
+        ),
+      );
+      _dismissPlaybackFeedback = () => feedback.hideSnackBar(message);
+      feedback.showSnackBar(message);
+    } catch (_) {
+      try {
+        await _releasePlayback();
+      } catch (_) {}
+      if (mounted && _runtimeActive) {
+        InlineFeedback.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.get('audioPlaybackFailed'))),
+          tone: FeedbackTone.error,
+        );
+      }
+    }
+  });
+
+  void _playMedia(String recordId) async {
+    if (!mounted || !_runtimeActive || _openingMediaPreview) return;
+    final l10n = AppLocalizations.of(context);
+    try {
+      await ref.read(mediaRecordsProvider.notifier).ready;
+    } catch (_) {
+      return;
+    }
+    if (!mounted || !_runtimeActive) return;
+    final media = ref.read(mediaRecordByIdProvider)[recordId];
+    if (media == null) {
+      InlineFeedback.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.get('mediaUnavailable'))),
+        tone: FeedbackTone.warning,
+      );
+      return;
+    }
+
+    final mediaPath = await _mediaStore.resolvePath(media.contentOrPath);
+    if (!mounted || !_runtimeActive) return;
+    if (media.type == 'audio') {
+      await _playAudio(recordId, mediaPath, l10n);
+    } else if (media.type == 'image') {
+      _openingMediaPreview = true;
+      await showWorkspaceImagePreviewDialog(
+        context,
+        mediaPath,
+      ).whenComplete(() => _openingMediaPreview = false);
+    } else if (media.type == 'file') {
+      _openingMediaPreview = true;
+      await showWorkspaceFilePreviewDialog(
+        context,
+        mediaPath,
+        isActive: () => mounted && _runtimeActive,
+      ).whenComplete(() => _openingMediaPreview = false);
+    } else if (media.type == 'video') {
+      unawaited(
+        openWorkspaceVideoExternally(
+          context,
+          mediaPath,
+          isActive: () => mounted && _runtimeActive,
+        ),
+      );
+    }
+  }
+
+  void _selectTool(_WorkspaceTool tool) {
+    if (!mounted || !_runtimeActive || _toolBlocked) return;
+    _updateState(() => _activeTool = tool);
+  }
+
+  void _openFocusMode() => _selectTool(_WorkspaceTool.focus);
+
+  void _openSpacedRepetitionSheet() {
+    if (_toolBlocked) return;
+    _preferredReviewId = null;
+    _selectTool(_WorkspaceTool.review);
+  }
+
+  void _openNoticeReview(Reminder reminder) {
+    if (!mounted || !_runtimeActive || _toolBlocked) return;
+    final current = ref.read(remindersByIdProvider)[reminder.id];
+    if (current == null ||
+        !current.reviewNotificationsEnabled ||
+        !ref.read(spacedRepetitionServiceProvider).isDue(current)) {
+      return;
+    }
+    _preferredReviewId = current.id;
+    _selectTool(_WorkspaceTool.review);
+  }
+
+  void _openContextDigest() => _selectTool(_WorkspaceTool.digest);
+
+  IconData _getContextProfileIcon(ContextProfile profile) {
+    switch (profile) {
+      case ContextProfile.office:
+        return Icons.apartment_rounded;
+      case ContextProfile.deepWork:
+        return Icons.psychology_rounded;
+      case ContextProfile.home:
+        return Icons.home_rounded;
+      case ContextProfile.commute:
+        return Icons.directions_subway_rounded;
+      case ContextProfile.general:
+        return Icons.tune_rounded;
+    }
+  }
+
+  Future<void> _exportCsvData() async {
+    _selectTool(_WorkspaceTool.export);
+  }
+
+  void _closeWorkspaceTool() {
+    if (!mounted || _toolBlocked) return;
+    _updateState(() => _activeTool = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          _runtimeActive &&
+          _activeTool == null &&
+          !_isSearchOpen &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _shortcutFocus.requestFocus();
+      }
+    });
+  }
+
+  void _setExportBusy(bool value) {
+    if (mounted) _updateState(() => _exportBusy = value);
+  }
+
+  void _showMultiAgentGoalDialog() => _selectTool(_WorkspaceTool.agent);
+
+  Future<void> _discardAgentDraft() async {
+    if (_agentBusy || _discardDialogOpen || !_runtimeActive) return;
+    _discardDialogOpen = true;
+    final loc = AppLocalizations.of(context);
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(loc.get('unsavedChangesTitle')),
+        content: Text(loc.get('agentDiscardMessage')),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(loc.get('keepEditing')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(loc.get('discardChanges')),
+          ),
+        ],
+      ),
+    );
+    _discardDialogOpen = false;
+    if (discard == true && _runtimeActive) _agentGoal.clear();
+  }
+
+  Future<void> _submitAgentGoal() async {
+    if (_agentBusy ||
+        !_runtimeActive ||
+        isImeComposing(_agentGoal) ||
+        _agentGoal.text.trim().isEmpty) {
+      return;
+    }
+    final submitted = _agentGoal.text;
+    _updateState(() => _agentBusy = true);
+    try {
+      await ref
+          .read(homeControllerProvider.notifier)
+          .processWithMultiAgent(submitted.trim());
+      if (_runtimeActive && _agentGoal.text == submitted) _agentGoal.clear();
+    } catch (_) {
+      // HomeState exposes the current-session failure; preserve the retry draft.
+    } finally {
+      if (mounted) _updateState(() => _agentBusy = false);
+    }
+  }
+
+  Future<void> _runDynamicUrgencyScan() async {
+    if (!mounted || !_runtimeActive) return;
+    final l10n = AppLocalizations.of(context);
+    try {
+      final result = await ref
+          .read(remindersProvider.notifier)
+          .scanAndApplyDynamicUrgency();
+      if (!mounted || !_runtimeActive) return;
+      final message =
+          '${l10n.get('dynamicPromotedCount')}: ${result.changed}'
+          '${result.nativeSyncFailures > 0 ? '\n${l10n.get('reminderNativeSyncFailed')}' : ''}';
+      InlineFeedback.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+        tone: result.nativeSyncFailures > 0
+            ? FeedbackTone.warning
+            : FeedbackTone.info,
+        dismissAfter: result.nativeSyncFailures > 0
+            ? null
+            : const Duration(seconds: 5),
+      );
+    } catch (_) {
+      if (!mounted || !_runtimeActive) return;
+      InlineFeedback.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.get('dynamicScanFailed'))),
+      );
+    }
+  }
+
+  void _openSettings() {
+    if (!mounted || !_runtimeActive || _toolBlocked) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const PreferencesScreen()),
+    );
+  }
+
+  bool _openCommandPalette() {
+    if (!_runtimeActive ||
+        _toolBlocked ||
+        _commandPaletteOpen ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return false;
+    }
+    _commandPaletteOpen = true;
+    final l10n = AppLocalizations.of(context);
+    final isImmersive = ref.read(immersiveModeProvider);
+    final pendingSharedCount = SharedTextInbox.count(
+      ref.read(workspaceDraftsProvider),
+    );
+    final lang = l10n.locale.languageCode;
+
+    CommandPaletteDialog.show(context, [
+      CommandPaletteAction(
+        id: 'study',
+        title: l10n.get('studyTitle'),
+        subtitle: l10n.get('studyIntro'),
+        icon: Icons.auto_stories_outlined,
+        shortcut: '/study',
+        onExecute: () => _selectTool(_WorkspaceTool.study),
+      ),
+      CommandPaletteAction(
+        id: 'graph',
+        title: l10n.get('knowledgeGraphTitle'),
+        subtitle: l10n.get('knowledgeGraphSubtitle'),
+        icon: Icons.hub_outlined,
+        shortcut: 'G',
+        onExecute: () => _selectTool(_WorkspaceTool.graph),
+      ),
+      CommandPaletteAction(
+        id: 'agent',
+        title: l10n.get('multiAgentTitle'),
+        subtitle: l10n.get('multiAgentDesc'),
+        icon: Icons.auto_awesome,
+        shortcut: '/agent',
+        onExecute: _showMultiAgentGoalDialog,
+      ),
+      CommandPaletteAction(
+        id: 'learning-queue',
+        title: l10n.get('learningQueueTitle'),
+        subtitle: l10n.get('learningBudgetHint'),
+        icon: Icons.auto_stories_outlined,
+        onExecute: () => _selectTool(_WorkspaceTool.learning),
+      ),
+      CommandPaletteAction(
+        id: 'digest',
+        title: l10n.get('contextDigestTitle'),
+        subtitle: l10n.get('contextDigestDesc'),
+        icon: Icons.summarize_outlined,
+        shortcut: 'C',
+        onExecute: _openContextDigest,
+      ),
+      CommandPaletteAction(
+        id: 'scan_urgency',
+        title: l10n.get('scanDynamicUrgency'),
+        subtitle: l10n.get('scanDynamicUrgencyDesc'),
+        icon: Icons.bolt,
+        shortcut: 'U',
+        onExecute: () => unawaited(_runDynamicUrgencyScan()),
+      ),
+      CommandPaletteAction(
+        id: 'focus',
+        title: l10n.get('focusTitle'),
+        subtitle: l10n.get(isImmersive ? 'focusOn' : 'focusOff'),
+        icon: isImmersive ? Icons.shield : Icons.shield_outlined,
+        shortcut: 'F',
+        onExecute: _openFocusMode,
+      ),
+      CommandPaletteAction(
+        id: 'cards',
+        title: l10n.get('spacedRepetitionTitle'),
+        subtitle: l10n.get('spacedRepetitionSubtitle'),
+        icon: Icons.school_outlined,
+        shortcut: 'R',
+        onExecute: _openSpacedRepetitionSheet,
+      ),
+      CommandPaletteAction(
+        id: 'export',
+        title: l10n.get('exportExcel'),
+        subtitle: l10n.get('exportExcelDesc'),
+        icon: Icons.table_chart_outlined,
+        shortcut: 'E',
+        onExecute: _exportCsvData,
+      ),
+      CommandPaletteAction(
+        id: 'search',
+        title: l10n.get('searchResults'),
+        subtitle: l10n.get('searchHint'),
+        icon: Icons.search_rounded,
+        shortcut: '/',
+        onExecute: _openSearch,
+      ),
+      CommandPaletteAction(
+        id: 'quick_capture',
+        title: l10n.get('quickCaptureAction'),
+        subtitle: l10n.get('addFirstTask'),
+        icon: Icons.add_task_rounded,
+        shortcut: 'N',
+        onExecute: () => ref.read(captureInputCommandProvider).focus?.call(),
+      ),
+      CommandPaletteAction(
+        id: 'shared_drafts',
+        title: sharedTextLabel(lang, 'title'),
+        subtitle: pendingSharedCount > 0
+            ? l10n
+                  .get('pendingSharedDrafts')
+                  .replaceAll('{count}', '$pendingSharedCount')
+            : sharedTextLabel(lang, 'hint'),
+        icon: Icons.inbox_outlined,
+        onExecute: () => openSharedTextInbox(context, ref),
+      ),
+      CommandPaletteAction(
+        id: 'dashboard',
+        title: l10n.get('dashboardTitle'),
+        subtitle: l10n.get('taskCompletion'),
+        icon: Icons.bar_chart_rounded,
+        shortcut: 'B',
+        onExecute: () => _selectTool(_WorkspaceTool.dashboard),
+      ),
+      CommandPaletteAction(
+        id: 'clear_notices',
+        title: l10n.get('clearAllNotices'),
+        subtitle: l10n.get('noticesCleared'),
+        icon: Icons.notifications_off_outlined,
+        onExecute: _clearAllNotices,
+      ),
+      CommandPaletteAction(
+        id: 'clear_completed',
+        title: l10n.get('clearCompletedTitle'),
+        subtitle: l10n.get('clearCompleted'),
+        icon: Icons.cleaning_services_outlined,
+        onExecute: _confirmClearCompleted,
+      ),
+      CommandPaletteAction(
+        id: 'settings',
+        title: l10n.get('settings'),
+        subtitle: l10n.get('lanSyncTitle'),
+        icon: Icons.settings_outlined,
+        shortcut: ',',
+        onExecute: _openSettings,
+      ),
+      CommandPaletteAction(
+        id: 'planning',
+        title: planningText(context, 'planning'),
+        subtitle: planningText(context, 'planningHint'),
+        icon: Icons.event_repeat,
+        shortcut: '/plans',
+        onExecute: () => _selectTool(_WorkspaceTool.planning),
+      ),
+    ]).whenComplete(() {
+      _commandPaletteOpen = false;
+    });
+    return true;
+  }
+
+  void _handleGlobalKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        !_runtimeActive ||
+        _toolBlocked ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+
+    final primaryFocus = FocusManager.instance.primaryFocus;
+    final focusContext = primaryFocus?.context;
+    final isTyping =
+        focusContext != null &&
+        (focusContext.widget is EditableText ||
+            focusContext.findAncestorWidgetOfExactType<EditableText>() != null);
+
+    final editable = focusContext?.widget is EditableText
+        ? focusContext!.widget as EditableText
+        : focusContext?.findAncestorWidgetOfExactType<EditableText>();
+    final composing = editable?.controller.value.composing;
+    if (composing != null && composing.isValid && !composing.isCollapsed) {
+      return;
+    }
+
+    final isCtrl =
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
+
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        _activeTool != null &&
+        (ModalRoute.of(context)?.isCurrent ?? false)) {
+      _closeWorkspaceTool();
+      return;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.escape && _isSearchOpen) {
+      _closeSearch();
+      return;
+    }
+    if (isCtrl && event.logicalKey == LogicalKeyboardKey.keyF) {
+      _openSearch();
+      return;
+    }
+
+    // Ctrl+K -> Command Palette
+    if (isCtrl && event.logicalKey == LogicalKeyboardKey.keyK) {
+      _openCommandPalette();
+      return;
+    }
+    if (isCtrl && event.logicalKey == LogicalKeyboardKey.keyN) {
+      ref.read(captureInputCommandProvider).focus?.call();
+      return;
+    }
+
+    if (isTyping || isCtrl || HardwareKeyboard.instance.isAltPressed) return;
+
+    if (event.logicalKey == LogicalKeyboardKey.slash) {
+      _openSearch();
+    } else if (event.logicalKey == LogicalKeyboardKey.keyN) {
+      ref.read(captureInputCommandProvider).focus?.call();
+    } else if (!_isSearchOpen &&
+        _activeTool == null &&
+        event.logicalKey == LogicalKeyboardKey.digit1) {
+      _switchWorkspaceView('today');
+    } else if (!_isSearchOpen &&
+        _activeTool == null &&
+        event.logicalKey == LogicalKeyboardKey.digit2) {
+      _switchWorkspaceView('future');
+    } else if (!_isSearchOpen &&
+        _activeTool == null &&
+        event.logicalKey == LogicalKeyboardKey.digit3) {
+      _switchWorkspaceView('all');
+    } else if (!_isSearchOpen &&
+        _activeTool == null &&
+        event.logicalKey == LogicalKeyboardKey.digit4) {
+      _switchWorkspaceView('board');
+    } else if (event.logicalKey == LogicalKeyboardKey.keyG) {
+      _selectTool(_WorkspaceTool.graph);
+    } else if (event.logicalKey == LogicalKeyboardKey.keyC) {
+      _openContextDigest();
+    } else if (event.logicalKey == LogicalKeyboardKey.keyU) {
+      unawaited(_runDynamicUrgencyScan());
+    } else if (event.logicalKey == LogicalKeyboardKey.keyF) {
+      _openFocusMode();
+    } else if (event.logicalKey == LogicalKeyboardKey.keyR) {
+      _openSpacedRepetitionSheet();
+    } else if (event.logicalKey == LogicalKeyboardKey.keyB) {
+      _selectTool(_WorkspaceTool.dashboard);
+    } else if (event.logicalKey == LogicalKeyboardKey.keyE) {
+      _exportCsvData();
+    } else if (event.logicalKey == LogicalKeyboardKey.comma) {
+      _openSettings();
+    }
+  }
+
+  bool _openSearch() {
+    if (!mounted ||
+        !_runtimeActive ||
+        _toolBlocked ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return false;
+    }
+    _updateState(() {
+      _activeTool = null;
+      _isSearchOpen = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          _isSearchOpen &&
+          _runtimeActive &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _searchFocus.requestFocus();
+      }
+    });
+    return true;
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    _updateSearch('');
+    _searchFocus.requestFocus();
+  }
+
+  void _closeSearch() {
+    if (!mounted || !_runtimeActive) return;
+    _searchDebounce?.cancel();
+    _updateState(() {
+      _isSearchOpen = false;
+      _searchController.clear();
+      _searchQuery = '';
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          _runtimeActive &&
+          !_isSearchOpen &&
+          _activeTool == null &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _shortcutFocus.requestFocus();
+      }
+    });
+  }
+
+  void _updateSearch(String query) {
+    if (!mounted || !_runtimeActive || isImeComposing(_searchController)) {
+      return;
+    }
+    _searchDebounce?.cancel();
+    if (query.trim().isEmpty) {
+      _updateState(() => _searchQuery = '');
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 150), () {
+      if (mounted && _runtimeActive && !isImeComposing(_searchController)) {
+        _updateState(() => _searchQuery = query);
+      }
+    });
+  }
+
+  Widget _buildSearchBar(BuildContext context, AppLocalizations l10n) {
+    final colors = Theme.of(context).colorScheme;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(24),
+      borderSide: BorderSide.none,
+    );
+    return Center(
+      child: WorkspaceFrame(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: TextField(
+            key: const ValueKey('task-search-field'),
+            controller: _searchController,
+            focusNode: _searchFocus,
+            autofocus: true,
+            contextMenuBuilder: buildEditableTextMenu,
+            style: const TextStyle(fontSize: 14),
+            textAlignVertical: TextAlignVertical.center,
+            decoration: InputDecoration(
+              hintText: l10n.get('searchHint'),
+              hintStyle: TextStyle(
+                fontSize: 13,
+                color: colors.onSurfaceVariant,
+              ),
+              filled: true,
+              fillColor: colors.surfaceContainer,
+              prefixIcon: IconButton(
+                icon: const Icon(Icons.arrow_back, size: 20),
+                tooltip: l10n.get('close'),
+                onPressed: _closeSearch,
+              ),
+              suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _searchController,
+                builder: (context, value, _) => value.text.isEmpty
+                    ? const SizedBox.shrink()
+                    : IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        tooltip: l10n.get('clearSearch'),
+                        onPressed: _clearSearch,
+                      ),
+              ),
+              suffixIconConstraints: const BoxConstraints(),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+              border: border,
+              enabledBorder: border,
+              focusedBorder: border.copyWith(
+                borderSide: BorderSide(
+                  color: colors.primary.withValues(alpha: 0.45),
+                ),
+              ),
+            ),
+            onChanged: _updateSearch,
+          ),
+        ),
+      ),
+    );
+  }
+}

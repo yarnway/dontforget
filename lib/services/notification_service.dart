@@ -1165,7 +1165,7 @@ class NotificationService {
       await next;
     } finally {
       if (identical(_nativeOperations[id], settled)) {
-        _nativeOperations.remove(id);
+        final _ = _nativeOperations.remove(id);
       }
     }
   }

@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../models/agent_models.dart';
 import '../models/reminder.dart';
 import '../models/settings.dart';
+import 'ai/openai_chat_client.dart';
 import 'dp_scheduler_service.dart';
 import 'text_bounds.dart';
 
@@ -43,34 +44,11 @@ class MultiAgentService {
     if (_disposed) throw StateError('Model session has ended.');
   }
 
-  static String _extractContent(dynamic data) {
-    if (data is! Map) return '';
-    final choices = data['choices'];
-    if (choices is! List || choices.isEmpty) return '';
-    final first = choices[0];
-    if (first is! Map) return '';
-    final message = first['message'];
-    if (message is! Map) return '';
-    final raw = message['content'];
-    if (raw is String && raw.trim().isNotEmpty) return raw.trim();
-    final reasoning = message['reasoning_content'];
-    return reasoning is String ? reasoning.trim() : '';
-  }
+  static String _extractContent(dynamic data) =>
+      OpenAiChatProtocol.tryExtractChatContent(data);
 
-  static String _extractJson(String content) {
-    final jsonBlockRegex = RegExp(
-      r'```(?:json)?\s*([\s\S]*?)\s*```',
-      caseSensitive: false,
-    );
-    final match = jsonBlockRegex.firstMatch(content);
-    if (match != null) return match.group(1)!.trim();
-    final start = content.indexOf('{');
-    final end = content.lastIndexOf('}');
-    if (start != -1 && end != -1 && end > start) {
-      return content.substring(start, end + 1);
-    }
-    return content;
-  }
+  static String _extractJson(String content) =>
+      OpenAiChatProtocol.extractJsonPayload(content);
 
   Future<Response<dynamic>> _postJson(
     String baseUrl,
@@ -82,15 +60,9 @@ class MultiAgentService {
     _activeTokens.add(token);
     try {
       final res = await _dio.post(
-        '${baseUrl.trim().replaceFirst(RegExp(r'/+$'), '')}/chat/completions',
+        OpenAiChatProtocol.chatCompletionsUrl(baseUrl),
         cancelToken: token,
-        options: Options(
-          followRedirects: false,
-          headers: {
-            'Authorization': 'Bearer $apiKey',
-            'Content-Type': 'application/json',
-          },
-        ),
+        options: OpenAiChatProtocol.jsonPostOptions(apiKey),
         data: body,
       );
       _checkActive();

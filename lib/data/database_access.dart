@@ -391,7 +391,8 @@ class _ScopedExecutor implements Transaction {
   static final _selectQuery = RegExp(r'^SELECT\b', caseSensitive: false);
   static final _readOnlyPragma = RegExp(
     r'^PRAGMA\s+(?:(?:main|temp)\.)?'
-    r'(?:(?:integrity_check|quick_check|user_version|foreign_key_check)|'
+    r'(?:(?:integrity_check|quick_check|user_version|foreign_key_check|'
+    r'page_count|page_size|freelist_count)|'
     r'(?:table_info|table_xinfo|foreign_key_list|index_list|index_info)'
     r'\s*\(\s*(?:[a-z_][a-z0-9_]*|\x27[a-z_][a-z0-9_]*\x27)\s*\))$',
     caseSensitive: false,

@@ -5,7 +5,7 @@ cd "$ROOT_DIR"
 flutter pub get --enforce-lockfile
 mkdir -p build/symbols/linux
 rm -rf build/flutter_assets build/linux/x64/release/bundle/data/flutter_assets
-flutter build linux --release --no-pub --split-debug-info=build/symbols/linux
+flutter build linux --release --no-pub --obfuscate --split-debug-info=build/symbols/linux
 # Work around Flutter 3.44.9 tool_backend.dart quoting -dTreeShakeIcons="true"
 # which silently disables MaterialIcons tree-shaking on desktop builds.
 SHAKE_OUT="build/linux/tree_shaken_assets"

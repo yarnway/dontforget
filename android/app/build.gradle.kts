@@ -71,6 +71,12 @@ android {
         }
     }
 
+    androidResources {
+        // Drop Windows-only tray ICO and Web-only record_web JS assets from Android APK/AAB.
+        ignoreAssetsPattern =
+            "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!*app_icon.ico:!record_web"
+    }
+
     packaging {
         jniLibs {
             // Compress native libraries inside direct-download APKs (~65-70% smaller

@@ -96,7 +96,7 @@ void main() {
     final emitted = <Reminder>[];
     final subscription = service.onReminderDue.listen(emitted.add);
     try {
-      service.fireReminderNow(task('focus', 3));
+      await service.fireReminderNow(task('focus', 3));
       await Future<void>.delayed(Duration.zero);
       expect(emitted, isEmpty);
       expect(ContextTriggerService().suppressedReminders.single.id, 'focus');

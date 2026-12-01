@@ -44,6 +44,8 @@ class _ContentManagementPanelState
   late final RuntimeRecoveryGate _runtime;
   late final RuntimeRecoveryToken _birth;
   ContentInventory? _inventory;
+  DatabaseStorageStats? _dbStats;
+  String? _dbNotice;
   final _query = TextEditingController();
   final _selected = <String>{};
   String _view = 'originals';
@@ -75,11 +77,17 @@ class _ContentManagementPanelState
     try {
       final service = await ref.read(contentCleanupServiceProvider);
       final inventory = await service.inspect(_generation);
+      DatabaseStorageStats? dbStats;
+      try {
+        dbStats = await _database.inspectStorageStats(_generation);
+      } catch (_) {}
       if (_current) {
         setState(() {
           _inventory = inventory;
+          _dbStats = dbStats;
           _selected.clear();
           _message = null;
+          _dbNotice = null;
         });
       }
     } catch (_) {
@@ -153,13 +161,26 @@ class _ContentManagementPanelState
       );
       if (!_current) return;
       ref.invalidate(mediaRecordsProvider);
+      if (result.records > 0) {
+        try {
+          await _database.compactDatabase(
+            _generation,
+            minReclaimableBytes: 64 * 1024,
+          );
+        } catch (_) {}
+      }
       ContentInventory? refreshed;
+      DatabaseStorageStats? dbStats;
       try {
         refreshed = await service.inspect(_generation);
+      } catch (_) {}
+      try {
+        dbStats = await _database.inspectStorageStats(_generation);
       } catch (_) {}
       if (_current) {
         setState(() {
           if (refreshed != null) _inventory = refreshed;
+          if (dbStats != null) _dbStats = dbStats;
           _selected.clear();
           _message = result.pending ? 'pending' : 'done';
         });
@@ -183,6 +204,29 @@ class _ContentManagementPanelState
           _inventory = inventory;
           _selected.clear();
           _message = 'done';
+        });
+      }
+    } catch (_) {
+      if (_current) setState(() => _message = 'failed');
+    } finally {
+      if (_current) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _compactDatabase() async {
+    if (!_current || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final result = await _database.compactDatabase(_generation);
+      if (_current) {
+        setState(() {
+          _dbStats = result.after;
+          _dbNotice = result.compacted && result.reclaimedBytes > 0
+              ? t('dbStorageCompacted').replaceAll(
+                  '{bytes}',
+                  _size(result.reclaimedBytes),
+                )
+              : t('dbStorageAlreadyCompact');
         });
       }
     } catch (_) {
@@ -468,6 +512,47 @@ class _ContentManagementPanelState
                             key: const ValueKey('content-space-summary'),
                             style: Theme.of(context).textTheme.titleSmall,
                           ),
+                          if (_dbStats != null) ...[
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  t('dbStorageSummary')
+                                      .replaceAll(
+                                        '{total}',
+                                        _size(_dbStats!.databaseBytes),
+                                      )
+                                      .replaceAll(
+                                        '{reclaimable}',
+                                        _size(_dbStats!.reclaimableBytes),
+                                      ),
+                                  key: const ValueKey('content-db-storage'),
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                TextButton.icon(
+                                  key: const ValueKey('content-compact-db'),
+                                  onPressed:
+                                      _busy || _dbStats!.reclaimableBytes <= 0
+                                      ? null
+                                      : _compactDatabase,
+                                  icon: const Icon(
+                                    Icons.compress_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(t('dbStorageCompact')),
+                                ),
+                              ],
+                            ),
+                            if (_dbNotice != null)
+                              Text(
+                                _dbNotice!,
+                                key: const ValueKey('content-db-notice'),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                          ],
                           if (_selected.isNotEmpty)
                             Text(
                               t('selectionSummary')

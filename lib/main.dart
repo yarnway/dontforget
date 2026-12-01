@@ -165,7 +165,8 @@ void main(List<String> args) async {
     }
   }
 
-  runZonedGuarded(
+  unawaited(
+    runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
       StartupTrace.bind();
@@ -254,5 +255,6 @@ void main(List<String> args) async {
     (error, stack) {
       _writeCrashLog('Unhandled Zone Error: $error', stack);
     },
+  ),
   );
 }

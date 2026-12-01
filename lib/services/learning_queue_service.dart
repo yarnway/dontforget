@@ -136,6 +136,7 @@ class LearningQueueService {
     int dailyLimit = 20,
     int newLimit = 10,
     DateTime? now,
+    Map<String, WordProgress>? precomputedProgress,
   }) {
     if (dailyLimit < 1 ||
         dailyLimit > 100 ||
@@ -146,7 +147,7 @@ class LearningQueueService {
     final current = now ?? DateTime.now();
     final local = current.toLocal();
     final tomorrow = DateTime(local.year, local.month, local.day + 1);
-    final all = progress(tasks);
+    final all = precomputedProgress ?? progress(tasks);
     final completed = all.values
         .where((p) => sameDay(p.reviewed, current))
         .length;

@@ -23,6 +23,41 @@ import 'database_location_migrator.dart';
 
 part 'database_access.dart';
 
+/// Snapshot of the primary SQLite database's physical size and free pages.
+class DatabaseStorageStats {
+  const DatabaseStorageStats({
+    required this.databaseBytes,
+    required this.pageSize,
+    required this.pageCount,
+    required this.freelistCount,
+  });
+
+  final int databaseBytes;
+  final int pageSize;
+  final int pageCount;
+  final int freelistCount;
+
+  int get reclaimableBytes => freelistCount * pageSize;
+}
+
+/// Outcome of an explicit or post-cleanup SQLite `VACUUM` compaction pass.
+class DatabaseCompactionResult {
+  const DatabaseCompactionResult({
+    required this.before,
+    required this.after,
+    required this.compacted,
+  });
+
+  final DatabaseStorageStats before;
+  final DatabaseStorageStats after;
+  final bool compacted;
+
+  int get reclaimedBytes {
+    final delta = before.databaseBytes - after.databaseBytes;
+    return delta > 0 ? delta : 0;
+  }
+}
+
 class DatabaseHelper {
   static const schemaVersion = 17;
   static final DatabaseHelper instance = DatabaseHelper._init();
@@ -315,6 +350,75 @@ class DatabaseHelper {
     });
     _writeSequence++;
     return result;
+  });
+
+  static int _pragmaInt(List<Map<String, Object?>> rows) {
+    if (rows.isEmpty || rows.single.isEmpty) return 0;
+    final value = rows.single.values.single;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse('$value') ?? 0;
+  }
+
+  Future<DatabaseStorageStats> _readStorageStats(Database db) async {
+    final pageSize = _pragmaInt(await db.rawQuery('PRAGMA page_size'));
+    final pageCount = _pragmaInt(await db.rawQuery('PRAGMA page_count'));
+    final freelistCount = _pragmaInt(
+      await db.rawQuery('PRAGMA freelist_count'),
+    );
+    var fileBytes = pageCount * pageSize;
+    final file = File(db.path);
+    if (await file.exists()) {
+      fileBytes = await file.length();
+    }
+    return DatabaseStorageStats(
+      databaseBytes: fileBytes,
+      pageSize: pageSize,
+      pageCount: pageCount,
+      freelistCount: freelistCount,
+    );
+  }
+
+  /// Resolves the owned database directory under generation admission so
+  /// housekeeping sweeps never touch paths outside the active data store.
+  Future<Directory> storageDirectory(DataGeneration generation) =>
+      runOperation(generation, () async => Directory(await _acquireOwnership()));
+
+  /// Reads SQLite page allocation and reclaimable freelist size without
+  /// modifying the database or altering schema/journal state.
+  Future<DatabaseStorageStats> inspectStorageStats(DataGeneration generation) =>
+      runOperation(generation, () async {
+        final db = await _openDatabase();
+        return _readStorageStats(db);
+      });
+
+  /// Reclaims deleted SQLite freelist pages via `VACUUM` while preserving
+  /// frozen schema version 17, rollback journal mode, and table layout.
+  ///
+  /// Never invokes `PRAGMA optimize` or creates auxiliary statistics tables.
+  Future<DatabaseCompactionResult> compactDatabase(
+    DataGeneration generation, {
+    int minReclaimableBytes = 0,
+  }) => runOperation(generation, () async {
+    final db = await _openDatabase();
+    final before = await _readStorageStats(db);
+    if (before.freelistCount <= 0 ||
+        before.reclaimableBytes < minReclaimableBytes) {
+      return DatabaseCompactionResult(
+        before: before,
+        after: before,
+        compacted: false,
+      );
+    }
+    _clearBootstrapCache();
+    await db.execute('VACUUM');
+    _writeSequence++;
+    final after = await _readStorageStats(db);
+    return DatabaseCompactionResult(
+      before: before,
+      after: after,
+      compacted: true,
+    );
   });
 
   Future<void> _waitForOperations() {
@@ -812,14 +916,15 @@ CREATE TABLE Reminders (
     ).createTemp('schema-upgrade-v$oldVersion-to-v$schemaVersion-');
     final file = File(join(directory.path, 'snapshot.json'));
     await file.writeAsBytes(bytes, flush: true);
-    if (sha256.convert(await file.readAsBytes()) != sha256.convert(bytes)) {
+    final expectedHash = sha256.convert(bytes);
+    if (sha256.convert(await file.readAsBytes()) != expectedHash) {
       throw StateError('Upgrade rollback snapshot verification failed.');
     }
     await File(join(directory.path, 'manifest.json')).writeAsString(
       jsonEncode({
         'sourceSchema': oldVersion,
         'targetSchema': schemaVersion,
-        'snapshotSha256': sha256.convert(bytes).toString(),
+        'snapshotSha256': expectedHash.toString(),
         'containsCredentials': (rows['settings'] as List).any(
           (row) => (row['api_key'] as String? ?? '').isNotEmpty,
         ),
@@ -999,20 +1104,38 @@ CREATE TABLE Reminders (
     }
   }
 
-  Future<Schema15Shape> _identifySchema15(Database db) async {
-    Future<List<Map<String, Object?>>> fields(String table) async {
-      var result = await db.rawQuery('PRAGMA table_xinfo($table)');
-      if (result.isEmpty) {
-        result = await db.rawQuery('PRAGMA table_info($table)');
-      }
-      if (result.any((row) => (row['hidden'] ?? 0) != 0)) {
-        throw StateError('Unsupported version 15 database structure.');
-      }
-      return result;
+  Future<List<Map<String, Object?>>> _readTableColumns(
+    Database db,
+    String table,
+    int schemaNumber,
+  ) async {
+    var result = await db.rawQuery('PRAGMA table_xinfo($table)');
+    if (result.isEmpty) {
+      result = await db.rawQuery('PRAGMA table_info($table)');
     }
+    if (result.any((row) => (row['hidden'] ?? 0) != 0)) {
+      throw StateError('Unsupported version $schemaNumber database structure.');
+    }
+    return result;
+  }
 
-    final settings = await fields('Settings');
-    final reminders = await fields('Reminders');
+  static bool _columnMatches(
+    List<Map<String, Object?>> rows,
+    String name,
+    String type,
+    int notNull,
+    Object? defaultValue,
+  ) {
+    final field = rows.singleWhere((row) => row['name'] == name);
+    return (field['type'] as String).toUpperCase() == type &&
+        field['notnull'] == notNull &&
+        field['dflt_value'] == defaultValue &&
+        field['pk'] == 0;
+  }
+
+  Future<Schema15Shape> _identifySchema15(Database db) async {
+    final settings = await _readTableColumns(db, 'Settings', 15);
+    final reminders = await _readTableColumns(db, 'Reminders', 15);
     final shape = identifySchema15(
       settingsColumns: settings.map((r) => r['name'] as String).toSet(),
       reminderColumns: reminders.map((r) => r['name'] as String).toSet(),
@@ -1020,21 +1143,7 @@ CREATE TABLE Reminders (
     if (shape == null) {
       throw StateError('Unsupported version 15 database structure.');
     }
-    bool matches(
-      List<Map<String, Object?>> rows,
-      String name,
-      String type,
-      int notNull,
-      Object? defaultValue,
-    ) {
-      final field = rows.singleWhere((row) => row['name'] == name);
-      return (field['type'] as String).toUpperCase() == type &&
-          field['notnull'] == notNull &&
-          field['dflt_value'] == defaultValue &&
-          field['pk'] == 0;
-    }
-
-    if (!matches(settings, 'workspace_drafts_json', 'TEXT', 0, null)) {
+    if (!_columnMatches(settings, 'workspace_drafts_json', 'TEXT', 0, null)) {
       throw StateError('Unsupported version 15 database structure.');
     }
     for (final name in const [
@@ -1045,12 +1154,12 @@ CREATE TABLE Reminders (
       'capture_proposal_json',
       'word_progress_json',
     ]) {
-      if (!matches(reminders, name, 'TEXT', 0, null)) {
+      if (!_columnMatches(reminders, name, 'TEXT', 0, null)) {
         throw StateError('Unsupported version 15 database structure.');
       }
     }
     for (final name in const ['capture_pending', 'is_pinned']) {
-      if (!matches(reminders, name, 'INTEGER', 1, '0')) {
+      if (!_columnMatches(reminders, name, 'INTEGER', 1, '0')) {
         throw StateError('Unsupported version 15 database structure.');
       }
     }
@@ -1084,19 +1193,8 @@ CREATE TABLE Reminders (
   }
 
   Future<Schema14Shape> _identifySchema14(Database db) async {
-    Future<List<Map<String, Object?>>> fields(String table) async {
-      var result = await db.rawQuery('PRAGMA table_xinfo($table)');
-      if (result.isEmpty) {
-        result = await db.rawQuery('PRAGMA table_info($table)');
-      }
-      if (result.any((row) => (row['hidden'] ?? 0) != 0)) {
-        throw StateError('Unsupported version 14 database structure.');
-      }
-      return result;
-    }
-
-    final settings = await fields('Settings');
-    final reminders = await fields('Reminders');
+    final settings = await _readTableColumns(db, 'Settings', 14);
+    final reminders = await _readTableColumns(db, 'Reminders', 14);
     final shape = identifySchema14(
       settingsColumns: settings.map((row) => row['name'] as String).toSet(),
       reminderColumns: reminders.map((row) => row['name'] as String).toSet(),
@@ -1104,22 +1202,15 @@ CREATE TABLE Reminders (
     if (shape == null) {
       throw StateError('Unsupported version 14 database structure.');
     }
-    bool matches(
-      List<Map<String, Object?>> rows,
-      String name,
-      String type,
-      int notNull,
-      Object? defaultValue,
-    ) {
-      final field = rows.singleWhere((row) => row['name'] == name);
-      return (field['type'] as String).toUpperCase() == type &&
-          field['notnull'] == notNull &&
-          field['dflt_value'] == defaultValue &&
-          field['pk'] == 0;
-    }
 
     if (shape == Schema14Shape.reminderOrigin) {
-      if (!matches(reminders, 'trigger_time_origin', 'TEXT', 1, "'unknown'")) {
+      if (!_columnMatches(
+        reminders,
+        'trigger_time_origin',
+        'TEXT',
+        1,
+        "'unknown'",
+      )) {
         throw StateError('Unsupported version 14 database structure.');
       }
       final invalid = await db.rawQuery(
@@ -1127,7 +1218,7 @@ CREATE TABLE Reminders (
       );
       if (invalid.isNotEmpty) throw StateError('Invalid reminder time origin.');
     } else {
-      if (!matches(settings, 'workspace_drafts_json', 'TEXT', 0, null)) {
+      if (!_columnMatches(settings, 'workspace_drafts_json', 'TEXT', 0, null)) {
         throw StateError('Unsupported version 14 database structure.');
       }
       for (final name in const [
@@ -1136,7 +1227,7 @@ CREATE TABLE Reminders (
         'suggested_trigger_time',
         'source_text',
       ]) {
-        if (!matches(reminders, name, 'TEXT', 0, null)) {
+        if (!_columnMatches(reminders, name, 'TEXT', 0, null)) {
           throw StateError('Unsupported version 14 database structure.');
         }
       }
@@ -1144,12 +1235,12 @@ CREATE TABLE Reminders (
         if (shape.hasProposal) 'capture_proposal_json',
         if (shape.hasWordProgress) 'word_progress_json',
       ]) {
-        if (!matches(reminders, name, 'TEXT', 0, null)) {
+        if (!_columnMatches(reminders, name, 'TEXT', 0, null)) {
           throw StateError('Unsupported version 14 database structure.');
         }
       }
       for (final name in const ['capture_pending', 'is_pinned']) {
-        if (!matches(reminders, name, 'INTEGER', 1, '0')) {
+        if (!_columnMatches(reminders, name, 'INTEGER', 1, '0')) {
           throw StateError('Unsupported version 14 database structure.');
         }
       }

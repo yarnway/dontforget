@@ -1,4 +1,12 @@
-part of 'providers.dart';
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/database_helper.dart';
+import '../models/settings.dart';
+import '../services/security/credential_repository.dart';
+import '../services/startup_trace.dart';
+import 'database_provider.dart';
 
 final settingsProvider = StateNotifierProvider<SettingsNotifier, AppSettings>((
   ref,

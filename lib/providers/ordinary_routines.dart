@@ -96,7 +96,7 @@ extension OrdinaryRoutines on RemindersNotifier {
           final old = all.where((e) => e.id == template.id).firstOrNull;
           if (baseline == null
               ? old != null
-              : old == null || !mapEquals(old.toJson(), baseline.toJson())) {
+              : old == null || !old.samePersistedState(baseline)) {
             throw const StaleReminderOccurrenceException();
           }
           final changes = <Reminder>[
@@ -105,19 +105,20 @@ extension OrdinaryRoutines on RemindersNotifier {
             ),
           ];
           final fresh = {for (final row in schedule.occurrences) row.id: row};
+          final oldHistoryKeys = {
+            for (final e in old?.details.history ?? const <TaskEvent>[])
+              (e.action, e.at),
+          };
           bool inheritedLifecycle(TaskEvent event) =>
-              const [
+              const {
                 'pause',
                 'resume',
                 'trash',
                 'restore',
                 'archive',
                 'unarchive',
-              ].contains(event.action) &&
-              old?.details.history.any(
-                    (e) => e.action == event.action && e.at == event.at,
-                  ) ==
-                  true;
+              }.contains(event.action) &&
+              oldHistoryKeys.contains((event.action, event.at));
           for (final child in all.where(
             (e) => e.details.planId == template.id,
           )) {

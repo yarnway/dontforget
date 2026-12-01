@@ -1,10 +1,12 @@
 part of 'providers.dart';
 
+DeparturePlan _buildDeparturePlan(Reminder owner) => DeparturePlan.fromJson({
+  ...owner.details.data,
+  'items': owner.details.checklist.map((e) => e.toJson()).toList(),
+});
+
 extension DepartureRoutines on RemindersNotifier {
-  DeparturePlan _departurePlan(Reminder owner) => DeparturePlan.fromJson({
-    ...owner.details.data,
-    'items': owner.details.checklist.map((e) => e.toJson()).toList(),
-  });
+  DeparturePlan _departurePlan(Reminder owner) => _buildDeparturePlan(owner);
 
   /// Runs in the shared mutation queue. A restart retains completed, skipped,
   /// snoozed and unconfirmed dates, and only inserts missing future dates.
@@ -95,7 +97,7 @@ extension DepartureRoutines on RemindersNotifier {
             detailsJson: owner.details.patch({'data': data}).encode(),
           );
         }
-        if (!mapEquals(owner.toJson(), updated.toJson())) changes.add(updated);
+        if (!owner.samePersistedState(updated)) changes.add(updated);
       }
       final existingIds = {for (final old in all) old.id};
       for (final row in changes) {

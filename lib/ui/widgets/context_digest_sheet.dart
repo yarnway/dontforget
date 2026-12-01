@@ -5,7 +5,6 @@ import '../../models/reminder.dart';
 import '../../providers/providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/recovery/runtime_gate.dart';
-import '../formatters/local_date_time.dart';
 import '../screens/task_detail_screen.dart';
 import 'inline_feedback.dart';
 import 'workspace_tool_panel.dart';
@@ -95,24 +94,17 @@ class _ContextDigestSheetState extends ConsumerState<ContextDigestSheet> {
         _resolved.add(task.id);
         _source = null;
       });
-      final isWarning =
-          result.nativeSyncFailed ||
-          result.disposition == ReminderActionDisposition.stale;
-      final saved = result.reminder;
-      _message(
-        result.nativeSyncFailed
-            ? loc.get('reminderNativeSyncFailed')
-            : result.disposition == ReminderActionDisposition.stale
-            ? loc.get('reminderOccurrenceChanged')
-            : loc.taskCompletionMessage(
-                saved?.taskTitle ?? task.taskTitle,
-                nextReminder:
-                    saved != null && !saved.isCompleted && saved.triggerTime != null
-                    ? formatLocalDateTime(saved.triggerTime!)
-                    : null,
-              ),
-        tone: isWarning ? FeedbackTone.warning : FeedbackTone.success,
-      );
+      if (result.nativeSyncFailed) {
+        _message(
+          loc.get('reminderNativeSyncFailed'),
+          tone: FeedbackTone.warning,
+        );
+      } else if (result.disposition == ReminderActionDisposition.stale) {
+        _message(
+          loc.get('reminderOccurrenceChanged'),
+          tone: FeedbackTone.warning,
+        );
+      }
     } catch (_) {
       if (mounted) {
         _message(loc.get('reminderUpdateFailed'), tone: FeedbackTone.error);

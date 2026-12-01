@@ -26,7 +26,7 @@ try {
     }
     $symbolsDir = Join-Path $rootDir "build\symbols\windows"
     New-Item -ItemType Directory -Force -Path $symbolsDir | Out-Null
-    & flutter --no-version-check build windows --release --no-pub "--split-debug-info=$symbolsDir"
+    & flutter --no-version-check build windows --release --no-pub --obfuscate "--split-debug-info=$symbolsDir"
     if ($LASTEXITCODE -ne 0) { throw "Windows build failed" }
     # Work around Flutter 3.44.9 tool_backend.dart quoting -dTreeShakeIcons="true"
     # which silently disables MaterialIcons tree-shaking on desktop builds.

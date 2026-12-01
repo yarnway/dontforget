@@ -13,34 +13,29 @@ class DynamicUrgencyService {
     Duration promotionThreshold = const Duration(hours: 24),
   }) {
     final now = DateTime.now();
-    bool changed = false;
+    List<Reminder>? result;
 
-    final result = reminders.map((reminder) {
-      if (!reminder.canNotify ||
-          reminder.spacedRepetitionLevel > 0 ||
-          reminder.noticeAcknowledgedAt != null ||
-          reminder.triggerTime == null) {
-        return reminder;
-      }
-
-      // 若任务处于 Q2 象限（重要不紧急）
-      if (reminder.quadrantLevel == 2) {
+    for (var i = 0; i < reminders.length; i++) {
+      final reminder = reminders[i];
+      if (reminder.quadrantLevel == 2 &&
+          reminder.canNotify &&
+          reminder.spacedRepetitionLevel <= 0 &&
+          reminder.noticeAcknowledgedAt == null &&
+          reminder.triggerTime != null) {
         final diff = reminder.triggerTime!.difference(now);
         // 如果在未来 24 小时之内（且尚未过去太久）
         if (diff.inSeconds > 0 && diff <= promotionThreshold) {
-          changed = true;
-          return reminder.copyWith(
+          result ??= List<Reminder>.of(reminders);
+          result[i] = reminder.copyWith(
             quadrantLevel: 1,
             originalQuadrantLevel: 2,
             isDynamicallyPromoted: true,
           );
         }
       }
+    }
 
-      return reminder;
-    }).toList();
-
-    return changed ? result : reminders;
+    return result ?? reminders;
   }
 
   /// 计算 Q4 (不重要不紧急) 任务的视觉衰减透明度

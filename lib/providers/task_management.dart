@@ -92,7 +92,7 @@ extension TaskManagement on RemindersNotifier {
           for (final wanted in frozen) {
             final row = byId[wanted.id];
             if (row == null ||
-                !mapEquals(row.toJson(), wanted.toJson()) ||
+                !row.samePersistedState(wanted) ||
                 row.details.kind != 'task' ||
                 row.details.planId != null ||
                 row.details.deletedAt != null ||
@@ -356,7 +356,7 @@ extension TaskManagement on RemindersNotifier {
           if (current.details.kind != 'medication' ||
               !current.isVisible ||
               current.details.paused ||
-              !mapEquals(current.toJson(), expected.toJson())) {
+              !current.samePersistedState(expected)) {
             throw const StaleReminderOccurrenceException();
           }
           final wasTaken =
@@ -458,6 +458,10 @@ extension TaskManagement on RemindersNotifier {
                   ))) {
             throw const StaleReminderOccurrenceException();
           }
+          final currentHistoryKeys = {
+            for (final p in current?.details.history ?? const <TaskEvent>[])
+              (p.action, p.at),
+          };
           bool protectedDeparture(Reminder row) =>
               departureEdit &&
               row.details.planId == owner.id &&
@@ -473,11 +477,8 @@ extension TaskManagement on RemindersNotifier {
                   row.details.checklist.any((e) => e.done && !e.once) ||
                   row.details.history.any(
                     (e) =>
-                        !const ['created', 'plan_changed'].contains(e.action) &&
-                        current?.details.history.any(
-                              (p) => p.action == e.action && p.at == e.at,
-                            ) !=
-                            true,
+                        !const {'created', 'plan_changed'}.contains(e.action) &&
+                        !currentHistoryKeys.contains((e.action, e.at)),
                   ));
           final changes = <Reminder>[];
           final ids = children.map((r) => r.id).toSet();
@@ -509,12 +510,14 @@ extension TaskManagement on RemindersNotifier {
             for (final r in all)
               if (r.details.planId == owner.id) r,
           ];
-          final protectedDoseSlots = <String>{
-            for (final row in existingPlanChildren)
-              if (row.isCompleted ||
-                  !(row.eventTime ?? row.triggerTime)!.isAfter(at))
-                if (doseSlot(row) != null) doseSlot(row)!,
-          };
+          final protectedDoseSlots = <String>{};
+          for (final row in existingPlanChildren) {
+            if (row.isCompleted ||
+                !(row.eventTime ?? row.triggerTime)!.isAfter(at)) {
+              final slot = doseSlot(row);
+              if (slot != null) protectedDoseSlots.add(slot);
+            }
+          }
           for (final previous in existingPlanChildren) {
             if (!ids.contains(previous.id) &&
                 !protectedDeparture(previous) &&
