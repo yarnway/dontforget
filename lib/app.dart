@@ -371,11 +371,17 @@ class _MyAppState extends ConsumerState<MyApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _notifications.setAppActive(state == AppLifecycleState.resumed);
     if (state == AppLifecycleState.resumed) {
       _scheduleSharedTexts();
       _syncLiveReminder();
       _drainNotificationActions();
       unawaited(_syncNotificationLanguage());
+      unawaited(
+        ref
+            .read(notificationPermissionPolicyProvider.notifier)
+            .refreshOsStatus(),
+      );
       if (_pendingProtocolRoute != null) {
         _scheduleProtocolRoute();
       }
@@ -427,6 +433,7 @@ class _MyAppState extends ConsumerState<MyApp>
       // Hide window instead of closing
       bool isPreventClose = await windowManager.isPreventClose();
       if (isPreventClose) {
+        _notifications.setAppActive(false);
         await windowManager.hide();
       }
     } catch (_) {}

@@ -156,6 +156,44 @@ class WindowsToast {
     return buffer.toString();
   }
 
+  /// Pure PowerShell snippet that queries whether Windows toast notifications
+  /// are enabled for [appUserModelId]. Outputs `Enabled` or the blocking
+  /// `NotificationSetting` enum name.
+  static String querySettingScript() =>
+      '[Windows.UI.Notifications.ToastNotificationManager, '
+      'Windows.UI.Notifications, ContentType = WindowsRuntime] > \$null\n'
+      '\$notifier = [Windows.UI.Notifications.ToastNotificationManager]'
+      '::CreateToastNotifier("$appUserModelId")\n'
+      'if (\$null -ne \$notifier.Setting) { Write-Output \$notifier.Setting.ToString() }';
+
+  /// Queries whether Windows currently allows toast notifications for this app.
+  /// Returns `true` when `Enabled`, `false` when blocked by user/app/policy, or
+  /// `null` if the query could not be completed.
+  static Future<bool?> queryNotificationSetting({
+    @visibleForTesting
+    Future<ProcessResult> Function(List<String> arguments)? runner,
+  }) async {
+    final run = runner ?? _runPowerShell;
+    try {
+      final result = await run([
+        '-NoProfile',
+        '-NonInteractive',
+        '-WindowStyle',
+        'Hidden',
+        '-Command',
+        querySettingScript(),
+      ]);
+      if (result.exitCode != 0) return null;
+      final value = (result.stdout?.toString() ?? '').trim();
+      if (value.isEmpty) return null;
+      if (value == 'Enabled') return true;
+      if (value.startsWith('Disabled')) return false;
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Shows one toast. Failures are reported instead of being swallowed, so a
   /// blocked PowerShell policy is diagnosable from the app log.
   static Future<bool> show({

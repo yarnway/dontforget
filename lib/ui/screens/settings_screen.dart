@@ -850,16 +850,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     if (widget.area == null) ...[const SizedBox(height: 20)],
                     if (widget.area == null ||
                         widget.area == SettingsArea.notifications) ...[
-                      NotificationPermissionPanel(
-                        onReadSystemNotifications: ref
-                            .read(notificationServiceProvider)
-                            .readSystemNotifications,
-                        onReadScheduleStatus: ref.read(
-                          notificationScheduleStatusReaderProvider,
-                        ),
-                        onRetryReminders: () => ref
-                            .read(remindersProvider.notifier)
-                            .retryNotificationDelivery(),
+                      Consumer(
+                        builder: (context, ref, _) {
+                          final policy = ref.watch(
+                            notificationPermissionPolicyProvider,
+                          );
+                          final systemSettings = ref.read(
+                            systemNotificationSettingsProvider,
+                          );
+                          return NotificationPermissionPanel(
+                            accessChoice: policy.choice,
+                            windowsToastEnabled: policy.windowsToastEnabled,
+                            policyBusy: policy.busy,
+                            onSelectAccessChoice: (choice) async {
+                              await ref
+                                  .read(
+                                    notificationPermissionPolicyProvider
+                                        .notifier,
+                                  )
+                                  .selectChoice(choice);
+                            },
+                            onOpenSystemSettings:
+                                systemSettings.canOpenSystemSettings
+                                ? () => ref
+                                      .read(
+                                        notificationPermissionPolicyProvider
+                                            .notifier,
+                                      )
+                                      .openSystemSettings()
+                                : null,
+                            onReadSystemNotifications: ref
+                                .read(notificationServiceProvider)
+                                .readSystemNotifications,
+                            onReadScheduleStatus: ref.read(
+                              notificationScheduleStatusReaderProvider,
+                            ),
+                            onRetryReminders: () => ref
+                                .read(remindersProvider.notifier)
+                                .retryNotificationDelivery(),
+                          );
+                        },
                       ),
                     ],
                     if (widget.area == null ||

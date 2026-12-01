@@ -44,6 +44,8 @@ class DatabaseLocationMigrator {
     'notification-storage.json',
     'device-window-preferences.json',
     'device-capture-shortcut.json',
+    'device-ui-scale.json',
+    'device-notification-policy.json',
   ];
   static const _activeFiles = [
     '$databaseFileName-wal',

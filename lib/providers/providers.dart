@@ -40,6 +40,7 @@ import 'focus_context_providers.dart';
 export 'database_provider.dart';
 export 'focus_context_providers.dart';
 export 'media_records_provider.dart';
+export 'notification_permission_policy_provider.dart';
 export 'settings_provider.dart';
 
 part 'task_management.dart';

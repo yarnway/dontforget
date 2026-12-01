@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../providers/notification_permission_policy_provider.dart';
 import '../formatters/notification_coverage.dart';
 import '../../models/notification_schedule_status.dart';
 import '../../services/notification_permission_service.dart';
 import '../../services/system_notification_reader.dart';
+import 'notification_permission_prompt.dart';
 
 /// Permission checks never display an operating-system prompt. Requests are
 /// explicit buttons, and returning from system settings refreshes this panel.
@@ -17,6 +19,11 @@ class NotificationPermissionPanel extends StatefulWidget {
     this.onRetryReminders,
     this.onReadScheduleStatus,
     this.onReadSystemNotifications,
+    this.accessChoice,
+    this.onSelectAccessChoice,
+    this.onOpenSystemSettings,
+    this.windowsToastEnabled,
+    this.policyBusy = false,
   });
 
   final NotificationPermissionService? service;
@@ -24,6 +31,12 @@ class NotificationPermissionPanel extends StatefulWidget {
   final Future<SystemNotificationSnapshot> Function()?
   onReadSystemNotifications;
   final Future<({int attempted, int failed})> Function()? onRetryReminders;
+  final NotificationAccessChoice? accessChoice;
+  final Future<void> Function(NotificationAccessChoice choice)?
+  onSelectAccessChoice;
+  final Future<bool> Function()? onOpenSystemSettings;
+  final bool? windowsToastEnabled;
+  final bool policyBusy;
 
   @override
   State<NotificationPermissionPanel> createState() =>
@@ -263,6 +276,19 @@ class _NotificationPermissionPanelState
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(l10n.get('notificationPermissionPresentationHint')),
+              ),
+            if (widget.onSelectAccessChoice != null)
+              NotificationAccessModeSection(
+                choice: widget.accessChoice ?? NotificationAccessChoice.unset,
+                windowsToastEnabled: widget.windowsToastEnabled,
+                busy: _busy || widget.policyBusy,
+                onSelectChoice: (choice) async {
+                  await widget.onSelectAccessChoice!(choice);
+                  if (mounted && !_busy) {
+                    unawaited(_run(_service.refresh));
+                  }
+                },
+                onOpenSystemSettings: widget.onOpenSystemSettings,
               ),
             if (snapshot?.supportsExactAlarms ?? false) ...[
               const Divider(height: 24),

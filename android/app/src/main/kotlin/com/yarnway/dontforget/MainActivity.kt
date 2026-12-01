@@ -1,9 +1,12 @@
 package com.yarnway.dontforget
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.widget.Toast
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -21,6 +24,7 @@ class MainActivity : FlutterActivity() {
     private var shareBridge: SharedTextBridge? = null
     private var shareReady = false
     private var currentShareId: String? = null
+    private var systemSettingsChannel: MethodChannel? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val shareExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
@@ -89,6 +93,46 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        systemSettingsChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.yarnway.dontforget/system_settings"
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "openNotificationSettings") {
+                    result.success(openAppNotificationSettings())
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
+    }
+
+    private fun openAppNotificationSettings(): Boolean {
+        return try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                }
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", packageName, null)
+                }
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            try {
+                val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", packageName, null)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(fallback)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -119,6 +163,8 @@ class MainActivity : FlutterActivity() {
         shareChannel = null
         shareBridge = null
         shareReady = false
+        systemSettingsChannel?.setMethodCallHandler(null)
+        systemSettingsChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

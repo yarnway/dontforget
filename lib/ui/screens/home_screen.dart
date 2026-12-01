@@ -37,6 +37,7 @@ import '../widgets/spaced_repetition_sheet.dart';
 import '../widgets/focus_mode_sheet.dart';
 import '../widgets/context_digest_sheet.dart';
 import '../widgets/missed_reminders_bar.dart';
+import '../widgets/notification_permission_prompt.dart';
 import '../widgets/task_workspace_overview.dart';
 import '../widgets/completed_tasks_toolbar.dart';
 import '../widgets/learning_queue_panel.dart';
@@ -575,6 +576,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       }
     });
 
+    ref.listen<List<Reminder>>(remindersProvider, (previous, next) {
+      if (!_runtimeActive || previous == null || next.length <= previous.length) {
+        return;
+      }
+      final prevIds = previous.map((r) => r.id).toSet();
+      final addedTimed = next.any(
+        (r) =>
+            !prevIds.contains(r.id) && !r.isCompleted && r.triggerTime != null,
+      );
+      if (addedTimed) {
+        ref
+            .read(notificationPermissionPolicyProvider.notifier)
+            .revealPromptIfNeeded();
+      }
+    });
+
     return KeyboardListener(
       focusNode: _shortcutFocus,
       autofocus: true,
@@ -968,6 +985,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             ),
                           ),
                         ),
+                      if (_activeTool == null &&
+                          !_isSearchOpen &&
+                          MediaQuery.viewInsetsOf(context).bottom == 0 &&
+                          MediaQuery.sizeOf(context).height >= 520)
+                        const NotificationPermissionPromptBanner(),
                       Expanded(
                         child: WorkspaceToolArea(
                           tool: switch (_activeTool) {

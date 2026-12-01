@@ -146,6 +146,35 @@ class DatabaseHelper {
     }
   }
 
+  ({String? mode})? tryReadNotificationPolicySync() {
+    if (_accessState != _AccessState.ready || _ownershipLock == null) {
+      return null;
+    }
+    try {
+      final store = _deviceWindowPreferences ??= DeviceWindowPreferencesStore(
+        _ownershipLock!,
+      );
+      return (mode: store.readNotificationPolicySync());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool tryWriteNotificationPolicySync(String? mode) {
+    if (_accessState != _AccessState.ready || _ownershipLock == null) {
+      return false;
+    }
+    try {
+      final store = _deviceWindowPreferences ??= DeviceWindowPreferencesStore(
+        _ownershipLock!,
+      );
+      store.writeNotificationPolicySync(mode);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<T> withDeviceWindowPreferences<T>(
     Future<T> Function(DeviceWindowPreferencesStore) action,
   ) => runOperation(captureGeneration(), () async {

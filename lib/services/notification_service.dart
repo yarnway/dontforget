@@ -23,6 +23,11 @@ import 'windows_toast.dart';
 
 const _notificationActionPort = 'dontforget.notification_actions.v1';
 
+/// Delivery scope chosen by the user for this device.
+/// [always] schedules background/tray OS notifications in addition to in-app alerts.
+/// [whileUsing] delivers notifications only while the app is open and active.
+enum NotificationDeliveryScope { always, whileUsing }
+
 /// This callback runs without StorageBootstrap. It must only persist an intent;
 /// it never constructs a database helper or touches business storage.
 @pragma('vm:entry-point')
@@ -499,6 +504,72 @@ class NotificationService {
     unawaited(reconcileNotificationPolicy());
   }
 
+  NotificationDeliveryScope _deliveryScope = NotificationDeliveryScope.always;
+  NotificationDeliveryScope get deliveryScope => _deliveryScope;
+  bool _isAppActive = true;
+  bool get isAppActive => _isAppActive;
+
+  void setAppActive(bool active) {
+    _isAppActive = active;
+  }
+
+  bool get _allowsBackgroundNativeScheduling =>
+      _deliveryScope == NotificationDeliveryScope.always;
+
+  Future<({int attempted, int failed})> setDeliveryScope(
+    NotificationDeliveryScope scope,
+  ) async {
+    if (_deliveryScope == scope) return (attempted: 0, failed: 0);
+    _deliveryScope = scope;
+    if (_maintenance || !usesNativeNotifications) {
+      return (attempted: 0, failed: 0);
+    }
+    var attempted = 0, failed = 0;
+    await _track(() async {
+      final tasks = _scheduledReminders.values
+          .where((r) => r.triggerTime?.isAfter(_now()) ?? false)
+          .toList();
+      if (nativePendingLimit != null) {
+        if (_maintenance) return;
+        attempted = tasks.length;
+        _windowMutation++;
+        try {
+          await init();
+          if (!_initialized) {
+            throw StateError('Native notification initialization failed.');
+          }
+          await _reconcileNativeWindow(strict: true);
+        } catch (_) {
+          failed = attempted;
+        }
+        return;
+      }
+      for (
+        var offset = 0;
+        offset < tasks.length;
+        offset += reconciliationBatchSize
+      ) {
+        if (_maintenance) break;
+        await Future.wait(
+          tasks.skip(offset).take(reconciliationBatchSize).map((task) async {
+            if (!identical(_scheduledReminders[task.id], task)) return;
+            attempted++;
+            try {
+              if (_allowsBackgroundNativeScheduling) {
+                await _scheduleReminder(task, strict: true);
+              } else {
+                await _cancelNative(task.id, strict: true);
+              }
+            } catch (_) {
+              failed++;
+            }
+          }),
+        );
+      }
+    });
+    return (attempted: attempted, failed: failed);
+  }
+
   bool isSuppressed(Reminder reminder) {
     final profile = ContextTriggerService().currentProfile;
     return reminder.quadrantLevel >= 3 &&
@@ -820,8 +891,10 @@ class NotificationService {
     // In-process timer for all platforms (vital on Windows)
     if (!_maintenance) _armTimer(reminder, revision);
 
-    // Native mobile/Darwin scheduling if supported
-    if (usesNativeNotifications && !isSuppressed(reminder)) {
+    // Native mobile/Darwin scheduling if supported and allowed by device scope
+    if (usesNativeNotifications &&
+        _allowsBackgroundNativeScheduling &&
+        !isSuppressed(reminder)) {
       try {
         await _submitNativeReminder(reminder, revision, epoch);
       } catch (e) {
@@ -1036,12 +1109,14 @@ class NotificationService {
           _nativeWindowEpoch = epoch;
         }
         final now = _now();
-        final selected = NotificationWindow.select(
-          _scheduledReminders.values,
-          now,
-          limit: nativePendingLimit,
-          isSuppressed: isSuppressed,
-        );
+        final selected = _allowsBackgroundNativeScheduling
+            ? NotificationWindow.select(
+                _scheduledReminders.values,
+                now,
+                limit: nativePendingLimit,
+                isSuppressed: isSuppressed,
+              )
+            : const <Reminder>[];
         final desired = {for (final task in selected) task.id: task};
         for (final id in _nativeWindow.keys.toList()) {
           if (_isPausedForMaintenance) return;
@@ -1233,8 +1308,11 @@ class NotificationService {
 
     // Native notifications own the sound policy. Do not add another app sound
     // or steal keyboard focus when an occurrence arrives.
-    if ((!_isTesting && Platform.isWindows) ||
-        (_isTesting && windowsToastHandler != null)) {
+    final canShowWindowsToast =
+        _deliveryScope == NotificationDeliveryScope.always || _isAppActive;
+    if (canShowWindowsToast &&
+        ((!_isTesting && Platform.isWindows) ||
+            (_isTesting && windowsToastHandler != null))) {
       // The desktop build has no scheduled OS channel, so the due occurrence is
       // shown from the running app. The body is only sent when it adds context
       // beyond the title; otherwise the single-line template is used.

@@ -10,6 +10,8 @@ class NotificationRepairScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
+    final policy = ref.watch(notificationPermissionPolicyProvider);
+    final systemSettings = ref.read(systemNotificationSettingsProvider);
     return Scaffold(
       appBar: AppBar(title: Text(loc.get('repairNotifications'))),
       body: SingleChildScrollView(
@@ -22,6 +24,19 @@ class NotificationRepairScreen extends ConsumerWidget {
               children: [
                 Text(loc.get('notificationRepairHint')),
                 NotificationPermissionPanel(
+                  accessChoice: policy.choice,
+                  windowsToastEnabled: policy.windowsToastEnabled,
+                  policyBusy: policy.busy,
+                  onSelectAccessChoice: (choice) async {
+                    await ref
+                        .read(notificationPermissionPolicyProvider.notifier)
+                        .selectChoice(choice);
+                  },
+                  onOpenSystemSettings: systemSettings.canOpenSystemSettings
+                      ? () => ref
+                            .read(notificationPermissionPolicyProvider.notifier)
+                            .openSystemSettings()
+                      : null,
                   onReadSystemNotifications: ref
                       .read(notificationServiceProvider)
                       .readSystemNotifications,

@@ -29,6 +29,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/planning_strings.dart';
 import '../../l10n/routine_policy_strings.dart';
 import '../widgets/planning_panel.dart';
+import '../widgets/notification_permission_prompt.dart';
 import '../widgets/workspace_frame.dart';
 import '../theme/app_theme.dart';
 import 'knowledge_graph_screen.dart';
@@ -1262,6 +1263,14 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
                             const SizedBox(height: 8),
                           ],
                           _reminderStatus(l10n),
+                          if (_selectedTime != null && !_isCompleted)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 8),
+                              child: NotificationPermissionPromptBanner(
+                                compact: true,
+                                dismissible: false,
+                              ),
+                            ),
                           const SizedBox(height: 8),
 
                           // Quick Presets

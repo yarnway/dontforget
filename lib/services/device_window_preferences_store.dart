@@ -16,6 +16,7 @@ final class DeviceWindowPreferencesStore {
   static const maxFileBytes = 4096;
   static const shortcutFileName = 'device-capture-shortcut.json';
   static const uiScaleFileName = 'device-ui-scale.json';
+  static const notificationPolicyFileName = 'device-notification-policy.json';
   final StorageDirectoryLease _lease;
   Future<void> _tail = Future<void>.value();
 
@@ -108,6 +109,73 @@ final class DeviceWindowPreferencesStore {
   Future<double> readUiScale() async => readUiScaleSync();
 
   Future<void> writeUiScale(double scale) async => writeUiScaleSync(scale);
+
+  static const _persistedNotificationModes = <String>{'always', 'whileUsing'};
+
+  String? readNotificationPolicySync() {
+    _lease.checkHeld();
+    final file = File(
+      p.join(_lease.directory.path, notificationPolicyFileName),
+    );
+    final type = FileSystemEntity.typeSync(file.path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return null;
+    if (type != FileSystemEntityType.file ||
+        file.lengthSync() > maxFileBytes) {
+      throw const FileSystemException('Unsafe notification policy preferences');
+    }
+    final value = jsonDecode(file.readAsStringSync());
+    if (value is! Map || value['version'] is! int) {
+      throw const FormatException('Invalid notification policy preferences');
+    }
+    final version = value['version'] as int;
+    if (version > 1) {
+      throw UnsupportedError('Newer notification policy preferences version');
+    }
+    if (version != 1 || value.length != 2) {
+      throw const FormatException('Unsupported notification policy version');
+    }
+    final mode = value['mode'];
+    if (mode == null) return null;
+    if (mode is! String || !_persistedNotificationModes.contains(mode)) {
+      throw const FormatException('Invalid notification policy mode');
+    }
+    return mode;
+  }
+
+  void writeNotificationPolicySync(String? mode) {
+    if (mode != null && !_persistedNotificationModes.contains(mode)) {
+      throw ArgumentError.value(mode, 'mode');
+    }
+    try {
+      readNotificationPolicySync();
+    } on FormatException {
+      // Malformed regular local file can be replaced by the next user choice.
+    }
+    final file = File(
+      p.join(_lease.directory.path, notificationPolicyFileName),
+    );
+    final temporary = File('${file.path}.${const Uuid().v4()}.tmp');
+    try {
+      temporary.writeAsStringSync(
+        jsonEncode({'version': 1, 'mode': mode}),
+        flush: true,
+      );
+      _lease.checkHeld();
+      temporary.renameSync(file.path);
+    } finally {
+      if (temporary.existsSync()) {
+        try {
+          temporary.deleteSync();
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<String?> readNotificationPolicy() async =>
+      readNotificationPolicySync();
+
+  Future<void> writeNotificationPolicy(String? mode) async =>
+      writeNotificationPolicySync(mode);
 
   Future<Map<String, dynamic>?> _readDocument() async {
     _lease.checkHeld();

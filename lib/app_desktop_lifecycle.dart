@@ -87,6 +87,7 @@ extension _MyAppDesktopLifecycle on _MyAppState {
   }
 
   Future<void> _showNotificationWindow() async {
+    _notifications.setAppActive(true);
     try {
       await windowManager.show();
       await windowManager.focus();
