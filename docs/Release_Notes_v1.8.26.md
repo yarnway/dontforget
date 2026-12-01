@@ -15,6 +15,7 @@
 
 ## 验证记录
 
-- 候选分支通过 Windows 和 Linux 质量检查及五平台构建。Android 两份 APK 和 AAB 的发行签名验证通过，iOS 未签名 IPA 的主应用和两个扩展已核对。[候选构建](https://github.com/yarnway/dontforget/actions/runs/46453084638)
-- Windows 使用候选包完成可见运行态覆盖并普通重开，安装文件、事项、录音、设置和 DPAPI 凭据保持一致。[Windows 回执](https://github.com/yarnway/dontforget/blob/main/docs/benchmarks/windows-upgrade-111-ci-2026-12-01.json)
-- Pixel 8 Pro 完成同签名覆盖和冷重开，核对了业务记录、附件和已有云服务配置。实测缩放默认折叠、调节、恢复 100%，以及两个模型预设和 Gemini 编辑草稿。[Pixel 回执](https://github.com/yarnway/dontforget/blob/main/docs/benchmarks/pixel-upgrade-111-ci-2026-12-01.json)
+- Build 112 的静态分析、模型字段校验及全量回归通过。Windows 本地候选从 build 111 运行中覆盖并普通重开，核对安装文件、事项、录音、设置和 DPAPI 凭据。实测空密钥草稿仅在密钥行标红。[Windows build 112 回执](https://github.com/yarnway/dontforget/blob/main/docs/benchmarks/windows-upgrade-112-local-2026-12-01.json)
+- Pixel 8 Pro 本地候选从 build 111 同签名覆盖至 build 112，冷重开后核对事项、附件和已有云服务配置。实测保存启用的空密钥草稿会定位到密钥行，并只在该行显示错误。[Pixel build 112 回执](https://github.com/yarnway/dontforget/blob/main/docs/benchmarks/pixel-upgrade-112-local-2026-12-01.json)
+- Build 111 候选分支通过 Windows 和 Linux 质量检查及五平台构建。Android 两份 APK 和 AAB 的发行签名验证通过，iOS 未签名 IPA 的主应用和两个扩展已核对。[Build 111 候选构建](https://github.com/yarnway/dontforget/actions/runs/46453084638)
+- Build 111 缩放折叠与复位、模型预设及覆盖数据保全记录见实机回执。[Windows](https://github.com/yarnway/dontforget/blob/main/docs/benchmarks/windows-upgrade-111-ci-2026-12-01.json) · [Pixel](https://github.com/yarnway/dontforget/blob/main/docs/benchmarks/pixel-upgrade-111-ci-2026-12-01.json) · [iPhone](https://github.com/yarnway/dontforget/blob/main/docs/benchmarks/iphone-upgrade-111-2026-12-01.json)
