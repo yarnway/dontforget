@@ -2,9 +2,9 @@
 
 ## 当前执行顺序（2026-12-01）
 
-**当前候选 · build 112。** 首个模型字段错误会自动定位，缺项分别在对应输入框下方标红。本地全量回归已通过，Windows 和 Pixel 8 Pro 已完成覆盖、重开与空密钥提示验收。接下来依次核对 GitHub 候选制品、复验两端、覆盖 iPhone 并复验提示，最后发布和读回正式包。下方保留前一版本的验收记录。
+**当前正式版 · build 112。** [v1.8.26](https://github.com/yarnway/dontforget/releases/tag/v1.8.26) 已发布，来源 `23386ef`。Windows、Pixel 8 Pro 和 iPhone 已完成候选覆盖并通过空密钥提示实机验证。Windows 正式安装器已单独下载并完成运行中覆盖与普通重开，应用更新服务识别 build 112 为当前版本。[正式发布读回](benchmarks/github-release-v1.8.26-2026-12-01.json) · [Windows 正式包覆盖](benchmarks/windows-upgrade-112-release-2026-12-01.json)
 
-**已发布 · build 110。** GitHub `latest` 为 [v1.8.25](https://github.com/yarnway/dontforget/releases/tag/v1.8.25)，来源 `f716d61`。四平台七包及配套报告共 20 个附件已核对，Windows 安装器和便携包已独立下载并与候选包比对。Windows 正式安装包运行中覆盖和重开通过，应用内更新服务读取公开端点后识别 build 110 为当前版本。[发布读回](benchmarks/github-release-v1.8.25-2026-11-30.json) · [Windows 正式包覆盖](benchmarks/windows-upgrade-110-release-2026-11-30.json)
+**上一正式版 · build 110。** [v1.8.25](https://github.com/yarnway/dontforget/releases/tag/v1.8.25) 来源为 `f716d61`。四平台七包及配套报告共 20 个附件已核对，Windows 安装器和便携包已独立下载并与候选包比对。Windows 正式安装包运行中覆盖和重开通过，应用更新服务在当时的公开端点识别 build 110 为当前版本。[发布读回](benchmarks/github-release-v1.8.25-2026-11-30.json) · [Windows 正式包覆盖](benchmarks/windows-upgrade-110-release-2026-11-30.json)
 
 **已验收的本地候选 · build 108。** 已实现窗口放大与还原时的动态多列布局、分类页简化及 S2 图标。Flutter 全量回归 2,761 项通过、20 项跳过，Python 187 项通过、6 项跳过，两者均无失败。Windows 本地包完成三轮运行中覆盖，Pixel 8 Pro 固定发行证书包完成同签名覆盖及横竖屏重排、图标和更新检查实机验证。两端已核对业务记录、附件与原凭据。iPhone 最近一次覆盖验收记录是 build 107。[Windows 108 升级回执](benchmarks/windows-upgrade-108-local-2026-11-27.json) · [Pixel 108 实机回执](benchmarks/pixel-upgrade-108-local-2026-11-30.json) · [iPhone 107 升级回执](benchmarks/iphone-upgrade-107-2026-11-26.json)
 
@@ -38,7 +38,15 @@
 - **自动化。** `9e6ac43` 静态分析无问题。Flutter 全量回归 2,767 项通过、20 项跳过，Python 187 项通过、6 项跳过，均无失败。
 - **Windows 本地候选。** 用已核对的 build 112 安装器从运行中的 GitHub build 111 正常覆盖后，经开始菜单重开。27 个安装文件、21 条事项、4 条媒体记录、设置、4 份录音和 DPAPI 凭据一致。用户实测保存启用的空密钥 Gemini 草稿时仅密钥行标红，随后放弃草稿。[覆盖回执](benchmarks/windows-upgrade-112-local-2026-12-01.json)
 - **Pixel 本地候选。** 从 GitHub build 111 同签名覆盖至 ARM64 build 112，正常冷重开。9 条事项、4 条媒体记录、4 份附件、设置及已有腾讯云和 DeepSeek 配置一致。通过 USB 实际操作验证页面定位到缺失的 API Key、其余字段无错误，测试草稿已放弃。[覆盖及交互回执](benchmarks/pixel-upgrade-112-local-2026-12-01.json)
-- **待执行。** 核对 build 112 主线 CI 和制品，在 Windows 运行中覆盖 GitHub 候选，在 Pixel 同签名覆盖复验，在 iPhone 用同身份包覆盖并复测字段提示。通过后发布 `v1.8.26`，独立下载核对制品，再完成 Windows 正式包运行中覆盖及更新检查。共享默认 API Key 需要另行配置服务端代理及访问授权。
+- **AI 模型预设。** 依据 12 月 1 日的需求调整，服务端代理及共享访问授权已移出计划。DeepSeek、Gemini 预设填写服务地址和模型名，首次使用各自填写一次 API Key，之后可在设置中更换。普通账户密钥公开随包分发受到服务商凭据规则限制，两种云模型的首次零配置调用暂未实现。[DeepSeek 平台条款第 2.2 节](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html) · [Gemini API 密钥管理](https://aistudio.google.com/docs/api-key#security)
+- **AI 专项复验。** 预设编辑、字段校验和安全存储专项 31 项通过。用本机已有的凭据直连服务商，只发送合成测试输入。Gemini 的 `gemini-3.6-flash` 返回 HTTP 200 及预期 JSON。DeepSeek 的 `deepseek-flash` 返回 HTTP 402，账户余额不足，待余额恢复后复验生成。[DeepSeek API 错误说明](https://api-docs.deepseek.com/quick_start/error_codes/)
+- **GitHub 制品。** 主线双系统质量检查和五平台构建全部通过。独立下载并核对 8 份候选制品。四平台七份预定发布包通过预检，包含 Android 发行签名和 iOS 未签名 IPA 的主应用、两个扩展及共享组。[Build 112 主线 CI](https://github.com/yarnway/dontforget/actions/runs/46559051315) · [制品核对回执](benchmarks/github-candidate-112-2026-12-01.json)
+- **Windows GitHub 候选。** 备份最新数据后，从运行中的本地 build 112 正常覆盖到 GitHub build 112。27 个文件、业务字段、4 份录音和 DPAPI 凭据一致，开始菜单重开通过。[Windows 覆盖回执](benchmarks/windows-upgrade-112-ci-2026-12-01.json)
+- **Pixel GitHub 候选。** 两份 APK 和 AAB 的发行证书校验通过。Pixel 8 Pro 从本地 build 112 同签名覆盖到 GitHub ARM64 build 112，正常冷重开。9 条事项、4 条媒体记录、4 份附件、设置和已有服务配置核对一致，应用日志无异常。GitHub 包实测页面定位到空 API Key、仅该行提示，测试草稿已放弃。USB 授权连接 47 秒内 23 次采样均稳定，本次采样未复现断连。[Pixel 覆盖及交互回执](benchmarks/pixel-upgrade-112-ci-2026-12-01.json)
+- **iPhone GitHub 候选。** 通过 USB 确认同身份 build 111，备份 18 份文件。用户通过 AltStore 覆盖并打开 build 112。USB 核对 21 条事项、4 条媒体记录、12 份可比文档、设置和 4 份分享附件一致。实测启用空密钥的 Gemini 草稿后会定位到密钥行，仅该行标红，随后已放弃草稿。[iPhone 同身份候选 CI](https://github.com/yarnway/dontforget/actions/runs/46563395828) · [覆盖回执](benchmarks/iphone-upgrade-112-2026-12-01.json)
+- **正式发布。** 发布工作流通过。读回确认 `v1.8.26` 为 GitHub 最新版，全部 20 个附件摘要与发布清单一致，四平台七包均与独立核对的候选包匹配。另行下载 Windows 正式安装器和便携包并逐个核对摘要。[发布工作流](https://github.com/yarnway/dontforget/actions/runs/46595121668) · [发布读回](benchmarks/github-release-v1.8.26-2026-12-01.json)
+- **Windows 正式包。** 先备份最新数据，再从可见运行态的 GitHub 候选执行正式安装器覆盖。旧进程正常退出，27 个安装文件、21 条事项、4 条媒体记录、4 份录音、设置及 DPAPI 凭据保持一致，从开始菜单重开通过。应用更新服务直连公开端点识别 Windows build 112 为当前版本，并列出两份 Windows 下载。[正式包覆盖回执](benchmarks/windows-upgrade-112-release-2026-12-01.json)
+- **剩余。** 阶段 49 按设备可用性进行 Windows、Pixel 与 iPhone 的界面同步复验，检查冲突采用、收敛及附件。AI 专项待 DeepSeek 账户余额恢复后复验生成。后续正式版本继续按发布策略执行覆盖和读回。
 
 本机固定 Flutter 3.44.9 下，备份、恢复、窗口和更新服务专项 101 项通过，通知协议、路由和关于页专项 107 项通过。两组均无失败。阶段 46 的 USB 项按实际开发阻塞处理。下方为各阶段证据和历史执行记录，以上表格为当前排序。
 
@@ -302,7 +310,7 @@
 | 局域网同步 | Windows 已实测默认端口冲突后换端口。11月21日已在 Pixel 8 Pro **正式版 `com.yarnway.dontforget`（`192.168.50.158`，`v1.8.18 (89)`）**与 Windows `v1.8.18+89` 隔离对端（`192.168.50.4:14697`，物理网卡优选，**零 USB 转发**）完成同一真实 Wi‑Fi 子网（`192.168.50.0/24`）4 次直连双向同步实机闭环：Windows 端实收正式版 PDF（`329 B`）与 PNG（`69 B`）原件 SHA‑256 逐字节一致，正式版实收 Windows 事项与附件 `win_formal89.txt`（`106 B`）并受内容管理保护；完成跨设备回收站移入差异采用（`移入本机回收站`）、恢复差异采用（`在本机恢复事项`）与第 4 次同步 0 差异收敛；此前亦已验证正式版服务端 `192.168.50.158:42888` 错误配对码 HTTP `401` 拒绝 | Android 正式版 ↔ Windows 真实 Wi‑Fi 同步已收口；待 Windows GUI 交互会话可用与接入 iPhone 后补全三端 GUI 实机互联 |
 | 学习与排程 | 计划管理、词条档案、批量改期、七天预测等已有实现和验收 | 维护已有功能；身份迁移、更多练习与预测扩展移入可选需求池 |
 
-## 阶段 50：正式发布（build107 四平台已发布且三端实机验收收口）
+## 阶段 50：正式发布（build 112 已发布）
 
 **目标：稳定后交付Windows／Linux／Android／iOS新版Release。**
 

@@ -1,0 +1,45 @@
+{
+  "version": "1.8.26+112",
+  "source": "23386efbe8626a4539ab84f2fa6acd8ae19c940e",
+  "ci_run": 46559051315,
+  "artifacts": [
+    {
+      "platform": "windows",
+      "verified_packages": 2,
+      "run_id": 46559051315,
+      "archive_id": 15446585749,
+      "archive_digest": "sha256:59f903b9cb6c53a04f6de51087540199cd3e9852c878de4c5bbb0c0bebf5294a"
+    },
+    {
+      "platform": "android",
+      "verified_packages": 3,
+      "run_id": 46559051315,
+      "archive_id": 15446940195,
+      "archive_digest": "sha256:be6aa3a4018337dc5d2d6d29ef9e29c779a056e14dec91a5d5fd1e7ebfa9a1a2"
+    },
+    {
+      "platform": "linux",
+      "verified_packages": 1,
+      "run_id": 46559051315,
+      "archive_id": 15446170854,
+      "archive_digest": "sha256:ee658d5ba6ad619595aa430a4c82d6004ac3bd999958ece0f207e932c6c6bb4e"
+    },
+    {
+      "platform": "ios",
+      "verified_packages": 1,
+      "run_id": 46559051315,
+      "archive_id": 15444949430,
+      "archive_digest": "sha256:83f9f528e2250a8fd2cd3287610dceb9fcb21d98677bc92223a25ec3bf6e219d"
+    },
+    {
+      "platform": "macos",
+      "verified_packages": 1,
+      "run_id": 46559051315,
+      "archive_id": 15447160902,
+      "archive_digest": "sha256:c1ee124480f512be5350ac26b6e3f3d025fd5c997979ab92ed279bebe7f2d5bd"
+    }
+  ],
+  "android_release_signature_verified": true,
+  "ios_unsigned_host_extensions_and_share_group_verified": true,
+  "release_file_preflight_passed": true
+}
