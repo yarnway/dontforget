@@ -98,17 +98,22 @@ void main() {
 
   group('DeviceWindowPreferencesStore notification policy', () {
     late Directory dir;
-    late StorageDirectoryLease lease;
+    StorageDirectoryLease? lease;
     late DeviceWindowPreferencesStore store;
 
     setUp(() async {
-      dir = await Directory.systemTemp.createTemp('df-notif-policy-store-');
-      lease = await StorageDirectoryLease.acquire(dir);
-      store = DeviceWindowPreferencesStore(lease);
+      final raw = await Directory.systemTemp.createTemp(
+        'df-notif-policy-store-',
+      );
+      dir = Directory(await raw.resolveSymbolicLinks());
+      final acquired = await StorageDirectoryLease.acquire(dir);
+      lease = acquired;
+      store = DeviceWindowPreferencesStore(acquired);
     });
 
     tearDown(() async {
-      await lease.close();
+      await lease?.close();
+      lease = null;
       if (await dir.exists()) {
         await dir.delete(recursive: true);
       }
