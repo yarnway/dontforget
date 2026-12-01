@@ -64,5 +64,19 @@
       "other_31_task_rows_unchanged_during_cleanup": true,
       "media_and_settings_unchanged_during_cleanup": true
     }
+  },
+  "closeout": {
+    "state": "closed_at_user_request",
+    "active_tasks_remaining": 0,
+    "iphone_independent_installation_verified": false,
+    "iphone_independent_sync_verified": false,
+    "iphone_download_succeeded_on_host": true,
+    "iphone_qr_download_reported_failed": true,
+    "existing_iphone_fixture_rows_still_present": 3,
+    "existing_iphone_fixture_rows_verified_in_trash": 0,
+    "temporary_download_stopped": true,
+    "new_sync_peer_started": false,
+    "temporary_ipa_copy_and_qr_recycled": true,
+    "release_build_changed": false
   }
 }
