@@ -1,0 +1,53 @@
+{
+  "iphone_candidate": {
+    "source": "858f97a8c365cb1bb2e7cd4b1bf1bcd69a8caf76",
+    "github_run": 46553082932,
+    "artifact": 15442102087,
+    "archive_digest": "sha256:bb0dd5815ffdba2262ec4af8cf605c6b75d7ec10639627fce58ca7cd45cf39f7",
+    "ipa_sha256": "41a3a8dbfd00be9d6d3bfc455c5d22f8a0b67dfdb79b20328468f6a1e0c6a0b2",
+    "version": "1.8.26+111",
+    "signing": "unsigned"
+  },
+  "overlay": {
+    "previous_build": "1.8.25+110",
+    "installed_build_read_over_usb": "1.8.26+111",
+    "same_signed_identity_verified": true,
+    "comparison": {
+      "integrity_check_passed_for_both": true,
+      "schema_before": 17,
+      "schema_after": 17,
+      "tables": {
+        "Reminders": {
+          "rows_before": 21,
+          "rows_after": 21,
+          "columns_and_all_rows_equal": true
+        },
+        "MediaRecords": {
+          "rows_before": 4,
+          "rows_after": 4,
+          "columns_and_all_rows_equal": true
+        },
+        "Settings": {
+          "rows_before": 1,
+          "rows_after": 1,
+          "columns_and_all_rows_equal": true
+        }
+      },
+      "compared_document_files_before": 10,
+      "compared_document_files_after": 10,
+      "document_file_names_and_hashes_equal": true,
+      "notification_journal_attempt_metadata_changed": true,
+      "preferences_names_and_hashes_equal": true,
+      "share_attachment_count_before": 4,
+      "share_attachment_count_after": 4,
+      "share_attachment_names_and_hashes_equal": true
+    }
+  },
+  "interaction_acceptance": {
+    "reported_by_device_operator": true,
+    "scale_section_initially_collapsed": true,
+    "scale_in_and_reset_worked": true,
+    "both_ai_presets_visible": true,
+    "model_validation_feedback_needs_field_level_errors": true
+  }
+}

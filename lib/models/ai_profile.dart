@@ -1,6 +1,8 @@
 import 'settings.dart';
 import 'credential_reference.dart';
 
+enum AiProfileField { name, url, model, key }
+
 /// A user-ordered endpoint. Credentials never belong to shared router state.
 class AiProfile {
   const AiProfile({
@@ -60,18 +62,25 @@ class AiProfile {
     );
   }
 
-  bool get isConfigured {
+  bool get isConfigured =>
+      id.isNotEmpty && AiProfileField.values.every(isFieldValid);
+
+  bool isFieldValid(AiProfileField field) => switch (field) {
+    AiProfileField.name => label.trim().isNotEmpty,
+    AiProfileField.url => _isUrlValid,
+    AiProfileField.model => settings.modelName.trim().isNotEmpty,
+    AiProfileField.key =>
+      settings.apiKey.trim().isNotEmpty &&
+          !isCredentialReference(settings.apiKey),
+  };
+
+  bool get _isUrlValid {
     final uri = Uri.tryParse(settings.baseUrl.trim());
-    return id.isNotEmpty &&
-        label.trim().isNotEmpty &&
-        uri != null &&
+    return uri != null &&
         const ['https', 'http'].contains(uri.scheme) &&
         uri.host.isNotEmpty &&
         uri.userInfo.isEmpty &&
         !uri.hasQuery &&
-        !uri.hasFragment &&
-        settings.modelName.trim().isNotEmpty &&
-        settings.apiKey.trim().isNotEmpty &&
-        !isCredentialReference(settings.apiKey);
+        !uri.hasFragment;
   }
 }

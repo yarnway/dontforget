@@ -138,14 +138,20 @@ void main() {
         const SpeechSettingsScreen(),
       ]) {
         await show(tester, page, width: width);
-        final list = find
+        final content = find
             .descendant(
               of: find.byWidget(page),
-              matching: find.byType(ListView),
+              matching: find.byWidgetPredicate(
+                (widget) => widget is ListView || widget is SingleChildScrollView,
+              ),
             )
             .first;
-        final viewport = tester.getRect(list);
-        final padding = tester.widget<ListView>(list).padding! as EdgeInsets;
+        final viewport = tester.getRect(content);
+        final padding = switch (tester.widget(content)) {
+          ListView(:final padding) => padding! as EdgeInsets,
+          SingleChildScrollView(:final padding) => padding! as EdgeInsets,
+          _ => throw StateError('Expected a settings scroll view'),
+        };
         final button = tester.getRect(
           find
               .descendant(

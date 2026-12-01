@@ -25,9 +25,15 @@
 ### 12 月 1 日 · build 111 GitHub 候选实机验收
 
 - **源码与自动化。** `858f97a` 通过 Windows／Linux 质量检查和五平台构建。独立核对 8 份制品、Android 固定发行签名，以及未签名 iOS IPA 的主应用、两个扩展和共享组。[候选 CI](https://github.com/yarnway/dontforget/actions/runs/46453084638) · [制品核验回执](benchmarks/github-candidate-111-2026-12-01.json)
-- **Windows。** 最新备份后，从 build 111 可见运行态正常覆盖至 GitHub 同版候选并从开始菜单重开。27 个安装文件、21 条事项、4 条媒体记录、4 份原始录音、设置和 DPAPI 凭据一致。图形自动化工具仍无法接入此应用，直接设置交互待补。[运行中覆盖回执](benchmarks/windows-upgrade-111-ci-2026-12-01.json)
+- **Windows。** 最新备份后，从 build 111 可见运行态正常覆盖至 GitHub 同版候选并从开始菜单重开。27 个安装文件、21 条事项、4 条媒体记录、4 份原始录音、设置和 DPAPI 凭据一致。折叠与恢复 100% 由用户实测通过。[运行中覆盖回执](benchmarks/windows-upgrade-111-ci-2026-12-01.json)
 - **Pixel 8 Pro。** 固定证书 ARM64 包从本地 build 111 同签名覆盖至 GitHub build 111。冷重开后，前后备份中的 9 条事项、4 条媒体记录、4 份附件和设置一致，导出历史为本次验证产生。腾讯云和 DeepSeek 配置保留。GitHub 候选实测缩放默认折叠、调节及复位，两种预设可见，Gemini 可打开编辑草稿。[同签名覆盖回执](benchmarks/pixel-upgrade-111-ci-2026-12-01.json)
-- **待执行。** 核对主线最终构建。iPhone 的同身份候选已启动构建，收到 IPA 后执行 AltStore 覆盖与实机交互验证。需要共享默认 API Key 时，另行配置服务端代理与授权。[iPhone 同身份候选 CI](https://github.com/yarnway/dontforget/actions/runs/46553082932)
+- **iPhone。** 同身份 IPA 首次 Xcode 归档失败，在同一源码重试后通过。用户通过 AltStore 覆盖并打开 build 111。USB 读回核对 21 条事项、4 条媒体记录、设置、10 份文档和 4 份分享附件一致，通知日志仅重试元数据变化。用户确认缩放和两个预设均可用，并指出模型缺项需要在对应行提示。[iPhone 同身份候选 CI](https://github.com/yarnway/dontforget/actions/runs/46553082932) · [iPhone 覆盖回执](benchmarks/iphone-upgrade-111-2026-12-01.json)
+- **主线。** `cb7cbb0` 已合入 GitHub `main`。主线两组质量检查通过，Windows 打包时 Flutter 的原生资产构建失败，失败记录保留。模型缺项提示随 build 112 修复后重新构建候选。[Build 111 主线 CI](https://github.com/yarnway/dontforget/actions/runs/46553719542)
+
+### 12 月 1 日 · build 112 模型字段提示
+
+- **源码。** 保存配置时，已启用模型按名称、地址、模型标识和 API Key 的顺序在对应字段下标红。页面滚动至首个错误。补齐一项即清除对应提示，空地址和格式无效的地址使用不同文案。
+- **待执行。** 完成全量自动化、Windows 安装包和运行中覆盖，核验主线 CI 制品并在 Pixel 与 iPhone 复测字段提示后发布。共享默认 API Key 需要另行配置服务端代理及访问授权。
 
 本机固定 Flutter 3.44.9 下，备份、恢复、窗口和更新服务专项 101 项通过，通知协议、路由和关于页专项 107 项通过。两组均无失败。阶段 46 的 USB 项按实际开发阻塞处理。下方为各阶段证据和历史执行记录，以上表格为当前排序。
 

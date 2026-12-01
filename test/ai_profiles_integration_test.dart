@@ -418,7 +418,8 @@ void main() {
     expect(field.initialValue, isEmpty);
     await tester.tap(find.text('保存模型配置'));
     await tester.pumpAndSettle();
-    expect(find.text('请补全已启用模型的名称、地址、模型标识和密钥，或关闭该项。'), findsOneWidget);
+    expect(find.text('请输入此模型的 API Key。'), findsOneWidget);
+    expect(find.text('请输入有效的 HTTP 或 HTTPS 地址。'), findsNothing);
     expect(container.read(settingsProvider).apiKey, isEmpty);
     expect(
       container.read(settingsProvider).aiProfiles.single.settings.apiKey,
@@ -426,6 +427,73 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'missing model fields are marked in visual order and clear on edit',
+    (tester) async {
+      await tester.runAsync(
+        () => container
+            .read(settingsProvider.notifier)
+            .updateSettings(
+              AppSettings.defaults().copyWith(aiProfiles: [profile('a')]),
+            ),
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: AiProfilesScreen()),
+        ),
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      final fields = [
+        find.byKey(const ValueKey('a/name')),
+        find.byKey(const ValueKey('a/url')),
+        find.byKey(const ValueKey('a/model')),
+      ];
+      for (final field in fields) {
+        await tester.ensureVisible(field);
+        await tester.enterText(field, '');
+        await tester.pumpAndSettle();
+      }
+      final key = find.byKey(const ValueKey('a/key/1'));
+      await tester.ensureVisible(key);
+      await tester.tap(find.text('保存模型配置'));
+      await tester.pumpAndSettle();
+
+      final errors = [
+        find.text('请输入模型名称。'),
+        find.text('请输入服务地址。'),
+        find.text('请输入模型标识。'),
+        find.text('请输入此模型的 API Key。'),
+      ];
+      for (final error in errors) {
+        expect(error, findsOneWidget);
+      }
+      expect(errors.first.hitTestable(), findsOneWidget);
+      for (var i = 1; i < errors.length; i++) {
+        expect(
+          tester.getTopLeft(errors[i]).dy,
+          greaterThan(tester.getTopLeft(errors[i - 1]).dy),
+        );
+      }
+      await tester.enterText(fields.first, 'Updated name');
+      await tester.pumpAndSettle();
+      expect(errors.first, findsNothing);
+      expect(errors.last, findsOneWidget);
+
+      await tester.enterText(fields[1], 'invalid-service-url');
+      await tester.pumpAndSettle();
+      expect(errors[1], findsNothing);
+      expect(find.text('请输入有效的 HTTP 或 HTTPS 地址。'), findsOneWidget);
+      expect(
+        container.read(settingsProvider).aiProfiles.single.settings.apiKey,
+        'fixture-a',
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('provider presets keep independent editable credentials', (
     tester,
@@ -490,7 +558,7 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    expect(find.text('请补全已启用模型的名称、地址、模型标识和密钥，或关闭该项。'), findsNothing);
+    expect(find.text('请输入此模型的 API Key。'), findsNothing);
     expect(find.text('配置未保存，请检查本地存储后重试。'), findsNothing);
     final profiles = container.read(settingsProvider).aiProfiles;
     expect(profiles.map((profile) => profile.label), ['DeepSeek', 'Gemini']);

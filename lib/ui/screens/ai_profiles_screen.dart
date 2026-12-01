@@ -36,6 +36,8 @@ class _AiProfilesScreenState extends ConsumerState<AiProfilesScreen> {
   late final DataGeneration generation;
   late final RuntimeRecoveryToken birth;
   bool saving = false;
+  bool _showFieldErrors = false;
+  final _fieldAnchors = <(String, AiProfileField), GlobalKey>{};
   String? error;
   final Map<String, int> keyRevisions = {};
   final Set<String> _visibleSecretIds = {};
@@ -155,8 +157,29 @@ class _AiProfilesScreenState extends ConsumerState<AiProfilesScreen> {
 
   Future<bool> save() async {
     if (saving || !ready) return false;
-    if (profiles.any((p) => p.enabled && !p.isConfigured)) {
-      setState(() => error = t('aiProfilesIncomplete'));
+    final incomplete = profiles
+        .where((p) => p.enabled && !p.isConfigured)
+        .firstOrNull;
+    if (incomplete != null) {
+      final firstField = AiProfileField.values
+          .where((kind) => !incomplete.isFieldValid(kind))
+          .firstOrNull;
+      setState(() {
+        _showFieldErrors = true;
+        error = null;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (firstField == null) return;
+        final target =
+            _fieldAnchors[(incomplete.id, firstField)]?.currentContext;
+        if (target != null) {
+          Scrollable.ensureVisible(
+            target,
+            duration: const Duration(milliseconds: 180),
+            alignment: 0.15,
+          );
+        }
+      });
       return false;
     }
     setState(() {
@@ -238,63 +261,66 @@ class _AiProfilesScreenState extends ConsumerState<AiProfilesScreen> {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
-            children: [
-              if (!ready && error == null) const LinearProgressIndicator(),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(t('aiProfilesFallback')),
-                subtitle: Text(t('aiProfilesFallbackHint')),
-                value: fallback,
-                onChanged: saving || !ready
-                    ? null
-                    : (value) => setState(() => fallback = value),
-              ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!ready && error == null) const LinearProgressIndicator(),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t('aiProfilesFallback')),
+                  subtitle: Text(t('aiProfilesFallbackHint')),
+                  value: fallback,
+                  onChanged: saving || !ready
+                      ? null
+                      : (value) => setState(() => fallback = value),
                 ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final preset in [
-                    ModelProvider.deepSeek,
-                    ModelProvider.gemini,
-                  ])
-                    OutlinedButton.icon(
-                      onPressed: canAddPreset(preset)
-                          ? () => addProfile(preset: preset)
-                          : null,
-                      icon: const Icon(Icons.add),
-                      label: Text(
-                        t(
-                          'aiProfilesAddPreset',
-                        ).replaceAll('{name}', preset.name),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
                       ),
                     ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              for (var index = 0; index < profiles.length; index++)
-                profileCard(index),
-              OutlinedButton.icon(
-                onPressed: saving || !ready || profiles.length >= 16
-                    ? null
-                    : addProfile,
-                icon: const Icon(Icons.add),
-                label: Text(t('aiProfilesAdd')),
-              ),
-              const SizedBox(height: 12),
-              Text(t('aiProfilesStorage')),
-            ],
+                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final preset in [
+                      ModelProvider.deepSeek,
+                      ModelProvider.gemini,
+                    ])
+                      OutlinedButton.icon(
+                        onPressed: canAddPreset(preset)
+                            ? () => addProfile(preset: preset)
+                            : null,
+                        icon: const Icon(Icons.add),
+                        label: Text(
+                          t(
+                            'aiProfilesAddPreset',
+                          ).replaceAll('{name}', preset.name),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                for (var index = 0; index < profiles.length; index++)
+                  profileCard(index),
+                OutlinedButton.icon(
+                  onPressed: saving || !ready || profiles.length >= 16
+                      ? null
+                      : addProfile,
+                  icon: const Icon(Icons.add),
+                  label: Text(t('aiProfilesAdd')),
+                ),
+                const SizedBox(height: 12),
+                Text(t('aiProfilesStorage')),
+              ],
+            ),
           ),
         ),
       ),
@@ -357,22 +383,22 @@ class _AiProfilesScreenState extends ConsumerState<AiProfilesScreen> {
               ],
             ),
             field(
-              profile.id,
-              'name',
+              profile,
+              AiProfileField.name,
               t('aiProfilesName'),
               profile.label,
               (v) => change(index, profiles[index].copyWith(label: v)),
             ),
             field(
-              profile.id,
-              'url',
+              profile,
+              AiProfileField.url,
               t('aiProfilesUrl'),
               profile.settings.baseUrl,
               (v) => changeUrl(index, v),
             ),
             field(
-              profile.id,
-              'model',
+              profile,
+              AiProfileField.model,
               t('aiProfilesModel'),
               profile.settings.modelName,
               (v) {
@@ -385,15 +411,21 @@ class _AiProfilesScreenState extends ConsumerState<AiProfilesScreen> {
                 );
               },
             ),
-            field(profile.id, 'key', 'API Key', profile.settings.apiKey, (v) {
-              final current = profiles[index];
-              change(
-                index,
-                current.copyWith(
-                  settings: current.settings.copyWith(apiKey: v.trim()),
-                ),
-              );
-            }, secret: true),
+            field(
+              profile,
+              AiProfileField.key,
+              'API Key',
+              profile.settings.apiKey,
+              (v) {
+                final current = profiles[index];
+                change(
+                  index,
+                  current.copyWith(
+                    settings: current.settings.copyWith(apiKey: v.trim()),
+                  ),
+                );
+              },
+            ),
           ],
         ),
       ),
@@ -401,19 +433,34 @@ class _AiProfilesScreenState extends ConsumerState<AiProfilesScreen> {
   }
 
   Widget field(
-    String id,
-    String kind,
+    AiProfile profile,
+    AiProfileField kind,
     String label,
     String value,
-    ValueChanged<String> onChanged, {
-    bool secret = false,
-  }) {
+    ValueChanged<String> onChanged,
+  ) {
+    final id = profile.id;
+    final fieldName = kind.name;
+    final secret = kind == AiProfileField.key;
+    final fieldError =
+        _showFieldErrors && profile.enabled && !profile.isFieldValid(kind)
+        ? t(switch (kind) {
+            AiProfileField.name => 'aiProfilesNameRequired',
+            AiProfileField.url =>
+              value.trim().isEmpty
+                  ? 'aiProfilesUrlRequired'
+                  : 'aiProfilesUrlInvalid',
+            AiProfileField.model => 'aiProfilesModelRequired',
+            AiProfileField.key => 'aiProfilesKeyRequired',
+          })
+        : null;
     final secretVisible = secret && _visibleSecretIds.contains(id);
     return Padding(
+      key: _fieldAnchors.putIfAbsent((id, kind), GlobalKey.new),
       padding: const EdgeInsets.only(top: 20),
       child: TextFormField(
         key: ValueKey(
-          secret ? '$id/$kind/${keyRevisions[id] ?? 0}' : '$id/$kind',
+          secret ? '$id/$fieldName/${keyRevisions[id] ?? 0}' : '$id/$fieldName',
         ),
         initialValue: value,
         contextMenuBuilder: buildEditableTextMenu,
@@ -424,7 +471,11 @@ class _AiProfilesScreenState extends ConsumerState<AiProfilesScreen> {
         enableIMEPersonalizedLearning: !secret,
         decoration: InputDecoration(
           labelText: label,
-          helperText: kind == 'url' ? t('aiProfilesUrlHint') : null,
+          helperText: kind == AiProfileField.url
+              ? t('aiProfilesUrlHint')
+              : null,
+          errorText: fieldError,
+          errorMaxLines: 3,
           suffixIcon: secret
               ? IconButton(
                   tooltip: t(secretVisible ? 'hideApiKey' : 'showApiKey'),

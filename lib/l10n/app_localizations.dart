@@ -265,8 +265,11 @@ class AppLocalizations {
       'aiProfilesFallback': "Try the next model on failure",
       'aiProfilesFallbackHint':
           "On failure, the same content is sent to the next enabled service.",
-      'aiProfilesIncomplete':
-          "Complete the name, URL, model ID and key for enabled models, or disable them.",
+      'aiProfilesNameRequired': "Enter a model name.",
+      'aiProfilesUrlRequired': "Enter the service URL.",
+      'aiProfilesUrlInvalid': "Enter a valid HTTP or HTTPS URL.",
+      'aiProfilesModelRequired': "Enter the model ID.",
+      'aiProfilesKeyRequired': "Enter an API key for this model.",
       'aiProfilesUnavailable':
           "Configuration unavailable. Close this page and try again.",
       'aiProfilesSaveFailed':
@@ -1211,7 +1214,11 @@ class AppLocalizations {
 
       'aiProfilesFallback': "不可用时自动尝试下一模型",
       'aiProfilesFallbackHint': "失败时会将同一内容发送至下一个启用服务。",
-      'aiProfilesIncomplete': "请补全已启用模型的名称、地址、模型标识和密钥，或关闭该项。",
+      'aiProfilesNameRequired': "请输入模型名称。",
+      'aiProfilesUrlRequired': "请输入服务地址。",
+      'aiProfilesUrlInvalid': "请输入有效的 HTTP 或 HTTPS 地址。",
+      'aiProfilesModelRequired': "请输入模型标识。",
+      'aiProfilesKeyRequired': "请输入此模型的 API Key。",
       'aiProfilesUnavailable': "配置暂时不可用，请关闭页面后重试。",
       'aiProfilesSaveFailed': "配置未保存，请检查本地存储后重试。",
       'aiProfilesSave': "保存模型配置",
@@ -2054,7 +2061,11 @@ class AppLocalizations {
 
       'aiProfilesFallback': "失敗時に次のモデルを試す",
       'aiProfilesFallbackHint': "失敗時は同じ内容を次の有効なサービスへ送信します。",
-      'aiProfilesIncomplete': "有効なモデルの名前・URL・モデルID・キーを入力するか、無効にしてください。",
+      'aiProfilesNameRequired': "モデルの名前を入力してください。",
+      'aiProfilesUrlRequired': "サービスの URL を入力してください。",
+      'aiProfilesUrlInvalid': "有効な HTTP または HTTPS の URL を入力してください。",
+      'aiProfilesModelRequired': "モデル ID を入力してください。",
+      'aiProfilesKeyRequired': "このモデルの API キーを入力してください。",
       'aiProfilesUnavailable': "設定を読み込めません。画面を閉じて再試行してください。",
       'aiProfilesSaveFailed': "設定を保存できませんでした。ローカルストレージを確認して再試行してください。",
       'aiProfilesSave': "モデル設定を保存",
