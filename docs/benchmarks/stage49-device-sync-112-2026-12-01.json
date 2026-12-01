@@ -1,0 +1,68 @@
+{
+  "build": 112,
+  "release_source": "23386efbe8626a4539ab84f2fa6acd8ae19c940e",
+  "windows_peer": {
+    "runtime": "Flutter test harness using the app LAN service",
+    "database": "disposable SQLite database",
+    "production_installation_changed": false
+  },
+  "pixel": {
+    "build": 112,
+    "physical_wifi": true,
+    "adb_forward": false,
+    "adb_reverse": false,
+    "fixture_only": true,
+    "attachments_bidirectional_sha256_verified": true,
+    "conflict_reproduced_after_repeat": true,
+    "adopted_peer_text_in_pixel_ui": true,
+    "post_adoption_sync_conflicts": 0,
+    "tasks": 2,
+    "attachments": 2,
+    "isolated_package_removed": true,
+    "release_installation_path_unchanged": true,
+    "qa_apk_sha256": "6a715946aa3e502fe22bbe29c0189d585e7da98c027c7e2cda4703d78b9b0f8a",
+    "local_apk_and_source_archive_recycled": true
+  },
+  "deepseek": {
+    "model": "deepseek-flash",
+    "provider_http_recovered": 200,
+    "simple_probe_returned_invalid_json": true,
+    "strict_app_task_extraction_passed": true,
+    "reminders_extracted": 1,
+    "reminder_time_present": true,
+    "fallback_used": false,
+    "synthetic_input_only": true
+  },
+  "iphone": {
+    "isolated_candidate": {
+      "source": "23386efbe8626a4539ab84f2fa6acd8ae19c940e",
+      "github_run": 46600615383,
+      "artifact": 15463582336,
+      "archive_digest": "sha256:ccf8c3879129af38401db99ab1c484836d91bf3bbe009716dd23dac42917a8b0",
+      "ipa_sha256": "26e1c9854e84622cac5ee53aab1061d3ad9acadc13ddb46d7ba55ec29687a997",
+      "version": "1.8.26+112",
+      "signing": "unsigned"
+    },
+    "device_installation_verified": false,
+    "lan_sync_verified": false,
+    "isolated_candidate_installation_reported": true,
+    "exchange_attempt_suspended": {
+      "windows_received_prior_iphone_rows": 21,
+      "windows_fixture_stopped": true,
+      "windows_temporary_copy_sent_to_recycle_bin": true,
+      "pixel_received_iphone_prior_rows": false,
+      "source_iphone_app_identity_verified": true,
+      "source_iphone_app_scope": "existing acceptance build 112"
+    },
+    "user_reported_both_fixture_attachments_opened": true,
+    "existing_app_audit": {
+      "prior_21_task_rows_unchanged": true,
+      "prior_media_rows_unchanged": true,
+      "exact_test_records_identified": 3,
+      "trash_reported_by_operator": true,
+      "trash_not_confirmed_by_usb": true,
+      "other_31_task_rows_unchanged_during_cleanup": true,
+      "media_and_settings_unchanged_during_cleanup": true
+    }
+  }
+}
