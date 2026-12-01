@@ -334,217 +334,6 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
                 );
               },
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Divider(height: 1),
-            ),
-            Consumer(
-              builder: (context, ref, _) {
-                final uiScale = ref.watch(uiScaleProvider);
-                final notifier = ref.read(uiScaleProvider.notifier);
-                final percent = (uiScale * 100).round();
-                final isDefault = (uiScale - 1.0).abs() < 0.01;
-                final normalScale =
-                    MediaQuery.textScalerOf(context).scale(14) <= 18.2;
-                final platform = Theme.of(context).platform;
-                final showDesktopHint =
-                    platform == TargetPlatform.windows ||
-                    platform == TargetPlatform.macOS ||
-                    platform == TargetPlatform.linux;
-                return Padding(
-                  key: const ValueKey('preferences-ui-scale'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 520),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (normalScale) ...[
-                                ExcludeSemantics(
-                                  child: Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: colors.primary.withValues(
-                                        alpha: 0.09,
-                                      ),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Icon(
-                                      Icons.zoom_in_rounded,
-                                      size: 20,
-                                      color: colors.primary,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                              ],
-                              Flexible(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      t('uiScale'),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                    if (showDesktopHint) ...[
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        t('uiScaleDesktopHint'),
-                                        key: const ValueKey(
-                                          'preferences-ui-scale-desktop-hint',
-                                        ),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              color: colors.onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (!isDefault) ...[
-                            TextButton(
-                              key: const ValueKey('preferences-ui-scale-reset'),
-                              onPressed: notifier.reset,
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(48, 44),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                ),
-                              ),
-                              child: Text(t('uiScaleReset')),
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: colors.surfaceContainer,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: colors.outlineVariant.withValues(
-                                  alpha: 0.45,
-                                ),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  key: const ValueKey(
-                                    'preferences-ui-scale-out',
-                                  ),
-                                  tooltip: t('uiScaleOut'),
-                                  constraints: const BoxConstraints(
-                                    minWidth: 48,
-                                    minHeight: 48,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.remove_rounded,
-                                    size: 18,
-                                  ),
-                                  onPressed:
-                                      uiScale <= UiScaleNotifier.minScale + 0.005
-                                      ? null
-                                      : () => notifier.step(-1),
-                                ),
-                                PopupMenuButton<double>(
-                                  key: const ValueKey(
-                                    'preferences-ui-scale-menu',
-                                  ),
-                                  tooltip: t('uiScale'),
-                                  onSelected: notifier.setScale,
-                                  itemBuilder: (context) => [
-                                    for (final preset
-                                        in UiScaleNotifier.presets)
-                                      CheckedPopupMenuItem<double>(
-                                        value: preset,
-                                        checked:
-                                            (uiScale - preset).abs() < 0.015,
-                                        child: Text(
-                                          '${(preset * 100).round()}%',
-                                          style: const TextStyle(
-                                            fontFeatures:
-                                                AppTheme.tabularFigures,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      minWidth: 58,
-                                      minHeight: 48,
-                                    ),
-                                    child: Center(
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                        ),
-                                        child: Text(
-                                          '$percent%',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontFeatures:
-                                                AppTheme.tabularFigures,
-                                            color: isDefault
-                                                ? colors.onSurface
-                                                : colors.primary,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  key: const ValueKey(
-                                    'preferences-ui-scale-in',
-                                  ),
-                                  tooltip: t('uiScaleIn'),
-                                  constraints: const BoxConstraints(
-                                    minWidth: 48,
-                                    minHeight: 48,
-                                  ),
-                                  icon: const Icon(Icons.add_rounded, size: 18),
-                                  onPressed:
-                                      uiScale >= UiScaleNotifier.maxScale - 0.005
-                                      ? null
-                                      : () => notifier.step(1),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
             const SizedBox(height: 6),
           ],
         ),
@@ -703,6 +492,128 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
             ],
           );
         },
+      ),
+      const SizedBox(height: 16),
+      Card.outlined(
+        child: ExpansionTile(
+          key: const ValueKey('preferences-ui-scale-section'),
+          leading: const Icon(Icons.zoom_in_rounded),
+          title: Text(t('uiScale')),
+          shape: const Border(),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Consumer(
+              builder: (context, ref, _) {
+                final uiScale = ref.watch(uiScaleProvider);
+                final notifier = ref.read(uiScaleProvider.notifier);
+                final platform = Theme.of(context).platform;
+                final showDesktopHint =
+                    platform == TargetPlatform.windows ||
+                    platform == TargetPlatform.macOS ||
+                    platform == TargetPlatform.linux;
+                return Column(
+                  key: const ValueKey('preferences-ui-scale'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (showDesktopHint) ...[
+                      Text(
+                        t('uiScaleDesktopHint'),
+                        key: const ValueKey(
+                          'preferences-ui-scale-desktop-hint',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainer,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                key: const ValueKey('preferences-ui-scale-out'),
+                                tooltip: t('uiScaleOut'),
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                icon: const Icon(Icons.remove_rounded),
+                                onPressed:
+                                    uiScale <= UiScaleNotifier.minScale + 0.005
+                                    ? null
+                                    : () => notifier.step(-1),
+                              ),
+                              PopupMenuButton<double>(
+                                key: const ValueKey(
+                                  'preferences-ui-scale-menu',
+                                ),
+                                tooltip: t('uiScale'),
+                                onSelected: notifier.setScale,
+                                itemBuilder: (context) => [
+                                  for (final preset in UiScaleNotifier.presets)
+                                    CheckedPopupMenuItem<double>(
+                                      value: preset,
+                                      checked: (uiScale - preset).abs() < 0.015,
+                                      child: Text('${(preset * 100).round()}%'),
+                                    ),
+                                ],
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 58,
+                                    minHeight: 48,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      '${(uiScale * 100).round()}%',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: AppTheme.tabularFigures,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                key: const ValueKey('preferences-ui-scale-in'),
+                                tooltip: t('uiScaleIn'),
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                icon: const Icon(Icons.add_rounded),
+                                onPressed:
+                                    uiScale >= UiScaleNotifier.maxScale - 0.005
+                                    ? null
+                                    : () => notifier.step(1),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if ((uiScale - 1.0).abs() >= 0.01)
+                          TextButton(
+                            key: const ValueKey('preferences-ui-scale-reset'),
+                            onPressed: notifier.reset,
+                            child: Text(t('uiScaleReset')),
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
       const SizedBox(height: 24),
     ];

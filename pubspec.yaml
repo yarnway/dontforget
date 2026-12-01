@@ -1,7 +1,7 @@
 name: dont_forget
 description: "Local-first reminders, task scheduling and AI-assisted capture."
 publish_to: 'none'
-version: 1.8.25+110
+version: 1.8.26+111
 
 environment:
   sdk: '>=3.12.0 <4.0.0'

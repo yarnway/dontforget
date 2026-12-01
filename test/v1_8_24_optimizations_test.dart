@@ -409,6 +409,7 @@ void main() {
           ],
         );
         addTearDown(() async {
+          await container.read(homeControllerProvider.notifier).cancelRecording();
           container.dispose();
           await db.close(createBackup: false);
           await root.delete(recursive: true);
@@ -425,17 +426,23 @@ void main() {
             );
         final home = container.read(homeControllerProvider.notifier);
 
+        final preview = Completer<String>();
+        final subscription = container.listen(homeControllerProvider, (_, next) {
+          if (next.voicePreview.isNotEmpty && !preview.isCompleted) {
+            preview.complete(next.voicePreview);
+          }
+        });
+        addTearDown(subscription.close);
         expect(await home.startRecording(), isTrue);
         home.startGestureTranscription();
         // Feed >= 16000 PCM bytes (~0.5s of 16kHz 16-bit mono audio) while held.
         recorder.audio!.add(Uint8List(18000));
-        await Future<void>.delayed(const Duration(milliseconds: 60));
+        final liveText = await preview.future.timeout(
+          const Duration(seconds: 10),
+        );
 
         expect(container.read(homeControllerProvider).isRecording, isTrue);
-        expect(
-          container.read(homeControllerProvider).voicePreview,
-          '上滑右转实时识别中',
-        );
+        expect(liveText, '上滑右转实时识别中');
 
         recorder.audio!.add(Uint8List(8000));
         final resolved = await home.stopRecordingToText();

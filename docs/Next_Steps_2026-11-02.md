@@ -20,7 +20,14 @@
 
 - **Windows 本地候选。** 正式 build 110 可见运行态正常覆盖至 111。27 个安装文件、业务数据、录音、DPAPI 凭据和开始菜单重开通过。Windows 图形自动化尚无法访问 DontForget，待补设置交互验收。[Windows 111 回执](benchmarks/windows-upgrade-111-local-2026-11-30.json)
 - **Pixel 本地候选。** 固定证书的两份 APK 和 AAB 均通过核验，ARM64 包从 build 110 同签名覆盖至 111。升级前后事项、附件和已有云服务配置一致。实机确认缩放默认折叠、展开调整及恢复 100%，两种预设均可见，Gemini 可创建编辑草稿。测试草稿已退出且未保存。[Pixel 111 回执](benchmarks/pixel-upgrade-111-local-2026-11-30.json)
-- **GitHub 候选。** 第一轮 Windows CI 的 Whisper 渐进转写测试未在固定 60 毫秒内收到预览。测试改为等待真实预览事件，语音专项 12 项通过。仅测试变动的 `858f97a` 已推送并触发复跑。后续校验 CI 制品与最终设备升级，再安排发布。公开安装后直接使用的共享凭据仍需要服务端代理及授权配置。[首次 CI](https://github.com/yarnway/dontforget/actions/runs/46447065367) · [复跑 CI](https://github.com/yarnway/dontforget/actions/runs/46453084638)
+- **GitHub 候选。** 第一轮 Windows CI 的 Whisper 渐进转写测试未在固定 60 毫秒内收到预览。测试改为等待真实预览事件，语音专项 12 项通过。仅测试变动的 `858f97a` 复跑已通过，实机验收见下方记录。[首次 CI](https://github.com/yarnway/dontforget/actions/runs/46447065367) · [复跑 CI](https://github.com/yarnway/dontforget/actions/runs/46453084638)
+
+### 12 月 1 日 · build 111 GitHub 候选实机验收
+
+- **源码与自动化。** `858f97a` 通过 Windows／Linux 质量检查和五平台构建。独立核对 8 份制品、Android 固定发行签名，以及未签名 iOS IPA 的主应用、两个扩展和共享组。[候选 CI](https://github.com/yarnway/dontforget/actions/runs/46453084638) · [制品核验回执](benchmarks/github-candidate-111-2026-12-01.json)
+- **Windows。** 最新备份后，从 build 111 可见运行态正常覆盖至 GitHub 同版候选并从开始菜单重开。27 个安装文件、21 条事项、4 条媒体记录、4 份原始录音、设置和 DPAPI 凭据一致。图形自动化工具仍无法接入此应用，直接设置交互待补。[运行中覆盖回执](benchmarks/windows-upgrade-111-ci-2026-12-01.json)
+- **Pixel 8 Pro。** 固定证书 ARM64 包从本地 build 111 同签名覆盖至 GitHub build 111。冷重开后，前后备份中的 9 条事项、4 条媒体记录、4 份附件和设置一致，导出历史为本次验证产生。腾讯云和 DeepSeek 配置保留。GitHub 候选实测缩放默认折叠、调节及复位，两种预设可见，Gemini 可打开编辑草稿。[同签名覆盖回执](benchmarks/pixel-upgrade-111-ci-2026-12-01.json)
+- **待执行。** 核对主线最终构建。iPhone 的同身份候选已启动构建，收到 IPA 后执行 AltStore 覆盖与实机交互验证。需要共享默认 API Key 时，另行配置服务端代理与授权。[iPhone 同身份候选 CI](https://github.com/yarnway/dontforget/actions/runs/46553082932)
 
 本机固定 Flutter 3.44.9 下，备份、恢复、窗口和更新服务专项 101 项通过，通知协议、路由和关于页专项 107 项通过。两组均无失败。阶段 46 的 USB 项按实际开发阻塞处理。下方为各阶段证据和历史执行记录，以上表格为当前排序。
 
