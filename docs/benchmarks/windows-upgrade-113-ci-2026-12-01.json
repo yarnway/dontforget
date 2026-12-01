@@ -1,0 +1,89 @@
+{
+  "timestamp_utc": "2026-12-01T12:51:49+00:00",
+  "version": "1.8.27+113",
+  "previous_version": "1.8.27+113",
+  "mode": "running-overlay",
+  "source": "18c3e2e430465313a56fb2202b544319f0cd0bd0",
+  "ci_run_id": 46640246231,
+  "package_origin": "GitHub Actions CI build 113 Windows candidate",
+  "artifacts": {
+    "setup_exe_sha256": "fb36ee2f0b9c32cbf1b49c5dda3cf9b90c41ecead9b59c66d25de3ae06678046",
+    "portable_zip_sha256": "9837dfd2c04eddb5ef7355c76caf8a32645b68d1b683e32b05bd47df2f0c13be",
+    "installed_pe_version": "1.8.27.113"
+  },
+  "running_at_install_pid": 30044,
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "pre_upgrade_backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-upgrade-113-ci-backup-20261201-205141",
+  "before_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "journal_mode": "delete",
+    "db_bytes": 57344,
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  },
+  "installer_exit": 0,
+  "graceful_release_logged": true,
+  "previous_pid_exited": true,
+  "matching_files": 27,
+  "after_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "journal_mode": "delete",
+    "db_bytes": 57344,
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  },
+  "ordinary_start_menu_launch": true,
+  "new_window": {
+    "Id": 28604,
+    "SessionId": 1,
+    "Class": "FLUTTER_RUNNER_WIN32_WINDOW",
+    "Title": "DontForget",
+    "Visible": true,
+    "GracefulExitVerified": true,
+    "ErrorLogCreated": false
+  },
+  "after_reopen": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "journal_mode": "delete",
+    "db_bytes": 57344,
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  }
+}

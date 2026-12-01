@@ -1,0 +1,75 @@
+{
+  "timestamp_utc": "2026-12-01T14:37:09+00:00",
+  "device": "Pixel 8 Pro",
+  "application_id": "com.yarnway.dontforget",
+  "candidate": {
+    "run_id": 46640246231,
+    "archive_id": 15486724911,
+    "archive_digest": "sha256:f6b08d90e3558046b15235350fd61a026598f6caef57e7dcef1f565a5911b419",
+    "source_commit": "18c3e2e430465313a56fb2202b544319f0cd0bd0",
+    "apk_sha256": "b3e269a3a260a660d6ea6db9dd811d1180e1fa0c2c11df2fc6b958f5a28ac587",
+    "apk_signer_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1"
+  },
+  "before": {
+    "version": "1.8.26",
+    "build": 112,
+    "apk_sha256": "1022bcbcf9d9a117ce173b823405be237490f9e4d31eef9ace471a54119ac269"
+  },
+  "backup_before": {
+    "format": "DFBK2",
+    "schema": 17,
+    "transfer_and_media_digests_verified": true,
+    "backup_has_no_configured_api_credentials": true,
+    "counts": {
+      "reminders": 30,
+      "media_records": 8,
+      "settings": 1
+    },
+    "verified_attachments": 8,
+    "archive_size": 1179967
+  },
+  "credential_status_before": {
+    "tencent_asr_present": true,
+    "model_configured_and_keystore_backed": true
+  },
+  "install_exit_code": 0,
+  "install_success_reported": true,
+  "after": {
+    "version": "1.8.27",
+    "build": 113,
+    "apk_sha256": "b3e269a3a260a660d6ea6db9dd811d1180e1fa0c2c11df2fc6b958f5a28ac587"
+  },
+  "normal_cold_reopen": true,
+  "credential_status_after": {
+    "tencent_asr_present": true,
+    "model_configured_and_keystore_backed": true
+  },
+  "backup_after": {
+    "format": "DFBK2",
+    "schema": 17,
+    "transfer_and_media_digests_verified": true,
+    "backup_has_no_configured_api_credentials": true,
+    "counts": {
+      "reminders": 30,
+      "media_records": 8,
+      "settings": 1
+    },
+    "verified_attachments": 8,
+    "archive_size": 1179967
+  },
+  "business_rows_equal": {
+    "reminders": true,
+    "media_records": true
+  },
+  "attachments_equal": true,
+  "settings_equal_excluding_export_history": true,
+  "settings_only_differing_draft_key": "lastPortableBackup",
+  "scoped_runtime_errors": 0,
+  "ui_verification": {
+    "about_version_113_visible": true,
+    "content_management_db_stats_visible": true,
+    "content_management_db_stats_text": "数据库占用 64.00 KiB，可回收约 0 B",
+    "content_management_compact_button_visible": true,
+    "webp_launcher_icons_packaged": 20
+  }
+}
