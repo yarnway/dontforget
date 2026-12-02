@@ -1,0 +1,76 @@
+{
+  "timestamp_utc": "2026-12-02T07:23:21+00:00",
+  "device": "Pixel 8 Pro",
+  "application_id": "com.yarnway.dontforget",
+  "candidate": {
+    "run_id": 46827066474,
+    "archive_id": 15580091502,
+    "archive_digest": "sha256:8b0b2542a1110f2f7598992a4f9185736ca4abacf38b25bee2f62e13c4a32cd3",
+    "source_commit": "85f8baa87992743ec7720b4a44bfbf2e3b7371b4",
+    "apk_sha256": "3f235e1ff1d8ba688b1c0efd8f01a5de7099ebd965ecbe5b2695c8f1d56b5efa",
+    "apk_signer_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1"
+  },
+  "before": {
+    "version": "1.8.27",
+    "build": 117,
+    "apk_sha256": "da9e5a80172a17a8e4e5c7e69ce9b75d4c61daace42ed410d24701a7bdeebbb2"
+  },
+  "backup_before": {
+    "file": "dontforget-2026-12-02-141342229.dfbackup",
+    "format": "DFBK2",
+    "schema": 17,
+    "transfer_and_media_digests_verified": true,
+    "backup_has_no_configured_api_credentials": true,
+    "counts": {
+      "reminders": 30,
+      "media_records": 8,
+      "settings": 1
+    },
+    "verified_attachments": 8,
+    "archive_size": 1180620
+  },
+  "credential_status_before": {
+    "model_configured_and_keystore_backed": true
+  },
+  "install_exit_code": 0,
+  "install_success_reported": true,
+  "after": {
+    "version": "1.8.27",
+    "build": 118,
+    "apk_sha256": "3f235e1ff1d8ba688b1c0efd8f01a5de7099ebd965ecbe5b2695c8f1d56b5efa"
+  },
+  "normal_cold_reopen": true,
+  "credential_status_after": {
+    "model_configured_and_keystore_backed": true
+  },
+  "backup_after": {
+    "file": "dontforget-2026-12-02-152258566.dfbackup",
+    "format": "DFBK2",
+    "schema": 17,
+    "transfer_and_media_digests_verified": true,
+    "backup_has_no_configured_api_credentials": true,
+    "counts": {
+      "reminders": 30,
+      "media_records": 8,
+      "settings": 1
+    },
+    "verified_attachments": 8,
+    "archive_size": 1180620
+  },
+  "business_rows_equal": {
+    "reminders": true,
+    "media_records": true
+  },
+  "attachments_equal": true,
+  "settings_equal_excluding_export_history": true,
+  "scoped_runtime_errors": 0,
+  "ui_verification": {
+    "about_version_118_visible": true,
+    "composer_upload_tooltip": "上传素材",
+    "upload_sheet_title": "上传素材",
+    "upload_sheet_description": "将自动解析内容并为您创建智能待办与日程提醒",
+    "upload_sheet_formats_footer": "支持图片、文档、PDF 与视频",
+    "future_empty_state_heading": "暂无未来日程",
+    "command_palette_top_action": "快速记录, 聚焦下方输入框，立即记录新事项"
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "timestamp_utc": "2026-12-02T07:20:52.164082+00:00",
+  "version": "1.8.27+118",
+  "previous_version": "1.8.27+118",
+  "mode": "running-overlay",
+  "source": "85f8baa87992743ec7720b4a44bfbf2e3b7371b4",
+  "package_origin": "GitHub Actions CI build 118 Windows candidate",
+  "artifacts": {
+    "setup_exe_bytes": 13489968,
+    "setup_exe_sha256": "e2b4bc8e61bd01ce55585d1cf5685ddccd9c48fecf63eebbfcdb8b1fa5d7e6cc",
+    "portable_zip_bytes": 15863440,
+    "portable_zip_sha256": "cecde2f0ea9f6dc74c638cbd05e8c5948fb7900c2a1bab2d9703632f0c915a13",
+    "installed_pe_version": "1.8.27.118"
+  },
+  "running_at_install_pid": 32288,
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "pre_upgrade_backup_dir": "C:\\Users\\Wayne\\.gemini\\antigravity\\brain\\a42b0c42-3a82-4021-a617-c9ecfd172541\\scratch\\win_upgrade_118_ci\\backup",
+  "before_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "journal_mode": "delete",
+    "db_bytes": 57344,
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  },
+  "installer_exit": 0,
+  "graceful_release_logged": true,
+  "previous_pid_exited": true,
+  "matching_files": 27,
+  "after_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "journal_mode": "delete",
+    "db_bytes": 57344,
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  },
+  "ordinary_start_menu_launch": true,
+  "new_window": {
+    "Id": 36812,
+    "Class": "FLUTTER_RUNNER_WIN32_WINDOW",
+    "Title": "DontForget",
+    "Visible": true,
+    "GracefulExitVerified": true,
+    "ErrorLogCreated": false
+  },
+  "after_reopen": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "journal_mode": "delete",
+    "db_bytes": 57344,
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  },
+  "ci_run_id": 46827066474
+}

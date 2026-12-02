@@ -1,0 +1,89 @@
+{
+  "version": "1.8.27+118",
+  "source": "85f8baa87992743ec7720b4a44bfbf2e3b7371b4",
+  "ci_run": 46827066474,
+  "ci_note": "All 7 CI jobs (Linux & Windows analyze/test + 5 platform candidate builds) succeeded on the first attempt.",
+  "artifacts": [
+    {
+      "platform": "windows",
+      "verified_packages": 2,
+      "run_id": 46827066474,
+      "archive_id": 15578908032,
+      "archive_digest": "sha256:f2295fd6385ee06a4ee99cc1529f8534b7b7b8227cc2b47f2b6bb62d5a686999",
+      "files": {
+        "DontForget_Setup_v1.8.27.exe": {
+          "bytes": 13489968,
+          "sha256": "e2b4bc8e61bd01ce55585d1cf5685ddccd9c48fecf63eebbfcdb8b1fa5d7e6cc"
+        },
+        "DontForget_Windows_Portable_v1.8.27.zip": {
+          "bytes": 15863440,
+          "sha256": "cecde2f0ea9f6dc74c638cbd05e8c5948fb7900c2a1bab2d9703632f0c915a13"
+        }
+      }
+    },
+    {
+      "platform": "android",
+      "verified_packages": 3,
+      "run_id": 46827066474,
+      "archive_id": 15580091502,
+      "archive_digest": "sha256:8b0b2542a1110f2f7598992a4f9185736ca4abacf38b25bee2f62e13c4a32cd3",
+      "files": {
+        "DontForget_Android_arm64_v1.8.27.apk": {
+          "bytes": 10656607,
+          "sha256": "3f235e1ff1d8ba688b1c0efd8f01a5de7099ebd965ecbe5b2695c8f1d56b5efa"
+        },
+        "DontForget_Android_v1.8.27.apk": {
+          "bytes": 29512462,
+          "sha256": "c5142df52a03459a90d480fc215f6cb348abad4b3d52e1b155112a6b811fc0f7"
+        },
+        "DontForget_Android_v1.8.27.aab": {
+          "bytes": 63217441,
+          "sha256": "de48853515da8fca1f92bf246f25e7ad985b50710c615f897550419d2bbfddc5"
+        }
+      }
+    },
+    {
+      "platform": "linux",
+      "verified_packages": 1,
+      "run_id": 46827066474,
+      "archive_id": 15579062229,
+      "archive_digest": "sha256:0087c815fe8dd6165e1f4ca07d36064dd36decebc98694cce73c1ba24c1aac00",
+      "files": {
+        "DontForget_Linux_x64_v1.8.27.tar.gz": {
+          "bytes": 12784632,
+          "sha256": "995cd3bd72449fd9b1062d4e8bd7c84a5cbc755ac620c00004c7714b6477acea"
+        }
+      }
+    },
+    {
+      "platform": "ios",
+      "verified_packages": 1,
+      "run_id": 46827066474,
+      "archive_id": 15579378918,
+      "archive_digest": "sha256:c1eb3ebe9d05c434c236e45376401e9959921583aebeab56423f86b9f342f0db",
+      "files": {
+        "DontForget_iOS_unsigned_v1.8.27.ipa": {
+          "bytes": 11016410,
+          "sha256": "a87570c6562b8fb4cc9ba2273e78661a704bf9f96947fdab0d69e90243e29b8b"
+        }
+      }
+    },
+    {
+      "platform": "macos",
+      "verified_packages": 1,
+      "run_id": 46827066474,
+      "archive_id": 15578834144,
+      "archive_digest": "sha256:174c3564863906fd01e900298193060cc38f12d44d18dff83d4a1dd0a8b90b25",
+      "files": {
+        "DontForget_macOS_unnotarized_v1.8.27.zip": {
+          "bytes": 25613425,
+          "sha256": "8c886eed626a002ea9bd864e869389b48a01da1d6b9674b25205fb777d9e934d"
+        }
+      }
+    }
+  ],
+  "android_release_signature_verified": true,
+  "android_release_cert_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1",
+  "android_ic_stat_dontforget_verified_in_apk_resources": true,
+  "macos_universal_architectures_verified": true
+}
