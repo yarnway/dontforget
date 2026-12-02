@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dont_forget/models/reminder.dart';
@@ -6,11 +7,22 @@ import 'package:dont_forget/services/notification_service.dart';
 
 class _NativeNotifications implements FlutterLocalNotificationsPlugin {
   final List<String> calls = [];
+  final List<String?> androidIcons = [];
   Future<void> Function()? onInitialize;
   Future<void> Function()? onCancel;
+  bool failPrimaryIconOnce = false;
 
-  Future<bool> _initialize() async {
+  Future<bool> _initialize(InitializationSettings? settings) async {
+    final icon = settings?.android?.defaultIcon;
+    androidIcons.add(icon);
     calls.add('initialize');
+    if (failPrimaryIconOnce && icon == 'ic_stat_dontforget') {
+      failPrimaryIconOnce = false;
+      throw PlatformException(
+        code: 'invalid_icon',
+        message: 'The resource ic_stat_dontforget could not be found.',
+      );
+    }
     await onInitialize?.call();
     calls.add('ready');
     return true;
@@ -26,7 +38,10 @@ class _NativeNotifications implements FlutterLocalNotificationsPlugin {
   dynamic noSuchMethod(Invocation invocation) {
     switch (invocation.memberName) {
       case #initialize:
-        return _initialize();
+        final settings = invocation.positionalArguments.isNotEmpty
+            ? invocation.positionalArguments.first as InitializationSettings?
+            : null;
+        return _initialize(settings);
       case #cancel:
         return _cancel();
       case #getNotificationAppLaunchDetails:
@@ -113,6 +128,23 @@ void main() {
     () async {
       await service.scheduleReminder(reminder('completed', completed: true));
       expect(native.calls, ['cancel', 'cancelled']);
+    },
+  );
+
+  test(
+    'falls back to @mipmap/ic_launcher if Android ic_stat_dontforget is missing',
+    () async {
+      native.failPrimaryIconOnce = true;
+      await service.scheduleReminder(reminder('fallback-icon'));
+      expect(native.androidIcons, ['ic_stat_dontforget', '@mipmap/ic_launcher']);
+      expect(native.calls, [
+        'cancel',
+        'cancelled',
+        'initialize',
+        'initialize',
+        'ready',
+        'schedule',
+      ]);
     },
   );
 }

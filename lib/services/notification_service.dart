@@ -753,42 +753,7 @@ class NotificationService {
       _datasetEpoch = await _readDatasetEpoch();
 
       if (usesNativeNotifications) {
-        const AndroidInitializationSettings initializationSettingsAndroid =
-            AndroidInitializationSettings('ic_stat_dontforget');
-
-        final DarwinInitializationSettings initializationSettingsDarwin =
-            DarwinInitializationSettings(
-              requestSoundPermission: false,
-              requestBadgePermission: false,
-              requestAlertPermission: false,
-              notificationCategories: NotificationActionPresentation.categories(
-                'ios',
-                language,
-              ),
-            );
-
-        final InitializationSettings initializationSettings =
-            InitializationSettings(
-              android: initializationSettingsAndroid,
-              iOS: initializationSettingsDarwin,
-              macOS: DarwinInitializationSettings(
-                requestSoundPermission: false,
-                requestBadgePermission: false,
-                requestAlertPermission: false,
-                notificationCategories:
-                    NotificationActionPresentation.categories(
-                      'macos',
-                  language,
-                    ),
-              ),
-            );
-
-        final initialized = await flutterLocalNotificationsPlugin.initialize(
-          initializationSettings,
-          onDidReceiveNotificationResponse: _receiveNotificationResponse,
-          onDidReceiveBackgroundNotificationResponse:
-              notificationActionBackground,
-        );
+        final initialized = await _initializeNativePlugin(language);
         // In plugin 17.2.x Darwin returns the authorization request result.
         // With every request flag false it returns false after successfully
         // registering callbacks. Android's false still means initialization
@@ -811,6 +776,51 @@ class NotificationService {
     } catch (e) {
       if (_strictFailures || rethrowFailures) rethrow;
       debugPrint('Notification init error: $e');
+    }
+  }
+
+  Future<bool?> _initializeNativePlugin(String language) async {
+    InitializationSettings buildSettings(String androidDefaultIcon) =>
+        InitializationSettings(
+          android: AndroidInitializationSettings(androidDefaultIcon),
+          iOS: DarwinInitializationSettings(
+            requestSoundPermission: false,
+            requestBadgePermission: false,
+            requestAlertPermission: false,
+            notificationCategories: NotificationActionPresentation.categories(
+              'ios',
+              language,
+            ),
+          ),
+          macOS: DarwinInitializationSettings(
+            requestSoundPermission: false,
+            requestBadgePermission: false,
+            requestAlertPermission: false,
+            notificationCategories: NotificationActionPresentation.categories(
+              'macos',
+              language,
+            ),
+          ),
+        );
+
+    try {
+      return await flutterLocalNotificationsPlugin.initialize(
+        buildSettings('ic_stat_dontforget'),
+        onDidReceiveNotificationResponse: _receiveNotificationResponse,
+        onDidReceiveBackgroundNotificationResponse:
+            notificationActionBackground,
+      );
+    } on PlatformException catch (e) {
+      if (e.code != 'invalid_icon') rethrow;
+      debugPrint(
+        'Primary Android notification icon missing; falling back to @mipmap/ic_launcher: $e',
+      );
+      return flutterLocalNotificationsPlugin.initialize(
+        buildSettings('@mipmap/ic_launcher'),
+        onDidReceiveNotificationResponse: _receiveNotificationResponse,
+        onDidReceiveBackgroundNotificationResponse:
+            notificationActionBackground,
+      );
     }
   }
 

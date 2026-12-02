@@ -4,6 +4,7 @@ import struct
 import zipfile
 
 ABIS = {'arm64-v8a': (2, 183), 'armeabi-v7a': (1, 40), 'x86_64': (2, 62)}
+REQUIRED_ANDROID_RESOURCES = (b'ic_stat_dontforget',)
 
 
 def requires_arm64(version):
@@ -34,6 +35,18 @@ def libraries(apk, expected):
                     struct.unpack('<H', header[18:20])[0] != machine):
                 raise ValueError('APK library ELF architecture mismatch')
             result.setdefault(abi, []).append(filename)
+        if 'resources.arsc' in seen:
+            arsc = archive.read('resources.arsc')
+            missing = [
+                resource.decode('ascii')
+                for resource in REQUIRED_ANDROID_RESOURCES
+                if resource not in arsc
+            ]
+            if missing:
+                raise ValueError(
+                    'APK resources.arsc is missing required notification resource(s): '
+                    + ', '.join(missing)
+                )
     if set(result) != set(expected):
         raise ValueError('APK ABI inventory mismatch')
     for files in result.values():

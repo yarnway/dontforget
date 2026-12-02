@@ -133,6 +133,11 @@ class BundleSizeOptimizationsTest(unittest.TestCase):
         mipmap_res = ROOT / 'android' / 'app' / 'src' / 'main' / 'res'
         self.assertEqual(list(mipmap_res.glob('mipmap-*/*.png')), [])
         self.assertGreaterEqual(len(list(mipmap_res.glob('mipmap-*/*.webp'))), 20)
+        # Android release resource shrinking must keep the monochrome notification small icon.
+        keep_xml = mipmap_res / 'raw' / 'keep.xml'
+        self.assertTrue(keep_xml.is_file())
+        self.assertIn('@drawable/ic_stat_dontforget', keep_xml.read_text(encoding='utf-8'))
+        self.assertGreaterEqual(len(list(mipmap_res.glob('drawable-*/ic_stat_dontforget.png'))), 5)
 
         # Dead 2015 legacy UCRT directory must stay removed from the repository.
         self.assertFalse((ROOT / 'windows_redist').exists())

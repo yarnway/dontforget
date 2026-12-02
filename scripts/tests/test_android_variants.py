@@ -66,6 +66,18 @@ class AndroidVariantsTest(unittest.TestCase):
             archive.writestr('assets/only', b'fixture')
         with self.assertRaises(ValueError): libraries(self.small, ['arm64-v8a'])
 
+    def test_resources_arsc_must_retain_android_notification_icon(self):
+        apk(self.small, ['arm64-v8a'])
+        with zipfile.ZipFile(self.small, 'a') as archive:
+            archive.writestr('resources.arsc', b'launch_background\x00ic_launcher_background')
+        with self.assertRaises(ValueError):
+            libraries(self.small, ['arm64-v8a'])
+
+        apk(self.small, ['arm64-v8a'])
+        with zipfile.ZipFile(self.small, 'a') as archive:
+            archive.writestr('resources.arsc', b'launch_background\x00ic_stat_dontforget')
+        self.assertEqual(set(libraries(self.small, ['arm64-v8a'])), {'arm64-v8a'})
+
     def test_three_android_files_are_required_by_platform_publisher(self):
         import test_platform_release as fixtures
         fixture = fixtures.ReleaseFilesTest()
