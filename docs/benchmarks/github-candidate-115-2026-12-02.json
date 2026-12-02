@@ -1,0 +1,89 @@
+{
+  "version": "1.8.27+115",
+  "source": "f1b416e009ab9f22c0072774039c9158375f915b",
+  "ci_run": 46775125385,
+  "ci_note": "Initial Build android candidate job hit a transient runner network error downloading Gradle artifacts; rerun-failed-jobs on the exact same commit f1b416e succeeded cleanly across all 7 jobs.",
+  "artifacts": [
+    {
+      "platform": "windows",
+      "verified_packages": 2,
+      "run_id": 46775125385,
+      "archive_id": 15555612220,
+      "archive_digest": "sha256:97433c2b5de65ef23d112a39bdc20237e4a604af79e5cf4d4e1e9bb13fbca528",
+      "files": {
+        "DontForget_Setup_v1.8.27.exe": {
+          "bytes": 13480361,
+          "sha256": "449c4277477779136315b61ce24619df00712f0a7491fec2bf2044a8cf028991"
+        },
+        "DontForget_Windows_Portable_v1.8.27.zip": {
+          "bytes": 15852732,
+          "sha256": "5bfaa2aaeeb31d092741c629e3e4132e71dac7d3d2a2c849781c728c15b16892"
+        }
+      }
+    },
+    {
+      "platform": "android",
+      "verified_packages": 3,
+      "run_id": 46775125385,
+      "archive_id": 15556826708,
+      "archive_digest": "sha256:0f79c9c9d652ffdaed8c8a28883996d796f83e09c1dc819cadc3a8409c214581",
+      "files": {
+        "DontForget_Android_arm64_v1.8.27.apk": {
+          "bytes": 10636935,
+          "sha256": "d49a7da8988d5d1c9066836e68f12c5b372c6763b07a430b1d4b5a2dead6b128"
+        },
+        "DontForget_Android_v1.8.27.apk": {
+          "bytes": 29470482,
+          "sha256": "b251f399ea2cf7b3e5bea4a574a350d58046b5159434718313549c48773272d9"
+        },
+        "DontForget_Android_v1.8.27.aab": {
+          "bytes": 63143884,
+          "sha256": "348eaa394d96580ff75134738b8fb060dd69eb920e13db675dc7073eb6add728"
+        }
+      }
+    },
+    {
+      "platform": "linux",
+      "verified_packages": 1,
+      "run_id": 46775125385,
+      "archive_id": 15554379185,
+      "archive_digest": "sha256:21b5f13f9b0b1b1a3e3137b3eb5ff0707e9f0130fff99b4d466ded46aff4c8f5",
+      "files": {
+        "DontForget_Linux_x64_v1.8.27.tar.gz": {
+          "bytes": 12774153,
+          "sha256": "69011a509cfb6912fc9d3eb85f92ff930d3e23cf6457c497f3e80945e7cdce1b"
+        }
+      }
+    },
+    {
+      "platform": "ios",
+      "verified_packages": 1,
+      "run_id": 46775125385,
+      "archive_id": 15554254407,
+      "archive_digest": "sha256:621709100e867f4e8e015137432a71beaae24349fb3d9d828f74636bf9ff92d0",
+      "files": {
+        "DontForget_iOS_unsigned_v1.8.27.ipa": {
+          "bytes": 11006842,
+          "sha256": "4b7b3d4e009e100aae57d7ec21478f7c07042861679e487ced59420d1c0d4490"
+        }
+      }
+    },
+    {
+      "platform": "macos",
+      "verified_packages": 1,
+      "run_id": 46775125385,
+      "archive_id": 15556950189,
+      "archive_digest": "sha256:6c0eca80f37991da36d9967dbf1e814d2a9a9b0ce287815f2af1e235e14f9861",
+      "files": {
+        "DontForget_macOS_unnotarized_v1.8.27.zip": {
+          "bytes": 25596886,
+          "sha256": "b686d057b1b41b2fc7609c7f72fc819063761f5edaa3e1f26fb4e3ee0e914b11"
+        }
+      }
+    }
+  ],
+  "android_release_signature_verified": true,
+  "android_release_cert_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1",
+  "ios_unsigned_host_extensions_verified": true,
+  "macos_universal_architectures_verified": true
+}

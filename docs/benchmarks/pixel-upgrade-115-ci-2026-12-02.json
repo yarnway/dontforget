@@ -1,0 +1,77 @@
+{
+  "timestamp_utc": "2026-12-02T00:50:09+00:00",
+  "device": "Pixel 8 Pro",
+  "application_id": "com.yarnway.dontforget",
+  "candidate": {
+    "run_id": 46775125385,
+    "archive_id": 15556826708,
+    "archive_digest": "sha256:0f79c9c9d652ffdaed8c8a28883996d796f83e09c1dc819cadc3a8409c214581",
+    "source_commit": "f1b416e009ab9f22c0072774039c9158375f915b",
+    "apk_sha256": "d49a7da8988d5d1c9066836e68f12c5b372c6763b07a430b1d4b5a2dead6b128",
+    "apk_signer_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1"
+  },
+  "before": {
+    "version": "1.8.27",
+    "build": 114,
+    "apk_sha256": "d7a65df8ff4ebed82f3aa5f35c3f3d467e169e3066462ac478840baf5fe23b58"
+  },
+  "backup_before": {
+    "format": "DFBK2",
+    "schema": 17,
+    "transfer_and_media_digests_verified": true,
+    "backup_has_no_configured_api_credentials": true,
+    "counts": {
+      "reminders": 30,
+      "media_records": 8,
+      "settings": 1
+    },
+    "verified_attachments": 8,
+    "archive_size": 1180620
+  },
+  "credential_status_before": {
+    "model_configured_and_keystore_backed": true
+  },
+  "install_exit_code": 0,
+  "install_success_reported": true,
+  "after": {
+    "version": "1.8.27",
+    "build": 115,
+    "apk_sha256": "d49a7da8988d5d1c9066836e68f12c5b372c6763b07a430b1d4b5a2dead6b128"
+  },
+  "normal_cold_reopen": true,
+  "credential_status_after": {
+    "model_configured_and_keystore_backed": true
+  },
+  "backup_after": {
+    "format": "DFBK2",
+    "schema": 17,
+    "transfer_and_media_digests_verified": true,
+    "backup_has_no_configured_api_credentials": true,
+    "counts": {
+      "reminders": 30,
+      "media_records": 8,
+      "settings": 1
+    },
+    "verified_attachments": 8,
+    "archive_size": 1180620
+  },
+  "business_rows_equal": {
+    "reminders": true,
+    "media_records": true
+  },
+  "attachments_equal": true,
+  "settings_equal_excluding_export_history": true,
+  "scoped_runtime_errors": 0,
+  "ui_verification": {
+    "about_version_115_visible": true,
+    "no_3choice_buttons_anywhere": true,
+    "home_silent_when_granted": true,
+    "revoked_home_shows_one_tap_allow": true,
+    "one_tap_opens_native_android_dialog": true,
+    "accidental_deny_shows_android_step_by_step_guide": true,
+    "denied_guide_text": "系统设置 → 应用 → 别忘了（DontForget）→ 通知 → 开启「所有通知」开关，返回后自动生效。",
+    "android_system_notification_settings_jump_activity": "com.android.settings/.Settings$AppNotificationSettingsActivity",
+    "banner_auto_hides_on_resume_after_regrant": true,
+    "settings_panel_clean_without_3choice": true
+  }
+}
