@@ -1,0 +1,91 @@
+{
+  "timestamp_utc": "2026-12-02T06:14:08+00:00",
+  "device": "Pixel 8 Pro",
+  "application_id": "com.yarnway.dontforget",
+  "candidate": {
+    "run_id": 46804136380,
+    "archive_id": 15569054437,
+    "archive_digest": "sha256:f7b8a9243592f4f0393fa80d77c50614fe41edc07789904ba2a509e3b63f77ca",
+    "source_commit": "c24465bfcd61d774c87aece0fa4de4720882f0b8",
+    "apk_sha256": "da9e5a80172a17a8e4e5c7e69ce9b75d4c61daace42ed410d24701a7bdeebbb2",
+    "apk_signer_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1"
+  },
+  "before": {
+    "version": "1.8.27",
+    "build": 115,
+    "apk_sha256": "d49a7da8988d5d1c9066836e68f12c5b372c6763b07a430b1d4b5a2dead6b128"
+  },
+  "backup_before": {
+    "file": "dontforget-2026-12-02-111556170.dfbackup",
+    "format": "DFBK2",
+    "schema": 17,
+    "transfer_and_media_digests_verified": true,
+    "backup_has_no_configured_api_credentials": true,
+    "counts": {
+      "reminders": 30,
+      "media_records": 8,
+      "settings": 1
+    },
+    "verified_attachments": 8,
+    "archive_size": 1180620
+  },
+  "credential_status_before": {
+    "model_configured_and_keystore_backed": true
+  },
+  "install_exit_code": 0,
+  "install_success_reported": true,
+  "after": {
+    "version": "1.8.27",
+    "build": 117,
+    "apk_sha256": "da9e5a80172a17a8e4e5c7e69ce9b75d4c61daace42ed410d24701a7bdeebbb2"
+  },
+  "normal_cold_reopen": true,
+  "credential_status_after": {
+    "model_configured_and_keystore_backed": true
+  },
+  "backup_after": {
+    "file": "dontforget-2026-12-02-141342229.dfbackup",
+    "format": "DFBK2",
+    "schema": 17,
+    "transfer_and_media_digests_verified": true,
+    "backup_has_no_configured_api_credentials": true,
+    "counts": {
+      "reminders": 30,
+      "media_records": 8,
+      "settings": 1
+    },
+    "verified_attachments": 8,
+    "archive_size": 1180620
+  },
+  "business_rows_equal": {
+    "reminders": true,
+    "media_records": true
+  },
+  "attachments_equal": true,
+  "settings_equal_excluding_export_history": true,
+  "scoped_runtime_errors": 0,
+  "live_notification_delivery_verification": {
+    "invalid_icon_init_error_eliminated": true,
+    "pending_repairs_cleared_to_zero": true,
+    "test_notification_posted": true,
+    "notification_channel": "notification_diagnostics",
+    "notification_icon_resource_id": "0x7f06001e (drawable/ic_stat_dontforget)",
+    "notification_title": "【测试】DontForget 通知",
+    "num_posted_by_app": 1,
+    "num_blocked": 0
+  },
+  "ui_verification": {
+    "about_version_117_visible": true,
+    "home_silent_when_granted": true,
+    "preferences_live_badge_when_granted": "已开启",
+    "preferences_live_badge_when_revoked": "未开启",
+    "panel_semantic_status_pill": "已允许",
+    "revoked_dismiss_shows_quiet_appbar_indicator": "系统通知未开启，点击开启",
+    "quiet_appbar_indicator_tap_restores_banner": true,
+    "first_denial_shows_android_recovery_guide": true,
+    "second_denial_auto_opens_android_notification_settings": "com.android.settings/.Settings$AppNotificationSettingsActivity",
+    "auto_settings_escape_snackbar": "已打开系统通知设置，开启通知开关后返回即可自动生效。",
+    "banner_auto_hides_on_resume_after_regrant": true,
+    "preferences_badge_recovers_to_enabled": "已开启"
+  }
+}
