@@ -1269,6 +1269,7 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
                               child: NotificationPermissionPromptBanner(
                                 compact: true,
                                 dismissible: false,
+                                showDeliveryTips: true,
                               ),
                             ),
                           const SizedBox(height: 8),

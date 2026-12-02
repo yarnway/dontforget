@@ -14,14 +14,18 @@ class SystemNotificationSettings {
     this._launchUri,
     this._openAndroidSettings,
     this._queryWindowsToast,
+    this._queryWindowsToastSetting,
   });
 
-  static const _channel = MethodChannel('com.yarnway.dontforget/system_settings');
+  static const _channel = MethodChannel(
+    'com.yarnway.dontforget/system_settings',
+  );
 
   final TargetPlatform? _platform;
   final Future<bool> Function(Uri uri)? _launchUri;
   final Future<bool> Function()? _openAndroidSettings;
   final Future<bool?> Function()? _queryWindowsToast;
+  final Future<WindowsToastSetting> Function()? _queryWindowsToastSetting;
 
   TargetPlatform? get platform =>
       kIsWeb ? null : (_platform ?? defaultTargetPlatform);
@@ -71,14 +75,25 @@ class SystemNotificationSettings {
     return launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
-  Future<bool?> readWindowsToastEnabled() async {
-    if (platform != TargetPlatform.windows) return null;
+  Future<WindowsToastSetting> readWindowsToastSetting() async {
+    if (platform != TargetPlatform.windows) return WindowsToastSetting.unknown;
+    if (_queryWindowsToastSetting != null) {
+      return _queryWindowsToastSetting();
+    }
     if (_queryWindowsToast != null) {
-      return _queryWindowsToast();
+      final enabled = await _queryWindowsToast();
+      return switch (enabled) {
+        true => WindowsToastSetting.enabled,
+        false => WindowsToastSetting.disabledForUser,
+        null => WindowsToastSetting.unknown,
+      };
     }
     if (Platform.environment.containsKey('FLUTTER_TEST')) {
-      return null;
+      return WindowsToastSetting.unknown;
     }
-    return WindowsToast.queryNotificationSetting();
+    return WindowsToast.queryDetailedNotificationSetting();
   }
+
+  Future<bool?> readWindowsToastEnabled() async =>
+      (await readWindowsToastSetting()).isEnabled;
 }

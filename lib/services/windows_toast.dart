@@ -5,6 +5,27 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'text_bounds.dart';
 
+/// Detailed WinRT `ToastNotifier.Setting` result for desktop diagnostics.
+enum WindowsToastSetting {
+  enabled,
+  disabledForApplication,
+  disabledForUser,
+  disabledByGroupPolicy,
+  disabledByManifest,
+  unknown;
+
+  bool? get isEnabled => switch (this) {
+    WindowsToastSetting.enabled => true,
+    WindowsToastSetting.disabledForApplication ||
+    WindowsToastSetting.disabledForUser ||
+    WindowsToastSetting.disabledByGroupPolicy ||
+    WindowsToastSetting.disabledByManifest => false,
+    WindowsToastSetting.unknown => null,
+  };
+
+  bool get isBlocked => isEnabled == false;
+}
+
 /// Windows toast delivery for reminders.
 ///
 /// The desktop build has no scheduled OS notification channel, so due
@@ -166,10 +187,23 @@ class WindowsToast {
       '::CreateToastNotifier("$appUserModelId")\n'
       'if (\$null -ne \$notifier.Setting) { Write-Output \$notifier.Setting.ToString() }';
 
-  /// Queries whether Windows currently allows toast notifications for this app.
-  /// Returns `true` when `Enabled`, `false` when blocked by user/app/policy, or
-  /// `null` if the query could not be completed.
-  static Future<bool?> queryNotificationSetting({
+  /// Parses the WinRT `NotificationSetting` enum string returned by PowerShell.
+  static WindowsToastSetting parseNotificationSetting(String raw) {
+    final value = raw.trim();
+    return switch (value) {
+      'Enabled' => WindowsToastSetting.enabled,
+      'DisabledForApplication' => WindowsToastSetting.disabledForApplication,
+      'DisabledForUser' => WindowsToastSetting.disabledForUser,
+      'DisabledByGroupPolicy' => WindowsToastSetting.disabledByGroupPolicy,
+      'DisabledByManifest' => WindowsToastSetting.disabledByManifest,
+      _ => value.startsWith('Disabled')
+          ? WindowsToastSetting.disabledForUser
+          : WindowsToastSetting.unknown,
+    };
+  }
+
+  /// Queries the detailed WinRT toast notification setting for this app.
+  static Future<WindowsToastSetting> queryDetailedNotificationSetting({
     @visibleForTesting
     Future<ProcessResult> Function(List<String> arguments)? runner,
   }) async {
@@ -183,16 +217,20 @@ class WindowsToast {
         '-Command',
         querySettingScript(),
       ]);
-      if (result.exitCode != 0) return null;
-      final value = (result.stdout?.toString() ?? '').trim();
-      if (value.isEmpty) return null;
-      if (value == 'Enabled') return true;
-      if (value.startsWith('Disabled')) return false;
-      return null;
+      if (result.exitCode != 0) return WindowsToastSetting.unknown;
+      return parseNotificationSetting(result.stdout?.toString() ?? '');
     } catch (_) {
-      return null;
+      return WindowsToastSetting.unknown;
     }
   }
+
+  /// Queries whether Windows currently allows toast notifications for this app.
+  /// Returns `true` when `Enabled`, `false` when blocked by user/app/policy, or
+  /// `null` if the query could not be completed.
+  static Future<bool?> queryNotificationSetting({
+    @visibleForTesting
+    Future<ProcessResult> Function(List<String> arguments)? runner,
+  }) async => (await queryDetailedNotificationSetting(runner: runner)).isEnabled;
 
   /// Shows one toast. Failures are reported instead of being swallowed, so a
   /// blocked PowerShell policy is diagnosable from the app log.

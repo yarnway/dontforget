@@ -23,6 +23,10 @@ class _FakePermissionBackend implements NotificationPermissionBackend {
     required this.platform,
     required this.status,
     this.statusAfterRequest,
+    this.exactAlarmStatus,
+    this.exactAlarmAfterRequest,
+    this.alertsEnabled,
+    this.soundsEnabled,
     this.throwOnRequest = false,
   });
 
@@ -31,21 +35,31 @@ class _FakePermissionBackend implements NotificationPermissionBackend {
 
   NotificationPermissionStatus status;
   NotificationPermissionStatus? statusAfterRequest;
+  NotificationPermissionStatus? exactAlarmStatus;
+  NotificationPermissionStatus? exactAlarmAfterRequest;
+  bool? alertsEnabled;
+  bool? soundsEnabled;
   bool throwOnRequest;
   int requestCalls = 0;
+  int exactAlarmRequestCalls = 0;
   int readCalls = 0;
 
   @override
   Future<NotificationAuthorization> readAuthorization() async {
     readCalls++;
-    return NotificationAuthorization(status);
+    return NotificationAuthorization(
+      status,
+      alertsEnabled: alertsEnabled,
+      soundsEnabled: soundsEnabled,
+    );
   }
 
   @override
   Future<NotificationPermissionStatus> readExactAlarms() async =>
-      platform == TargetPlatform.android
-      ? NotificationPermissionStatus.granted
-      : NotificationPermissionStatus.unsupported;
+      exactAlarmStatus ??
+      (platform == TargetPlatform.android
+          ? NotificationPermissionStatus.granted
+          : NotificationPermissionStatus.unsupported);
 
   @override
   Future<void> requestNotifications() async {
@@ -59,7 +73,12 @@ class _FakePermissionBackend implements NotificationPermissionBackend {
   }
 
   @override
-  Future<void> requestExactAlarms() async {}
+  Future<void> requestExactAlarms() async {
+    exactAlarmRequestCalls++;
+    if (exactAlarmAfterRequest != null) {
+      exactAlarmStatus = exactAlarmAfterRequest!;
+    }
+  }
 }
 
 void main() {
@@ -111,19 +130,39 @@ void main() {
       expect(script, contains('Setting'));
     });
 
-    test('queryNotificationSetting parses Enabled vs Disabled outputs', () async {
+    test('queryDetailedNotificationSetting parses all WinRT setting reasons', () async {
       expect(
-        await WindowsToast.queryNotificationSetting(
+        await WindowsToast.queryDetailedNotificationSetting(
           runner: (_) async => ProcessResult(1, 0, 'Enabled\r\n', ''),
         ),
-        isTrue,
+        WindowsToastSetting.enabled,
       );
       expect(
-        await WindowsToast.queryNotificationSetting(
+        await WindowsToast.queryDetailedNotificationSetting(
           runner: (_) async =>
               ProcessResult(1, 0, 'DisabledForApplication\r\n', ''),
         ),
-        isFalse,
+        WindowsToastSetting.disabledForApplication,
+      );
+      expect(
+        await WindowsToast.queryDetailedNotificationSetting(
+          runner: (_) async => ProcessResult(1, 0, 'DisabledForUser\r\n', ''),
+        ),
+        WindowsToastSetting.disabledForUser,
+      );
+      expect(
+        await WindowsToast.queryDetailedNotificationSetting(
+          runner: (_) async =>
+              ProcessResult(1, 0, 'DisabledByGroupPolicy\r\n', ''),
+        ),
+        WindowsToastSetting.disabledByGroupPolicy,
+      );
+      expect(
+        await WindowsToast.queryDetailedNotificationSetting(
+          runner: (_) async =>
+              ProcessResult(1, 0, 'DisabledByManifest\r\n', ''),
+        ),
+        WindowsToastSetting.disabledByManifest,
       );
       expect(
         await WindowsToast.queryNotificationSetting(
@@ -291,8 +330,11 @@ void main() {
         expect(notifier.state.deniedAfterAttempt, isTrue);
         expect(notifier.state.showManualGuide, isTrue);
 
-        // User taps "前往系统通知设置".
-        expect(await notifier.openSystemSettings(), isTrue);
+        // Retrying after a prior denial automatically opens OS settings so
+        // permanently-suppressed OS prompts never feel like a dead button.
+        final secondDenied = await notifier.enableNotifications();
+        expect(secondDenied.osBlocked, isTrue);
+        expect(secondDenied.openedSystemSettings, isTrue);
         expect(openedSettings, 1);
 
         // User enables notifications in Android Settings and returns to app.
@@ -302,6 +344,85 @@ void main() {
         expect(notifier.state.needsPrompt, isFalse);
         expect(notifier.state.deniedAfterAttempt, isFalse);
         expect(retries, 1);
+      },
+    );
+
+    test(
+      'dismissing banner activates quiet AppBar indicator and reveal clears it',
+      () async {
+        final backend = _FakePermissionBackend(
+          platform: TargetPlatform.android,
+          status: NotificationPermissionStatus.notEnabled,
+        );
+        final notifier = NotificationPermissionPolicyNotifier(
+          notifications: notifications,
+          permissionService: NotificationPermissionService(backend: backend),
+          systemSettings: const SystemNotificationSettings(
+            platform: TargetPlatform.android,
+          ),
+        );
+        await notifier.ready;
+        expect(notifier.state.shouldShowInUseBanner, isTrue);
+        expect(notifier.state.shouldShowQuietIndicator, isFalse);
+
+        notifier.dismissForSession();
+        expect(notifier.state.shouldShowInUseBanner, isFalse);
+        expect(notifier.state.shouldShowQuietIndicator, isTrue);
+
+        notifier.revealPromptIfNeeded();
+        expect(notifier.state.shouldShowInUseBanner, isTrue);
+        expect(notifier.state.shouldShowQuietIndicator, isFalse);
+      },
+    );
+
+    test(
+      'exact alarm optimization prompts only in editor tips and retries reminders when granted',
+      () async {
+        final backend = _FakePermissionBackend(
+          platform: TargetPlatform.android,
+          status: NotificationPermissionStatus.granted,
+          exactAlarmStatus: NotificationPermissionStatus.notEnabled,
+          exactAlarmAfterRequest: NotificationPermissionStatus.granted,
+        );
+        var retries = 0;
+        final notifier = NotificationPermissionPolicyNotifier(
+          notifications: notifications,
+          permissionService: NotificationPermissionService(backend: backend),
+          systemSettings: const SystemNotificationSettings(
+            platform: TargetPlatform.android,
+          ),
+          onRetryReminders: () async => retries++,
+        );
+        await notifier.ready;
+        expect(notifier.state.needsPrompt, isFalse);
+        expect(notifier.state.isExactAlarmBlocked, isTrue);
+        expect(notifier.state.needsDeliveryOptimization, isTrue);
+
+        expect(await notifier.enableExactAlarms(), isTrue);
+        expect(backend.exactAlarmRequestCalls, 1);
+        expect(retries, 1);
+        expect(notifier.state.isExactAlarmBlocked, isFalse);
+
+        // Apple degraded presentation (banners or sounds disabled) triggers optimization tip.
+        final appleBackend = _FakePermissionBackend(
+          platform: TargetPlatform.iOS,
+          status: NotificationPermissionStatus.granted,
+          alertsEnabled: false,
+          soundsEnabled: true,
+        );
+        final appleNotifier = NotificationPermissionPolicyNotifier(
+          notifications: notifications,
+          permissionService: NotificationPermissionService(
+            backend: appleBackend,
+          ),
+          systemSettings: const SystemNotificationSettings(
+            platform: TargetPlatform.iOS,
+          ),
+        );
+        await appleNotifier.ready;
+        expect(appleNotifier.state.isOsBlocked, isFalse);
+        expect(appleNotifier.state.isPresentationDegraded, isTrue);
+        expect(appleNotifier.state.needsDeliveryOptimization, isTrue);
       },
     );
 
@@ -558,7 +679,7 @@ void main() {
     );
 
     testWidgets(
-      'NotificationPermissionPanel shows Windows status, recovery guide, and settings button without 3-choice chips',
+      'NotificationPermissionPanel shows granular Windows status without unsupported contradiction',
       (tester) async {
         var openedSettings = 0;
 
@@ -581,7 +702,8 @@ void main() {
                       status: NotificationPermissionStatus.unsupported,
                     ),
                   ),
-                  windowsToastEnabled: false,
+                  windowsToastSetting:
+                      WindowsToastSetting.disabledForApplication,
                   onOpenSystemSettings: () async {
                     openedSettings++;
                     return true;
@@ -593,9 +715,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('始终允许'), findsNothing);
-        expect(find.text('使用时允许'), findsNothing);
-        expect(find.text('本次允许'), findsNothing);
+        expect(find.text('此平台暂不支持'), findsNothing);
+        expect(find.text('已关闭'), findsOneWidget);
         expect(
           find.byKey(const ValueKey('notification-windows-toast-status')),
           findsOneWidget,
@@ -604,13 +725,136 @@ void main() {
           find.byKey(const ValueKey('notification-panel-denial-guide')),
           findsOneWidget,
         );
-        expect(find.textContaining('Windows 设置 → 系统 → 通知'), findsOneWidget);
+        expect(find.textContaining('单独关闭「DontForget」的通知开关'), findsOneWidget);
 
         await tester.tap(
           find.byKey(const ValueKey('notification-panel-open-settings')),
         );
         await tester.pumpAndSettle();
         expect(openedSettings, 1);
+      },
+    );
+
+    testWidgets(
+      'iOS denial guide offers Check again instead of dead Ask again button and editor banner shows exact alarm tip',
+      (tester) async {
+        final iosBackend = _FakePermissionBackend(
+          platform: TargetPlatform.iOS,
+          status: NotificationPermissionStatus.notEnabled,
+          statusAfterRequest: NotificationPermissionStatus.notEnabled,
+        );
+        final iosContainer = ProviderContainer(
+          overrides: [
+            notificationServiceProvider.overrideWithValue(notifications),
+            notificationPermissionServiceProvider.overrideWithValue(
+              NotificationPermissionService(backend: iosBackend),
+            ),
+            systemNotificationSettingsProvider.overrideWithValue(
+              const SystemNotificationSettings(platform: TargetPlatform.iOS),
+            ),
+          ],
+        );
+        addTearDown(iosContainer.dispose);
+        await iosContainer
+            .read(notificationPermissionPolicyProvider.notifier)
+            .ready;
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: iosContainer,
+            child: const MaterialApp(
+              locale: Locale('zh'),
+              supportedLocales: [Locale('zh')],
+              localizationsDelegates: [
+                AppLocalizationsDelegate(),
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: Scaffold(body: NotificationPermissionPromptBanner()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('notification-enable-now')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('notification-open-settings')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('notification-recheck')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('notification-enable-now')),
+          findsNothing,
+        );
+
+        // Editor delivery tip for Android exact alarm disabled.
+        final androidBackend = _FakePermissionBackend(
+          platform: TargetPlatform.android,
+          status: NotificationPermissionStatus.granted,
+          exactAlarmStatus: NotificationPermissionStatus.notEnabled,
+          exactAlarmAfterRequest: NotificationPermissionStatus.granted,
+        );
+        final androidContainer = ProviderContainer(
+          overrides: [
+            notificationServiceProvider.overrideWithValue(notifications),
+            notificationPermissionServiceProvider.overrideWithValue(
+              NotificationPermissionService(backend: androidBackend),
+            ),
+            systemNotificationSettingsProvider.overrideWithValue(
+              const SystemNotificationSettings(
+                platform: TargetPlatform.android,
+              ),
+            ),
+          ],
+        );
+        addTearDown(androidContainer.dispose);
+        await androidContainer
+            .read(notificationPermissionPolicyProvider.notifier)
+            .ready;
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: androidContainer,
+            child: const MaterialApp(
+              key: ValueKey('exact-alarm-app'),
+              locale: Locale('zh'),
+              supportedLocales: [Locale('zh')],
+              localizationsDelegates: [
+                AppLocalizationsDelegate(),
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: Scaffold(
+                body: NotificationPermissionPromptBanner(
+                  compact: true,
+                  dismissible: false,
+                  showDeliveryTips: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('notification-optimization-prompt')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('notification-enable-exact-alarm')),
+        );
+        await tester.pumpAndSettle();
+        expect(androidBackend.exactAlarmRequestCalls, 1);
+        expect(
+          find.byKey(const ValueKey('notification-optimization-prompt')),
+          findsNothing,
+        );
       },
     );
   });

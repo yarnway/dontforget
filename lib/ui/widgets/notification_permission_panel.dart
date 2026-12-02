@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../l10n/notification_permission_prompt_strings.dart';
 import '../formatters/notification_coverage.dart';
 import '../../models/notification_schedule_status.dart';
 import '../../services/notification_permission_service.dart';
 import '../../services/system_notification_reader.dart';
+import '../../services/windows_toast.dart';
 import 'notification_permission_prompt.dart';
 
 /// Permission checks never display an operating-system prompt. Requests are
@@ -20,6 +22,7 @@ class NotificationPermissionPanel extends StatefulWidget {
     this.onReadSystemNotifications,
     this.onOpenSystemSettings,
     this.onRefreshPolicy,
+    this.windowsToastSetting = WindowsToastSetting.unknown,
     this.windowsToastEnabled,
     this.deniedAfterAttempt = false,
     this.policyBusy = false,
@@ -32,6 +35,7 @@ class NotificationPermissionPanel extends StatefulWidget {
   final Future<({int attempted, int failed})> Function()? onRetryReminders;
   final Future<bool> Function()? onOpenSystemSettings;
   final Future<void> Function()? onRefreshPolicy;
+  final WindowsToastSetting windowsToastSetting;
   final bool? windowsToastEnabled;
   final bool deniedAfterAttempt;
   final bool policyBusy;
@@ -134,6 +138,9 @@ class _NotificationPermissionPanelState
       _refreshQueued = false;
       unawaited(_run(_service.refresh));
     }
+    if (isExplicitRequest && mounted && widget.onRefreshPolicy != null) {
+      unawaited(widget.onRefreshPolicy!());
+    }
   }
 
   Future<void> _retryReminders() async {
@@ -221,6 +228,50 @@ class _NotificationPermissionPanelState
     final snapshot = _snapshot;
     final status = snapshot?.authorization.status;
     final canRequest = snapshot?.canRequestNotifications ?? false;
+    final effectiveWindowsSetting =
+        widget.windowsToastSetting != WindowsToastSetting.unknown
+        ? widget.windowsToastSetting
+        : switch (widget.windowsToastEnabled) {
+            true => WindowsToastSetting.enabled,
+            false => WindowsToastSetting.disabledForUser,
+            null => WindowsToastSetting.unknown,
+          };
+    final useWindowsDesktopStatus =
+        !canRequest && effectiveWindowsSetting != WindowsToastSetting.unknown;
+    final isPositive = useWindowsDesktopStatus
+        ? effectiveWindowsSetting == WindowsToastSetting.enabled
+        : status == NotificationPermissionStatus.granted;
+    final isBlocked = useWindowsDesktopStatus
+        ? effectiveWindowsSetting.isBlocked
+        : (canRequest && status == NotificationPermissionStatus.notEnabled);
+    final isWarning =
+        !isBlocked && status == NotificationPermissionStatus.provisional;
+    final pillBackground = isBlocked
+        ? colors.errorContainer.withValues(alpha: 0.78)
+        : isPositive
+        ? colors.primaryContainer.withValues(alpha: 0.78)
+        : isWarning
+        ? colors.tertiaryContainer.withValues(alpha: 0.78)
+        : colors.surfaceContainerHighest;
+    final pillForeground = isBlocked
+        ? colors.onErrorContainer
+        : isPositive
+        ? colors.onPrimaryContainer
+        : isWarning
+        ? colors.onTertiaryContainer
+        : colors.onSurfaceVariant;
+    final statusText = useWindowsDesktopStatus
+        ? notificationPromptText(
+            context,
+            effectiveWindowsSetting == WindowsToastSetting.enabled
+                ? 'windowsStatusEnabled'
+                : 'windowsStatusDisabled',
+          )
+        : l10n.get(
+            status == null
+                ? 'notificationPermissionChecking'
+                : _statusKey(status),
+          );
     final retryResult = _retryResult;
     final retryMessage = _retryFailed
         ? l10n.get('notificationRetryFailed')
@@ -259,23 +310,53 @@ class _NotificationPermissionPanelState
             const SizedBox(height: 10),
             Semantics(
               liveRegion: true,
-              child: Text(
-                l10n.get(
-                  status == null
-                      ? 'notificationPermissionChecking'
-                      : _statusKey(status),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
                 ),
-                key: const ValueKey('notification-permission-status'),
-                style: Theme.of(context).textTheme.bodyLarge,
+                decoration: BoxDecoration(
+                  color: pillBackground,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isBlocked
+                          ? Icons.notifications_off_outlined
+                          : isPositive
+                          ? Icons.check_circle_outline_rounded
+                          : isWarning
+                          ? Icons.warning_amber_rounded
+                          : Icons.info_outline_rounded,
+                      size: 16,
+                      color: pillForeground,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        statusText,
+                        key: const ValueKey('notification-permission-status'),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: pillForeground,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
-              l10n.get(
-                snapshot == null || canRequest
-                    ? 'notificationPermissionHint'
-                    : 'notificationPermissionUnsupportedHint',
-              ),
+              useWindowsDesktopStatus
+                  ? notificationPromptText(context, 'windowsStatusHint')
+                  : l10n.get(
+                      snapshot == null || canRequest
+                          ? 'notificationPermissionHint'
+                          : 'notificationPermissionUnsupportedHint',
+                    ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (snapshot?.authorization.alertsEnabled == false ||
@@ -286,13 +367,14 @@ class _NotificationPermissionPanelState
               ),
             NotificationPermissionGuidanceSection(
               platform: snapshot?.platform,
+              windowsToastSetting: effectiveWindowsSetting,
               windowsToastEnabled: widget.windowsToastEnabled,
               showRecoveryGuide:
                   (canRequest &&
                       status == NotificationPermissionStatus.notEnabled) ||
                   widget.deniedAfterAttempt ||
                   _deniedAfterRequest ||
-                  widget.windowsToastEnabled == false,
+                  effectiveWindowsSetting.isBlocked,
               onOpenSystemSettings: widget.onOpenSystemSettings,
               busy: _busy || widget.policyBusy,
             ),
@@ -477,7 +559,10 @@ class _NotificationPermissionPanelState
                     key: const ValueKey('notification-exact-alarm-request'),
                     onPressed: _busy
                         ? null
-                        : () => _run(_service.requestExactAlarms),
+                        : () => _run(
+                            _service.requestExactAlarms,
+                            isExplicitRequest: true,
+                          ),
                     child: Text(l10n.get('notificationExactAlarmRequest')),
                   ),
                 TextButton.icon(

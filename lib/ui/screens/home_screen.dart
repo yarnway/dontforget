@@ -17,6 +17,7 @@ import '../../providers/ui_scale_provider.dart';
 import '../../providers/global_capture_provider.dart';
 import '../../providers/home_controller.dart';
 import '../../l10n/preferences_strings.dart';
+import '../../l10n/notification_permission_prompt_strings.dart';
 import '../theme/app_theme.dart';
 import '../../services/notification_service.dart';
 import '../../services/notification_permission_service.dart';
@@ -846,6 +847,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           );
                         },
                       ),
+                    ),
+                    Consumer(
+                      builder: (context, ref, _) {
+                        final showIndicator = ref.watch(
+                          notificationPermissionPolicyProvider.select(
+                            (s) => s.shouldShowQuietIndicator,
+                          ),
+                        );
+                        if (!showIndicator) return const SizedBox.shrink();
+                        return IconButton(
+                          key: const ValueKey(
+                            'home-notification-off-indicator',
+                          ),
+                          icon: Icon(
+                            Icons.notifications_off_outlined,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          tooltip: notificationPromptText(
+                            context,
+                            'quietIndicatorTooltip',
+                          ),
+                          onPressed: () => ref
+                              .read(
+                                notificationPermissionPolicyProvider.notifier,
+                              )
+                              .revealPromptIfNeeded(),
+                        );
+                      },
                     ),
                     IconButton(
                       icon: const Icon(Icons.settings_outlined),

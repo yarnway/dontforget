@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database_helper.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/preferences_strings.dart';
+import '../../l10n/notification_permission_prompt_strings.dart';
 import '../../l10n/content_management_strings.dart';
 import '../../l10n/data_protection_strings.dart';
 import '../../models/settings.dart';
@@ -173,9 +174,20 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
     required VoidCallback action,
     String? statusBadge,
     bool statusActive = false,
+    bool statusWarning = false,
   }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final badgeBackground = statusWarning
+        ? colors.errorContainer.withValues(alpha: 0.85)
+        : statusActive
+        ? colors.primaryContainer.withValues(alpha: 0.75)
+        : colors.surfaceContainerHighest;
+    final badgeForeground = statusWarning
+        ? colors.onErrorContainer
+        : statusActive
+        ? colors.onPrimaryContainer
+        : colors.onSurfaceVariant;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 88),
       child: ListTile(
@@ -212,17 +224,13 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: statusActive
-                      ? colors.primaryContainer.withValues(alpha: 0.75)
-                      : colors.surfaceContainerHighest,
+                  color: badgeBackground,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   statusBadge,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: statusActive
-                        ? colors.onPrimaryContainer
-                        : colors.onSurfaceVariant,
+                    color: badgeForeground,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -256,6 +264,27 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
     final lanSyncRunning =
         ref.exists(lanSyncServiceProvider) &&
         ref.read(lanSyncServiceProvider).isRunning;
+    final notifPolicy = ref.exists(notificationPermissionPolicyProvider)
+        ? ref.watch(notificationPermissionPolicyProvider)
+        : null;
+    final notifBadge = notifPolicy == null || !notifPolicy.loaded
+        ? null
+        : notifPolicy.isOsBlocked
+        ? notificationPromptText(context, 'badgeOff')
+        : notifPolicy.needsDeliveryOptimization
+        ? notificationPromptText(context, 'badgeNeedsAttention')
+        : notifPolicy.isOsGranted
+        ? notificationPromptText(context, 'badgeEnabled')
+        : null;
+    final notifWarning =
+        notifPolicy != null &&
+        notifPolicy.loaded &&
+        (notifPolicy.isOsBlocked || notifPolicy.needsDeliveryOptimization);
+    final notifActive =
+        notifPolicy != null &&
+        notifPolicy.loaded &&
+        notifPolicy.isOsGranted &&
+        !notifWarning;
     String t(String key) => preferencesText(loc.locale.languageCode, key);
     final sections = <Widget>[
       Padding(
@@ -381,6 +410,9 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
               icon: Icons.notifications_none,
               title: t('notifications'),
               description: t('notificationsHint'),
+              statusBadge: notifBadge,
+              statusActive: notifActive,
+              statusWarning: notifWarning,
               action: () =>
                   _open(const SettingsScreen(area: SettingsArea.notifications)),
             ),

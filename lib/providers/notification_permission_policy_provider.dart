@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/notification_permission_service.dart';
 import '../services/notification_service.dart';
 import '../services/system_notification_settings.dart';
+import '../services/windows_toast.dart';
 import 'providers.dart';
 
 @immutable
@@ -16,7 +17,7 @@ class NotificationPermissionPolicyState {
     this.loaded = false,
     this.busy = false,
     this.osSnapshot,
-    this.windowsToastEnabled,
+    this.windowsToastSetting = WindowsToastSetting.unknown,
     this.dismissedThisSession = false,
     this.deniedAfterAttempt = false,
     this.requestFailed = false,
@@ -25,10 +26,12 @@ class NotificationPermissionPolicyState {
   final bool loaded;
   final bool busy;
   final NotificationPermissionSnapshot? osSnapshot;
-  final bool? windowsToastEnabled;
+  final WindowsToastSetting windowsToastSetting;
   final bool dismissedThisSession;
   final bool deniedAfterAttempt;
   final bool requestFailed;
+
+  bool? get windowsToastEnabled => windowsToastSetting.isEnabled;
 
   /// True when the operating system currently blocks or has not enabled
   /// notifications for DontForget.
@@ -36,36 +39,68 @@ class NotificationPermissionPolicyState {
       (osSnapshot?.canRequestNotifications == true &&
           osSnapshot?.authorization.status ==
               NotificationPermissionStatus.notEnabled) ||
-      windowsToastEnabled == false;
+      windowsToastSetting.isBlocked;
 
   bool get isOsGranted =>
       (osSnapshot?.authorization.status ==
               NotificationPermissionStatus.granted ||
           osSnapshot?.authorization.status ==
               NotificationPermissionStatus.provisional) ||
-      windowsToastEnabled == true;
+      windowsToastSetting == WindowsToastSetting.enabled;
 
-  /// Whether the app currently needs the user to allow system notifications.
-  /// Notifications are required by default, so this is only true when OS
-  /// permission is actually off / not yet enabled.
+  /// True on Android when core notifications are allowed but exact alarms are
+  /// disabled, which can delay scheduled reminders under Doze mode.
+  bool get isExactAlarmBlocked =>
+      !isOsBlocked &&
+      osSnapshot?.supportsExactAlarms == true &&
+      osSnapshot?.exactAlarms == NotificationPermissionStatus.notEnabled;
+
+  /// True on Apple platforms when notifications are granted only quietly
+  /// (provisional) or have banners/sounds disabled.
+  bool get isPresentationDegraded =>
+      !isOsBlocked &&
+      osSnapshot?.canRequestNotifications == true &&
+      (osSnapshot?.authorization.status ==
+              NotificationPermissionStatus.provisional ||
+          osSnapshot?.authorization.alertsEnabled == false ||
+          osSnapshot?.authorization.soundsEnabled == false);
+
+  /// True when core notifications work, yet delivery reliability/visibility can
+  /// be improved (exact alarms on Android or alert/sound presentation on Apple).
+  bool get needsDeliveryOptimization =>
+      loaded && (isExactAlarmBlocked || isPresentationDegraded);
+
+  /// Whether the app currently needs the user to allow core system
+  /// notifications. Notifications are required by default, so this is only true
+  /// when OS permission is actually off / not yet enabled.
   bool get needsPrompt => loaded && isOsBlocked;
 
   bool get shouldShowInUseBanner => needsPrompt && !dismissedThisSession;
+
+  /// Subtle AppBar recovery affordance when the user dismissed the main banner
+  /// for now while core notifications remain blocked.
+  bool get shouldShowQuietIndicator => needsPrompt && dismissedThisSession;
 
   /// True when step-by-step manual authorization instructions should be shown
   /// (after an accidental refusal / failed prompt, or on Windows where system
   /// toast notifications are toggled in Windows Settings).
   bool get showManualGuide =>
       isOsBlocked &&
-      (deniedAfterAttempt || requestFailed || windowsToastEnabled == false);
+      (deniedAfterAttempt || requestFailed || windowsToastSetting.isBlocked);
+
+  /// Whether the current platform can meaningfully show a second OS permission
+  /// dialog after an initial refusal (Android 13+ allows two prompts; iOS and
+  /// macOS never show the system prompt a second time).
+  bool get canRetryOsDialog =>
+      osSnapshot?.platform == TargetPlatform.android &&
+      osSnapshot?.canRequestNotifications == true;
 
   NotificationPermissionPolicyState copyWith({
     bool? loaded,
     bool? busy,
     NotificationPermissionSnapshot? osSnapshot,
     bool clearOsSnapshot = false,
-    bool? windowsToastEnabled,
-    bool clearWindowsToast = false,
+    WindowsToastSetting? windowsToastSetting,
     bool? dismissedThisSession,
     bool? deniedAfterAttempt,
     bool? requestFailed,
@@ -74,9 +109,7 @@ class NotificationPermissionPolicyState {
       loaded: loaded ?? this.loaded,
       busy: busy ?? this.busy,
       osSnapshot: clearOsSnapshot ? null : (osSnapshot ?? this.osSnapshot),
-      windowsToastEnabled: clearWindowsToast
-          ? null
-          : (windowsToastEnabled ?? this.windowsToastEnabled),
+      windowsToastSetting: windowsToastSetting ?? this.windowsToastSetting,
       dismissedThisSession: dismissedThisSession ?? this.dismissedThisSession,
       deniedAfterAttempt: deniedAfterAttempt ?? this.deniedAfterAttempt,
       requestFailed: requestFailed ?? this.requestFailed,
@@ -140,24 +173,27 @@ class NotificationPermissionPolicyNotifier
 
   Future<void> refreshOsStatus() async {
     final wasBlocked = state.isOsBlocked;
+    final wasExactBlocked = state.isExactAlarmBlocked;
     try {
       final snapshot = await _permissionService.refresh();
-      final winToast = await _systemSettings.readWindowsToastEnabled();
+      final winSetting = await _systemSettings.readWindowsToastSetting();
       if (!mounted) return;
       final next = state.copyWith(
         loaded: true,
         osSnapshot: snapshot,
-        windowsToastEnabled: winToast,
-        clearWindowsToast: winToast == null,
+        windowsToastSetting: winSetting,
       );
       final stillBlocked = next.isOsBlocked;
+      final stillExactBlocked = next.isExactAlarmBlocked;
       state = next.copyWith(
         deniedAfterAttempt: stillBlocked && state.deniedAfterAttempt,
         requestFailed: stillBlocked && state.requestFailed,
         dismissedThisSession: stillBlocked && state.dismissedThisSession,
       );
-      if (wasBlocked &&
-          !stillBlocked &&
+      final recovered =
+          (wasBlocked && !stillBlocked) ||
+          (wasExactBlocked && !stillExactBlocked && !stillBlocked);
+      if (recovered &&
           snapshot.canRequestNotifications &&
           _onRetryReminders != null) {
         try {
@@ -189,9 +225,12 @@ class NotificationPermissionPolicyNotifier
 
   /// One-click permission enablement:
   /// - Android / iOS / macOS: triggers the native OS permission prompt; if the
-  ///   user accidentally taps Deny (or OS already suppresses prompts), marks
-  ///   [NotificationPermissionPolicyState.deniedAfterAttempt] so step-by-step
-  ///   recovery guidance + direct OS settings jump are shown immediately.
+  ///   user accidentally taps Deny on the first try, immediately surfaces
+  ///   platform-specific step-by-step recovery guidance + a direct settings
+  ///   button. If they retry again after an earlier denial (e.g. Android
+  ///   permanent "Don't ask again" or Apple single-prompt limit) and OS still
+  ///   blocks notifications, automatically opens OS notification settings so the
+  ///   button never feels unresponsive.
   /// - Windows: probes WinRT Toast setting and directly opens
   ///   `ms-settings:notifications` when disabled.
   Future<NotificationPermissionEnableResult> enableNotifications({
@@ -206,6 +245,7 @@ class NotificationPermissionPolicyNotifier
       );
     }
 
+    final wasAlreadyDenied = state.deniedAfterAttempt;
     state = state.copyWith(
       busy: true,
       loaded: true,
@@ -215,7 +255,7 @@ class NotificationPermissionPolicyNotifier
     await _ensureAlwaysScopeBestEffort();
 
     NotificationPermissionSnapshot? snapshot = state.osSnapshot;
-    bool? winToast = state.windowsToastEnabled;
+    WindowsToastSetting winSetting = state.windowsToastSetting;
     var requestFailed = false;
     var openedSettings = false;
 
@@ -234,7 +274,7 @@ class NotificationPermissionPolicyNotifier
     }
 
     try {
-      winToast = await _systemSettings.readWindowsToastEnabled();
+      winSetting = await _systemSettings.readWindowsToastSetting();
     } catch (_) {}
 
     final isWindowsSettingsOnly =
@@ -244,10 +284,15 @@ class NotificationPermissionPolicyNotifier
         (snapshot?.canRequestNotifications == true &&
             snapshot?.authorization.status ==
                 NotificationPermissionStatus.notEnabled) ||
-        winToast == false;
+        winSetting.isBlocked;
+
+    final shouldAutoOpenSettings =
+        openSettingsIfStillBlocked ||
+        isWindowsSettingsOnly ||
+        wasAlreadyDenied;
 
     if (osStillBlocked &&
-        (openSettingsIfStillBlocked || isWindowsSettingsOnly) &&
+        shouldAutoOpenSettings &&
         _systemSettings.canOpenSystemSettings) {
       openedSettings = await _systemSettings.openSystemNotificationSettings();
     }
@@ -265,15 +310,14 @@ class NotificationPermissionPolicyNotifier
                 NotificationPermissionStatus.granted ||
             snapshot?.authorization.status ==
                 NotificationPermissionStatus.provisional) ||
-        winToast == true;
+        winSetting == WindowsToastSetting.enabled;
 
     if (mounted) {
       state = state.copyWith(
         loaded: true,
         busy: false,
         osSnapshot: snapshot,
-        windowsToastEnabled: winToast,
-        clearWindowsToast: winToast == null,
+        windowsToastSetting: winSetting,
         deniedAfterAttempt: osStillBlocked,
         requestFailed: requestFailed && osStillBlocked,
         dismissedThisSession: false,
@@ -286,6 +330,33 @@ class NotificationPermissionPolicyNotifier
       openedSystemSettings: openedSettings,
       requestFailed: requestFailed,
     );
+  }
+
+  /// One-tap exact alarm request on Android 12+ so timed reminders are not
+  /// delayed by Doze mode.
+  Future<bool> enableExactAlarms() async {
+    if (state.busy) return !state.isExactAlarmBlocked;
+    state = state.copyWith(busy: true);
+    NotificationPermissionSnapshot? snapshot = state.osSnapshot;
+    try {
+      snapshot = await _permissionService.requestExactAlarms();
+    } catch (_) {}
+    final granted = snapshot?.exactAlarms == NotificationPermissionStatus.granted;
+    if (granted &&
+        snapshot?.canRequestNotifications == true &&
+        _onRetryReminders != null) {
+      try {
+        await _onRetryReminders();
+      } catch (_) {}
+    }
+    if (mounted) {
+      state = state.copyWith(
+        loaded: true,
+        busy: false,
+        osSnapshot: snapshot,
+      );
+    }
+    return granted;
   }
 }
 

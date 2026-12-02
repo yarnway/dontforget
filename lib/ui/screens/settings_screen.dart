@@ -859,6 +859,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             systemNotificationSettingsProvider,
                           );
                           return NotificationPermissionPanel(
+                            windowsToastSetting: policy.windowsToastSetting,
                             windowsToastEnabled: policy.windowsToastEnabled,
                             deniedAfterAttempt: policy.deniedAfterAttempt,
                             policyBusy: policy.busy,
