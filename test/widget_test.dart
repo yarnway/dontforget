@@ -169,7 +169,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     // Verify modal options exist
-    expect(find.text('上传素材给大模型'), findsOneWidget);
+    expect(find.text('上传素材'), findsOneWidget);
+    expect(find.text('上传素材给大模型'), findsNothing);
+    expect(find.text('将自动解析内容并为您创建智能待办与日程提醒'), findsOneWidget);
+    expect(find.text('支持图片、文档、PDF 与视频'), findsOneWidget);
     if (Platform.isAndroid || Platform.isIOS) {
       expect(find.text('拍摄照片'), findsOneWidget);
     } else {
@@ -180,7 +183,7 @@ void main() {
     expect(find.text('上传视频'), findsOneWidget);
 
     // Close sheet
-    Navigator.pop(tester.element(find.text('上传素材给大模型')));
+    Navigator.pop(tester.element(find.text('上传素材')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 

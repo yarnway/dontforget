@@ -184,6 +184,32 @@ abstract final class AppTheme {
           ),
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        strokeCap: StrokeCap.round,
+        linearTrackColor: colors.surfaceContainerHighest,
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        radius: const Radius.circular(999),
+        thickness: const WidgetStatePropertyAll<double>(6),
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          final active =
+              states.contains(WidgetState.hovered) ||
+              states.contains(WidgetState.dragged);
+          return colors.onSurfaceVariant.withValues(
+            alpha: active ? (dark ? 0.48 : 0.42) : (dark ? 0.24 : 0.2),
+          );
+        }),
+      ),
     );
   }
 }

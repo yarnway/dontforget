@@ -524,12 +524,17 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Container(
-                                            width: 56,
-                                            height: 56,
+                                            width: 58,
+                                            height: 58,
                                             decoration: BoxDecoration(
                                               color: colors.primaryContainer
-                                                  .withValues(alpha: 0.65),
-                                              shape: BoxShape.circle,
+                                                  .withValues(alpha: 0.58),
+                                              borderRadius:
+                                                  BorderRadius.circular(18),
+                                              border: Border.all(
+                                                color: colors.primary
+                                                    .withValues(alpha: 0.14),
+                                              ),
                                             ),
                                             child: Icon(
                                               view == 'today'
@@ -547,30 +552,57 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                               color: colors.onPrimaryContainer,
                                             ),
                                           ),
-                                          const SizedBox(height: 14),
+                                          const SizedBox(height: 16),
                                           Text(
                                             loc.get(
                                               view == 'today'
-                                                  ? 'todayEmpty'
+                                                  ? 'emptyTodayTitle'
                                                   : view == 'missed'
-                                                  ? 'emptyMissed'
+                                                  ? 'emptyMissedTitle'
                                                   : view == 'completed'
-                                                  ? 'completedEmpty'
+                                                  ? 'emptyCompletedTitle'
                                                   : view == 'all'
-                                                  ? 'allTasksEmpty'
-                                                  : 'futureEmpty',
+                                                  ? 'emptyAllTitle'
+                                                  : 'emptyFutureTitle',
                                             ),
                                             textAlign: TextAlign.center,
                                             style: Theme.of(context)
                                                 .textTheme
-                                                .bodyMedium
+                                                .titleMedium
                                                 ?.copyWith(
-                                                  color:
-                                                      colors.onSurfaceVariant,
-                                                  height: 1.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  letterSpacing: 0.1,
                                                 ),
                                           ),
-                                          const SizedBox(height: 12),
+                                          const SizedBox(height: 6),
+                                          ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              maxWidth: 320,
+                                            ),
+                                            child: Text(
+                                              loc.get(
+                                                view == 'today'
+                                                    ? 'todayEmpty'
+                                                    : view == 'missed'
+                                                    ? 'emptyMissed'
+                                                    : view == 'completed'
+                                                    ? 'completedEmpty'
+                                                    : view == 'all'
+                                                    ? 'allTasksEmpty'
+                                                    : 'futureEmpty',
+                                              ),
+                                              textAlign: TextAlign.center,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.copyWith(
+                                                    color:
+                                                        colors.onSurfaceVariant,
+                                                    height: 1.5,
+                                                  ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 16),
                                           Wrap(
                                             spacing: 8,
                                             runSpacing: 8,
@@ -826,6 +858,18 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                                 FontWeight.w700,
                                                             fontFeatures: AppTheme
                                                                 .tabularFigures,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 10),
+                                                  Expanded(
+                                                    child: Divider(
+                                                      height: 1,
+                                                      thickness: 0.75,
+                                                      color: colors
+                                                          .outlineVariant
+                                                          .withValues(
+                                                            alpha: 0.36,
                                                           ),
                                                     ),
                                                   ),

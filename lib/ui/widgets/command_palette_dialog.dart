@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../l10n/app_localizations.dart';
+import '../theme/app_theme.dart';
 import 'editable_text_menu.dart';
 
 class CommandPaletteAction {
@@ -223,7 +224,7 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                       focusNode: _inputFocusNode,
                       autofocus: true,
                       maxLines: 1,
-                      textAlign: TextAlign.center,
+                      textAlign: TextAlign.start,
                       textAlignVertical: TextAlignVertical.center,
                       contextMenuBuilder: buildEditableTextMenu,
                       decoration: InputDecoration(
@@ -250,6 +251,7 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
+                            fontFeatures: AppTheme.tabularFigures,
                             color: colors.onSurfaceVariant,
                           ),
                         ),
@@ -494,11 +496,11 @@ class _Keycap extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHigh,
+        color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.9)),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.78)),
       ),
       child: Text(
         label,
@@ -506,7 +508,8 @@ class _Keycap extends StatelessWidget {
           fontFamily: 'monospace',
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: colors.onSurface,
+          fontFeatures: AppTheme.tabularFigures,
+          color: colors.onSurfaceVariant,
         ),
       ),
     );

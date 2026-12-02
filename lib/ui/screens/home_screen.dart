@@ -656,15 +656,57 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             ),
                           );
                           if (!isProcessing) return const SizedBox.shrink();
+                          final colors = Theme.of(context).colorScheme;
+                          final reduceMotion = MediaQuery.disableAnimationsOf(
+                            context,
+                          );
                           return Padding(
-                            padding: const EdgeInsets.only(left: 8),
+                            padding: const EdgeInsets.only(left: 10),
                             child: Semantics(
                               liveRegion: true,
-                              child: Icon(
-                                Icons.circle,
-                                size: 7,
-                                color: Theme.of(context).colorScheme.primary,
-                                semanticLabel: l10n.get('statusBusy'),
+                              label: l10n.get('statusBusy'),
+                              excludeSemantics: true,
+                              child: Container(
+                                key: const ValueKey('home-analyzing-pill'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.primaryContainer.withValues(
+                                    alpha: 0.78,
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (reduceMotion)
+                                      Icon(
+                                        Icons.circle,
+                                        size: 7,
+                                        color: colors.onPrimaryContainer,
+                                      )
+                                    else
+                                      SizedBox(
+                                        width: 11,
+                                        height: 11,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 1.8,
+                                          color: colors.onPrimaryContainer,
+                                        ),
+                                      ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      l10n.get('analyzingStatus'),
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.onPrimaryContainer,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           );
