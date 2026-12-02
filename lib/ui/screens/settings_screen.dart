@@ -859,17 +859,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             systemNotificationSettingsProvider,
                           );
                           return NotificationPermissionPanel(
-                            accessChoice: policy.choice,
                             windowsToastEnabled: policy.windowsToastEnabled,
+                            deniedAfterAttempt: policy.deniedAfterAttempt,
                             policyBusy: policy.busy,
-                            onSelectAccessChoice: (choice) async {
-                              await ref
-                                  .read(
-                                    notificationPermissionPolicyProvider
-                                        .notifier,
-                                  )
-                                  .selectChoice(choice);
-                            },
+                            onRefreshPolicy: () => ref
+                                .read(
+                                  notificationPermissionPolicyProvider.notifier,
+                                )
+                                .refreshOsStatus(),
                             onOpenSystemSettings:
                                 systemSettings.canOpenSystemSettings
                                 ? () => ref

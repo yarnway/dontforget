@@ -5,8 +5,10 @@ import '../../l10n/notification_permission_prompt_strings.dart';
 import '../../providers/providers.dart';
 import 'inline_feedback.dart';
 
-/// Non-blocking in-use prompt offering "Always allow", "Allow while using",
-/// and "Allow this time" across mobile and desktop platforms.
+/// Non-blocking in-use prompt shown ONLY when system notifications are off.
+/// Provides one-tap permission allow, and when accidentally denied (or disabled
+/// in OS settings), shows clear platform-specific recovery steps + a direct
+/// button to open OS notification settings.
 class NotificationPermissionPromptBanner extends ConsumerWidget {
   const NotificationPermissionPromptBanner({
     super.key,
@@ -33,31 +35,16 @@ class NotificationPermissionPromptBanner extends ConsumerWidget {
     }
   }
 
-  Future<void> _select(
-    BuildContext context,
-    WidgetRef ref,
-    NotificationAccessChoice choice,
-  ) async {
+  Future<void> _enableOneTap(BuildContext context, WidgetRef ref) async {
     final result = await ref
         .read(notificationPermissionPolicyProvider.notifier)
-        .selectChoice(choice);
+        .enableNotifications();
     if (!context.mounted) return;
-    if (result.osBlocked) {
+    if (result.osBlocked && result.openedSystemSettings) {
       _showFeedback(
         context,
-        notificationPromptText(
-          context,
-          result.openedSystemSettings
-              ? 'feedbackSettingsOpened'
-              : 'feedbackStillBlocked',
-        ),
-        tone: FeedbackTone.warning,
-      );
-    } else if (result.requestFailed) {
-      _showFeedback(
-        context,
-        notificationPromptText(context, 'feedbackRequestFailed'),
-        tone: FeedbackTone.warning,
+        notificationPromptText(context, 'feedbackSettingsOpened'),
+        tone: FeedbackTone.info,
       );
     }
   }
@@ -66,14 +53,12 @@ class NotificationPermissionPromptBanner extends ConsumerWidget {
     final opened = await ref
         .read(notificationPermissionPolicyProvider.notifier)
         .openSystemSettings();
-    if (!context.mounted) return;
-    if (!opened) {
-      _showFeedback(
-        context,
-        notificationPromptText(context, 'feedbackStillBlocked'),
-        tone: FeedbackTone.warning,
-      );
-    }
+    if (!context.mounted || opened) return;
+    _showFeedback(
+      context,
+      notificationPromptText(context, 'feedbackSettingsFailed'),
+      tone: FeedbackTone.warning,
+    );
   }
 
   @override
@@ -87,10 +72,15 @@ class NotificationPermissionPromptBanner extends ConsumerWidget {
     }
 
     final systemSettings = ref.read(systemNotificationSettingsProvider);
+    final platform = policy.osSnapshot?.platform ?? systemSettings.platform;
+    final isWindowsSettingsOnly =
+        platform == TargetPlatform.windows &&
+        policy.osSnapshot?.canRequestNotifications != true;
+    final showGuide = policy.showManualGuide;
+
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final isBlocked = policy.isOsBlocked || policy.osSettingsRequired;
-    final accentColor = isBlocked ? colors.error : colors.primary;
+    final accentColor = showGuide ? colors.error : colors.primary;
 
     return Padding(
       padding: compact
@@ -111,7 +101,7 @@ class NotificationPermissionPromptBanner extends ConsumerWidget {
             color: colors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: accentColor.withValues(alpha: 0.34),
+              color: accentColor.withValues(alpha: 0.36),
               width: 1,
             ),
           ),
@@ -123,7 +113,7 @@ class NotificationPermissionPromptBanner extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Icon(
-                    isBlocked
+                    showGuide
                         ? Icons.notifications_off_outlined
                         : Icons.notifications_active_outlined,
                     size: 18,
@@ -132,7 +122,10 @@ class NotificationPermissionPromptBanner extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      notificationPromptText(context, 'title'),
+                      notificationPromptText(
+                        context,
+                        showGuide ? 'titleDenied' : 'titleNeedAllow',
+                      ),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: colors.onSurface,
@@ -149,7 +142,7 @@ class NotificationPermissionPromptBanner extends ConsumerWidget {
                     ),
                   if (dismissible)
                     IconButton(
-                      key: const ValueKey('notification-choice-dismiss'),
+                      key: const ValueKey('notification-prompt-dismiss'),
                       tooltip: notificationPromptText(context, 'dismissLater'),
                       visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.close_rounded, size: 18),
@@ -168,81 +161,136 @@ class NotificationPermissionPromptBanner extends ConsumerWidget {
                 child: Text(
                   notificationPromptText(
                     context,
-                    isBlocked ? 'promptOsBlocked' : 'promptUnconfigured',
+                    !showGuide
+                        ? 'bodyNeedAllow'
+                        : isWindowsSettingsOnly
+                        ? 'bodyDeniedWindows'
+                        : 'bodyDeniedMobile',
                   ),
+                  key: showGuide
+                      ? const ValueKey('notification-denial-guide')
+                      : null,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
                 ),
               ),
+              if (showGuide)
+                Padding(
+                  padding: EdgeInsets.only(
+                    right: dismissible ? 8 : 0,
+                    bottom: 8,
+                  ),
+                  child: Container(
+                    key: const ValueKey('notification-platform-steps'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.errorContainer.withValues(alpha: 0.32),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      notificationPromptText(
+                        context,
+                        notificationPlatformGuideKey(platform),
+                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
               Padding(
                 padding: EdgeInsets.only(right: dismissible ? 8 : 0),
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    FilledButton.tonal(
-                      key: const ValueKey('notification-choice-always'),
-                      style: FilledButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      onPressed: policy.busy
-                          ? null
-                          : () => _select(
+                    if (isWindowsSettingsOnly) ...[
+                      if (systemSettings.canOpenSystemSettings)
+                        FilledButton.tonalIcon(
+                          key: const ValueKey('notification-enable-now'),
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: policy.busy
+                              ? null
+                              : () => _enableOneTap(context, ref),
+                          icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                          label: Text(
+                            notificationPromptText(
                               context,
-                              ref,
-                              NotificationAccessChoice.always,
+                              'enableWindowsOneTap',
                             ),
-                      child: Text(
-                        notificationPromptText(context, 'choiceAlways'),
-                      ),
-                    ),
-                    OutlinedButton(
-                      key: const ValueKey('notification-choice-while-using'),
-                      style: OutlinedButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      onPressed: policy.busy
-                          ? null
-                          : () => _select(
-                              context,
-                              ref,
-                              NotificationAccessChoice.whileUsing,
-                            ),
-                      child: Text(
-                        notificationPromptText(context, 'choiceWhileUsing'),
-                      ),
-                    ),
-                    OutlinedButton(
-                      key: const ValueKey('notification-choice-once'),
-                      style: OutlinedButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      onPressed: policy.busy
-                          ? null
-                          : () => _select(
-                              context,
-                              ref,
-                              NotificationAccessChoice.allowOnce,
-                            ),
-                      child: Text(
-                        notificationPromptText(context, 'choiceOnce'),
-                      ),
-                    ),
-                    if (isBlocked && systemSettings.canOpenSystemSettings)
-                      TextButton.icon(
-                        key: const ValueKey(
-                          'notification-choice-open-settings',
+                          ),
                         ),
-                        style: TextButton.styleFrom(
+                      OutlinedButton.icon(
+                        key: const ValueKey('notification-recheck'),
+                        style: OutlinedButton.styleFrom(
                           visualDensity: VisualDensity.compact,
                         ),
                         onPressed: policy.busy
                             ? null
-                            : () => _openSystemSettings(context, ref),
-                        icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                            : () => ref
+                                  .read(
+                                    notificationPermissionPolicyProvider
+                                        .notifier,
+                                  )
+                                  .refreshOsStatus(),
+                        icon: const Icon(Icons.refresh_rounded, size: 16),
                         label: Text(
-                          notificationPromptText(context, 'openSystemSettings'),
+                          notificationPromptText(context, 'recheckStatus'),
+                        ),
+                      ),
+                    ] else if (showGuide) ...[
+                      if (systemSettings.canOpenSystemSettings)
+                        FilledButton.tonalIcon(
+                          key: const ValueKey('notification-open-settings'),
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: policy.busy
+                              ? null
+                              : () => _openSystemSettings(context, ref),
+                          icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                          label: Text(
+                            notificationPromptText(
+                              context,
+                              'openSystemSettings',
+                            ),
+                          ),
+                        ),
+                      OutlinedButton(
+                        key: const ValueKey('notification-enable-now'),
+                        style: OutlinedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: policy.busy
+                            ? null
+                            : () => _enableOneTap(context, ref),
+                        child: Text(
+                          notificationPromptText(context, 'retryRequest'),
+                        ),
+                      ),
+                    ] else
+                      FilledButton.tonalIcon(
+                        key: const ValueKey('notification-enable-now'),
+                        style: FilledButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: policy.busy
+                            ? null
+                            : () => _enableOneTap(context, ref),
+                        icon: const Icon(
+                          Icons.notifications_active_outlined,
+                          size: 16,
+                        ),
+                        label: Text(
+                          notificationPromptText(context, 'enableOneTap'),
                         ),
                       ),
                   ],
@@ -256,50 +304,41 @@ class NotificationPermissionPromptBanner extends ConsumerWidget {
   }
 }
 
-/// Reusable 3-choice authorization control for [NotificationPermissionPanel].
-class NotificationAccessModeSection extends StatelessWidget {
-  const NotificationAccessModeSection({
+/// Reusable recovery guide & direct OS settings shortcut for
+/// [NotificationPermissionPanel] in Settings and Notification Repair screens.
+class NotificationPermissionGuidanceSection extends StatelessWidget {
+  const NotificationPermissionGuidanceSection({
     super.key,
-    required this.choice,
-    required this.onSelectChoice,
-    this.onOpenSystemSettings,
+    required this.platform,
+    required this.showRecoveryGuide,
     this.windowsToastEnabled,
+    this.onOpenSystemSettings,
     this.busy = false,
   });
 
-  final NotificationAccessChoice choice;
-  final Future<void> Function(NotificationAccessChoice choice) onSelectChoice;
-  final Future<bool> Function()? onOpenSystemSettings;
+  final TargetPlatform? platform;
+  final bool showRecoveryGuide;
   final bool? windowsToastEnabled;
+  final Future<bool> Function()? onOpenSystemSettings;
   final bool busy;
-
-  String _modeKey(NotificationAccessChoice value) => switch (value) {
-    NotificationAccessChoice.always => 'modeAlways',
-    NotificationAccessChoice.whileUsing => 'modeWhileUsing',
-    NotificationAccessChoice.allowOnce => 'modeOnce',
-    NotificationAccessChoice.unset => 'modeUnset',
-  };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
+    if (windowsToastEnabled == null &&
+        !showRecoveryGuide &&
+        onOpenSystemSettings == null) {
+      return const SizedBox.shrink();
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Divider(height: 24),
-        Text(
-          '${notificationPromptText(context, 'currentModeLabel')}: '
-          '${notificationPromptText(context, _modeKey(choice))}',
-          key: const ValueKey('notification-access-mode-status'),
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
         if (windowsToastEnabled != null)
           Padding(
-            padding: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(top: 8),
             child: Text(
               notificationPromptText(
                 context,
@@ -309,59 +348,61 @@ class NotificationAccessModeSection extends StatelessWidget {
               ),
               key: const ValueKey('notification-windows-toast-status'),
               style: theme.textTheme.bodySmall?.copyWith(
-                color: windowsToastEnabled!
-                    ? colors.primary
-                    : colors.error,
+                color: windowsToastEnabled! ? colors.primary : colors.error,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
-        const SizedBox(height: 6),
-        Text(
-          notificationPromptText(context, 'modeHint'),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: colors.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            ChoiceChip(
-              key: const ValueKey('notification-panel-choice-always'),
-              label: Text(notificationPromptText(context, 'choiceAlways')),
-              selected: choice == NotificationAccessChoice.always,
-              onSelected: busy
-                  ? null
-                  : (_) => onSelectChoice(NotificationAccessChoice.always),
-            ),
-            ChoiceChip(
-              key: const ValueKey('notification-panel-choice-while-using'),
-              label: Text(notificationPromptText(context, 'choiceWhileUsing')),
-              selected: choice == NotificationAccessChoice.whileUsing,
-              onSelected: busy
-                  ? null
-                  : (_) => onSelectChoice(NotificationAccessChoice.whileUsing),
-            ),
-            ChoiceChip(
-              key: const ValueKey('notification-panel-choice-once'),
-              label: Text(notificationPromptText(context, 'choiceOnce')),
-              selected: choice == NotificationAccessChoice.allowOnce,
-              onSelected: busy
-                  ? null
-                  : (_) => onSelectChoice(NotificationAccessChoice.allowOnce),
-            ),
-            if (onOpenSystemSettings != null)
-              OutlinedButton.icon(
-                key: const ValueKey('notification-panel-open-settings'),
-                onPressed: busy ? null : () => onOpenSystemSettings!(),
-                icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                label: Text(
-                  notificationPromptText(context, 'openSystemSettings'),
+        if (showRecoveryGuide)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Container(
+              key: const ValueKey('notification-panel-denial-guide'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: colors.errorContainer.withValues(alpha: 0.30),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: colors.error.withValues(alpha: 0.30),
                 ),
               ),
-          ],
-        ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    notificationPromptText(context, 'howToEnableHeading'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    notificationPromptText(
+                      context,
+                      notificationPlatformGuideKey(platform),
+                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (onOpenSystemSettings != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: OutlinedButton.icon(
+              key: const ValueKey('notification-panel-open-settings'),
+              onPressed: busy ? null : () => onOpenSystemSettings!(),
+              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              label: Text(
+                notificationPromptText(context, 'openSystemSettings'),
+              ),
+            ),
+          ),
       ],
     );
   }

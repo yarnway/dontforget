@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../providers/notification_permission_policy_provider.dart';
 import '../formatters/notification_coverage.dart';
 import '../../models/notification_schedule_status.dart';
 import '../../services/notification_permission_service.dart';
@@ -19,10 +18,10 @@ class NotificationPermissionPanel extends StatefulWidget {
     this.onRetryReminders,
     this.onReadScheduleStatus,
     this.onReadSystemNotifications,
-    this.accessChoice,
-    this.onSelectAccessChoice,
     this.onOpenSystemSettings,
+    this.onRefreshPolicy,
     this.windowsToastEnabled,
+    this.deniedAfterAttempt = false,
     this.policyBusy = false,
   });
 
@@ -31,11 +30,10 @@ class NotificationPermissionPanel extends StatefulWidget {
   final Future<SystemNotificationSnapshot> Function()?
   onReadSystemNotifications;
   final Future<({int attempted, int failed})> Function()? onRetryReminders;
-  final NotificationAccessChoice? accessChoice;
-  final Future<void> Function(NotificationAccessChoice choice)?
-  onSelectAccessChoice;
   final Future<bool> Function()? onOpenSystemSettings;
+  final Future<void> Function()? onRefreshPolicy;
   final bool? windowsToastEnabled;
+  final bool deniedAfterAttempt;
   final bool policyBusy;
 
   @override
@@ -57,6 +55,7 @@ class _NotificationPermissionPanelState
   NotificationScheduleStatus? _schedule;
   bool _scheduleFailed = false;
   SystemNotificationSnapshot? _system;
+  bool _deniedAfterRequest = false;
 
   @override
   void initState() {
@@ -81,6 +80,7 @@ class _NotificationPermissionPanelState
       _system = null;
       _retryResult = null;
       _retryFailed = false;
+      _deniedAfterRequest = false;
       _service = widget.service ?? NotificationPermissionService();
       unawaited(_run(_service.refresh));
     }
@@ -104,8 +104,9 @@ class _NotificationPermissionPanelState
   }
 
   Future<void> _run(
-    Future<NotificationPermissionSnapshot> Function() operation,
-  ) async {
+    Future<NotificationPermissionSnapshot> Function() operation, {
+    bool isExplicitRequest = false,
+  }) async {
     if (_busy) return;
     final generation = _generation;
     setState(() {
@@ -119,8 +120,14 @@ class _NotificationPermissionPanelState
     if (!mounted || generation != _generation) return;
     await _readObservations(generation, result.canRequestNotifications);
     if (!mounted || generation != _generation) return;
+    final isBlocked =
+        result.canRequestNotifications &&
+        result.authorization.status == NotificationPermissionStatus.notEnabled;
     setState(() {
       _snapshot = result;
+      _deniedAfterRequest = isExplicitRequest
+          ? isBlocked
+          : (isBlocked && _deniedAfterRequest);
       _busy = false;
     });
     if (_refreshQueued) {
@@ -277,19 +284,18 @@ class _NotificationPermissionPanelState
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(l10n.get('notificationPermissionPresentationHint')),
               ),
-            if (widget.onSelectAccessChoice != null)
-              NotificationAccessModeSection(
-                choice: widget.accessChoice ?? NotificationAccessChoice.unset,
-                windowsToastEnabled: widget.windowsToastEnabled,
-                busy: _busy || widget.policyBusy,
-                onSelectChoice: (choice) async {
-                  await widget.onSelectAccessChoice!(choice);
-                  if (mounted && !_busy) {
-                    unawaited(_run(_service.refresh));
-                  }
-                },
-                onOpenSystemSettings: widget.onOpenSystemSettings,
-              ),
+            NotificationPermissionGuidanceSection(
+              platform: snapshot?.platform,
+              windowsToastEnabled: widget.windowsToastEnabled,
+              showRecoveryGuide:
+                  (canRequest &&
+                      status == NotificationPermissionStatus.notEnabled) ||
+                  widget.deniedAfterAttempt ||
+                  _deniedAfterRequest ||
+                  widget.windowsToastEnabled == false,
+              onOpenSystemSettings: widget.onOpenSystemSettings,
+              busy: _busy || widget.policyBusy,
+            ),
             if (snapshot?.supportsExactAlarms ?? false) ...[
               const Divider(height: 24),
               Text(
@@ -458,7 +464,10 @@ class _NotificationPermissionPanelState
                     key: const ValueKey('notification-permission-request'),
                     onPressed: _busy
                         ? null
-                        : () => _run(_service.requestNotifications),
+                        : () => _run(
+                            _service.requestNotifications,
+                            isExplicitRequest: true,
+                          ),
                     child: Text(l10n.get('notificationPermissionRequest')),
                   ),
                 if ((snapshot?.supportsExactAlarms ?? false) &&
@@ -473,7 +482,14 @@ class _NotificationPermissionPanelState
                   ),
                 TextButton.icon(
                   key: const ValueKey('notification-permission-refresh'),
-                  onPressed: _busy ? null : () => _run(_service.refresh),
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          await _run(_service.refresh);
+                          if (mounted && widget.onRefreshPolicy != null) {
+                            await widget.onRefreshPolicy!();
+                          }
+                        },
                   icon: _busy
                       ? const SizedBox.square(
                           dimension: 16,

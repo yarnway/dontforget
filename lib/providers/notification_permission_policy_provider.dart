@@ -5,47 +5,33 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/database_helper.dart';
 import '../services/notification_permission_service.dart';
 import '../services/notification_service.dart';
 import '../services/system_notification_settings.dart';
 import 'providers.dart';
-
-/// User-selected notification authorization scope on the current device.
-enum NotificationAccessChoice {
-  /// Not yet configured on this device (or reset after a session-only grant).
-  unset,
-
-  /// Always allow notifications (including scheduled OS / background / tray alerts).
-  always,
-
-  /// Allow notifications only while the app is open and in active use.
-  whileUsing,
-
-  /// Allow notifications for this app session only; prompt again on next launch.
-  allowOnce,
-}
 
 @immutable
 class NotificationPermissionPolicyState {
   const NotificationPermissionPolicyState({
     this.loaded = false,
     this.busy = false,
-    this.choice = NotificationAccessChoice.unset,
     this.osSnapshot,
     this.windowsToastEnabled,
     this.dismissedThisSession = false,
-    this.osSettingsRequired = false,
+    this.deniedAfterAttempt = false,
+    this.requestFailed = false,
   });
 
   final bool loaded;
   final bool busy;
-  final NotificationAccessChoice choice;
   final NotificationPermissionSnapshot? osSnapshot;
   final bool? windowsToastEnabled;
   final bool dismissedThisSession;
-  final bool osSettingsRequired;
+  final bool deniedAfterAttempt;
+  final bool requestFailed;
 
+  /// True when the operating system currently blocks or has not enabled
+  /// notifications for DontForget.
   bool get isOsBlocked =>
       (osSnapshot?.canRequestNotifications == true &&
           osSnapshot?.authorization.status ==
@@ -59,55 +45,54 @@ class NotificationPermissionPolicyState {
               NotificationPermissionStatus.provisional) ||
       windowsToastEnabled == true;
 
-  /// Whether the user still needs to configure notification permissions on this
-  /// device (either no choice yet, or always/once was chosen while OS blocks it).
-  bool get needsPrompt {
-    if (!loaded) return false;
-    if (choice == NotificationAccessChoice.unset) return true;
-    if ((choice == NotificationAccessChoice.always ||
-            choice == NotificationAccessChoice.allowOnce) &&
-        isOsBlocked) {
-      return true;
-    }
-    return false;
-  }
+  /// Whether the app currently needs the user to allow system notifications.
+  /// Notifications are required by default, so this is only true when OS
+  /// permission is actually off / not yet enabled.
+  bool get needsPrompt => loaded && isOsBlocked;
 
   bool get shouldShowInUseBanner => needsPrompt && !dismissedThisSession;
+
+  /// True when step-by-step manual authorization instructions should be shown
+  /// (after an accidental refusal / failed prompt, or on Windows where system
+  /// toast notifications are toggled in Windows Settings).
+  bool get showManualGuide =>
+      isOsBlocked &&
+      (deniedAfterAttempt || requestFailed || windowsToastEnabled == false);
 
   NotificationPermissionPolicyState copyWith({
     bool? loaded,
     bool? busy,
-    NotificationAccessChoice? choice,
     NotificationPermissionSnapshot? osSnapshot,
     bool clearOsSnapshot = false,
     bool? windowsToastEnabled,
     bool clearWindowsToast = false,
     bool? dismissedThisSession,
-    bool? osSettingsRequired,
+    bool? deniedAfterAttempt,
+    bool? requestFailed,
   }) {
     return NotificationPermissionPolicyState(
       loaded: loaded ?? this.loaded,
       busy: busy ?? this.busy,
-      choice: choice ?? this.choice,
       osSnapshot: clearOsSnapshot ? null : (osSnapshot ?? this.osSnapshot),
       windowsToastEnabled: clearWindowsToast
           ? null
           : (windowsToastEnabled ?? this.windowsToastEnabled),
       dismissedThisSession: dismissedThisSession ?? this.dismissedThisSession,
-      osSettingsRequired: osSettingsRequired ?? this.osSettingsRequired,
+      deniedAfterAttempt: deniedAfterAttempt ?? this.deniedAfterAttempt,
+      requestFailed: requestFailed ?? this.requestFailed,
     );
   }
 }
 
-class NotificationPermissionApplyResult {
-  const NotificationPermissionApplyResult({
-    required this.choice,
+class NotificationPermissionEnableResult {
+  const NotificationPermissionEnableResult({
+    required this.granted,
     required this.osBlocked,
     required this.openedSystemSettings,
     required this.requestFailed,
   });
 
-  final NotificationAccessChoice choice;
+  final bool granted;
   final bool osBlocked;
   final bool openedSystemSettings;
   final bool requestFailed;
@@ -116,7 +101,6 @@ class NotificationPermissionApplyResult {
 class NotificationPermissionPolicyNotifier
     extends StateNotifier<NotificationPermissionPolicyState> {
   NotificationPermissionPolicyNotifier({
-    required this._dbHelper,
     required this._notifications,
     required this._permissionService,
     required this._systemSettings,
@@ -125,85 +109,66 @@ class NotificationPermissionPolicyNotifier
     ready = _load();
   }
 
-  final DatabaseHelper _dbHelper;
   final NotificationService _notifications;
   final NotificationPermissionService _permissionService;
   final SystemNotificationSettings _systemSettings;
   final Future<void> Function()? _onRetryReminders;
 
   late final Future<void> ready;
-  int _writeRevision = 0;
-
-  static NotificationAccessChoice _parseStoredMode(String? raw) => switch (raw) {
-    'always' => NotificationAccessChoice.always,
-    'whileUsing' => NotificationAccessChoice.whileUsing,
-    _ => NotificationAccessChoice.unset,
-  };
-
-  static String? _serializeMode(NotificationAccessChoice choice) =>
-      switch (choice) {
-        NotificationAccessChoice.always => 'always',
-        NotificationAccessChoice.whileUsing => 'whileUsing',
-        NotificationAccessChoice.allowOnce ||
-        NotificationAccessChoice.unset => null,
-      };
-
-  static NotificationDeliveryScope _deliveryScopeFor(
-    NotificationAccessChoice choice,
-  ) => choice == NotificationAccessChoice.whileUsing
-      ? NotificationDeliveryScope.whileUsing
-      : NotificationDeliveryScope.always;
 
   Future<void> _load() async {
-    var choice = NotificationAccessChoice.unset;
-    final syncSaved = _dbHelper.tryReadNotificationPolicySync();
-    if (syncSaved != null) {
-      choice = _parseStoredMode(syncSaved.mode);
-    } else {
-      try {
-        final raw = await _dbHelper.withDeviceWindowPreferences(
-          (store) => store.readNotificationPolicy(),
-        );
-        choice = _parseStoredMode(raw);
-      } catch (_) {
-        choice = NotificationAccessChoice.unset;
-      }
-    }
+    // System notifications are always enabled by default; ensure delivery scope
+    // is never left restricted.
+    await _ensureAlwaysScopeBestEffort();
     if (!mounted) return;
-    if (_writeRevision == 0) {
-      await _applyDeliveryScopeBestEffort(_deliveryScopeFor(choice));
-      if (!mounted) return;
-      state = state.copyWith(loaded: true, choice: choice);
-    } else {
+    await refreshOsStatus();
+    if (!mounted) return;
+    if (!state.loaded) {
       state = state.copyWith(loaded: true);
     }
-    await refreshOsStatus();
   }
 
-  Future<void> _applyDeliveryScopeBestEffort(
-    NotificationDeliveryScope scope,
-  ) async {
+  Future<void> _ensureAlwaysScopeBestEffort() async {
     try {
-      await _notifications.setDeliveryScope(scope);
+      if (_notifications.deliveryScope != NotificationDeliveryScope.always) {
+        await _notifications.setDeliveryScope(NotificationDeliveryScope.always);
+      }
     } catch (_) {
-      // Maintenance pauses or uninitialized test plugins must not crash startup.
+      // Maintenance pauses or uninitialized test doubles must not crash startup.
     }
   }
 
   Future<void> refreshOsStatus() async {
+    final wasBlocked = state.isOsBlocked;
     try {
       final snapshot = await _permissionService.refresh();
       final winToast = await _systemSettings.readWindowsToastEnabled();
       if (!mounted) return;
       final next = state.copyWith(
+        loaded: true,
         osSnapshot: snapshot,
         windowsToastEnabled: winToast,
         clearWindowsToast: winToast == null,
       );
+      final stillBlocked = next.isOsBlocked;
       state = next.copyWith(
-        osSettingsRequired: next.isOsBlocked && state.osSettingsRequired,
+        deniedAfterAttempt: stillBlocked && state.deniedAfterAttempt,
+        requestFailed: stillBlocked && state.requestFailed,
+        dismissedThisSession: stillBlocked && state.dismissedThisSession,
       );
-    } catch (_) {}
+      if (wasBlocked &&
+          !stillBlocked &&
+          snapshot.canRequestNotifications &&
+          _onRetryReminders != null) {
+        try {
+          await _onRetryReminders();
+        } catch (_) {}
+      }
+    } catch (_) {
+      if (mounted && !state.loaded) {
+        state = state.copyWith(loaded: true);
+      }
+    }
   }
 
   void dismissForSession() {
@@ -219,128 +184,107 @@ class NotificationPermissionPolicyNotifier
   }
 
   Future<bool> openSystemSettings() async {
-    final opened = await _systemSettings.openSystemNotificationSettings();
-    return opened;
+    return _systemSettings.openSystemNotificationSettings();
   }
 
-  Future<NotificationPermissionApplyResult> selectChoice(
-    NotificationAccessChoice choice, {
-    bool openSettingsIfBlocked = true,
+  /// One-click permission enablement:
+  /// - Android / iOS / macOS: triggers the native OS permission prompt; if the
+  ///   user accidentally taps Deny (or OS already suppresses prompts), marks
+  ///   [NotificationPermissionPolicyState.deniedAfterAttempt] so step-by-step
+  ///   recovery guidance + direct OS settings jump are shown immediately.
+  /// - Windows: probes WinRT Toast setting and directly opens
+  ///   `ms-settings:notifications` when disabled.
+  Future<NotificationPermissionEnableResult> enableNotifications({
+    bool openSettingsIfStillBlocked = false,
   }) async {
     if (state.busy) {
-      return NotificationPermissionApplyResult(
-        choice: state.choice,
+      return NotificationPermissionEnableResult(
+        granted: state.isOsGranted,
         osBlocked: state.isOsBlocked,
         openedSystemSettings: false,
         requestFailed: false,
       );
     }
-    final rev = ++_writeRevision;
+
     state = state.copyWith(
       busy: true,
-      choice: choice,
       loaded: true,
       dismissedThisSession: false,
     );
 
-    // 1. Persist durable device preference (`allowOnce` intentionally writes
-    //    `null` so the next launch asks again).
-    final serialized = _serializeMode(choice);
-    if (!_dbHelper.tryWriteNotificationPolicySync(serialized)) {
-      try {
-        await _dbHelper.withDeviceWindowPreferences((store) async {
-          if (rev == _writeRevision) {
-            await store.writeNotificationPolicy(serialized);
-          }
-        });
-      } catch (_) {
-        // Keep the in-memory selection usable even if the local sidecar cannot write.
-      }
-    }
+    await _ensureAlwaysScopeBestEffort();
 
-    // 2. Apply runtime delivery scope (foreground-only vs background/tray).
-    await _applyDeliveryScopeBestEffort(_deliveryScopeFor(choice));
-
-    // 3. Configure / verify OS notification permission when requesting delivery.
     NotificationPermissionSnapshot? snapshot = state.osSnapshot;
     bool? winToast = state.windowsToastEnabled;
     var requestFailed = false;
     var openedSettings = false;
 
-    if (choice == NotificationAccessChoice.always ||
-        choice == NotificationAccessChoice.allowOnce) {
-      try {
-        final current = await _permissionService.refresh();
-        snapshot = current;
-        if (current.canRequestNotifications &&
-            current.authorization.status !=
-                NotificationPermissionStatus.granted) {
-          final requested = await _permissionService.requestNotifications();
-          snapshot = requested;
-          requestFailed = requested.requestFailed;
-        }
-      } catch (_) {
-        requestFailed = true;
+    try {
+      final current = await _permissionService.refresh();
+      snapshot = current;
+      if (current.canRequestNotifications &&
+          current.authorization.status !=
+              NotificationPermissionStatus.granted) {
+        final requested = await _permissionService.requestNotifications();
+        snapshot = requested;
+        requestFailed = requested.requestFailed;
       }
-
-      try {
-        winToast = await _systemSettings.readWindowsToastEnabled();
-      } catch (_) {}
-
-      final osStillBlocked =
-          (snapshot?.canRequestNotifications == true &&
-              snapshot?.authorization.status ==
-                  NotificationPermissionStatus.notEnabled) ||
-          winToast == false;
-
-      if (osStillBlocked &&
-          openSettingsIfBlocked &&
-          _systemSettings.canOpenSystemSettings) {
-        openedSettings = await _systemSettings.openSystemNotificationSettings();
-      }
-
-      if (!osStillBlocked &&
-          (snapshot?.canRequestNotifications == true) &&
-          _onRetryReminders != null) {
-        try {
-          await _onRetryReminders();
-        } catch (_) {}
-      }
-
-      if (mounted) {
-        state = state.copyWith(
-          busy: false,
-          choice: choice,
-          osSnapshot: snapshot,
-          windowsToastEnabled: winToast,
-          clearWindowsToast: winToast == null,
-          osSettingsRequired: osStillBlocked,
-          dismissedThisSession: false,
-        );
-      }
-
-      return NotificationPermissionApplyResult(
-        choice: choice,
-        osBlocked: osStillBlocked,
-        openedSystemSettings: openedSettings,
-        requestFailed: requestFailed,
-      );
+    } catch (_) {
+      requestFailed = true;
     }
+
+    try {
+      winToast = await _systemSettings.readWindowsToastEnabled();
+    } catch (_) {}
+
+    final isWindowsSettingsOnly =
+        _systemSettings.platform == TargetPlatform.windows &&
+        snapshot?.canRequestNotifications != true;
+    final osStillBlocked =
+        (snapshot?.canRequestNotifications == true &&
+            snapshot?.authorization.status ==
+                NotificationPermissionStatus.notEnabled) ||
+        winToast == false;
+
+    if (osStillBlocked &&
+        (openSettingsIfStillBlocked || isWindowsSettingsOnly) &&
+        _systemSettings.canOpenSystemSettings) {
+      openedSettings = await _systemSettings.openSystemNotificationSettings();
+    }
+
+    if (!osStillBlocked &&
+        snapshot?.canRequestNotifications == true &&
+        _onRetryReminders != null) {
+      try {
+        await _onRetryReminders();
+      } catch (_) {}
+    }
+
+    final granted =
+        (snapshot?.authorization.status ==
+                NotificationPermissionStatus.granted ||
+            snapshot?.authorization.status ==
+                NotificationPermissionStatus.provisional) ||
+        winToast == true;
 
     if (mounted) {
       state = state.copyWith(
+        loaded: true,
         busy: false,
-        choice: choice,
-        osSettingsRequired: false,
+        osSnapshot: snapshot,
+        windowsToastEnabled: winToast,
+        clearWindowsToast: winToast == null,
+        deniedAfterAttempt: osStillBlocked,
+        requestFailed: requestFailed && osStillBlocked,
         dismissedThisSession: false,
       );
     }
 
-    return NotificationPermissionApplyResult(
-      choice: choice,
-      osBlocked: false,
-      openedSystemSettings: false,
-      requestFailed: false,
+    return NotificationPermissionEnableResult(
+      granted: granted,
+      osBlocked: osStillBlocked,
+      openedSystemSettings: openedSettings,
+      requestFailed: requestFailed,
     );
   }
 }
@@ -388,13 +332,11 @@ final notificationPermissionPolicyProvider =
       NotificationPermissionPolicyNotifier,
       NotificationPermissionPolicyState
     >((ref) {
-      final db = ref.watch(databaseHelperProvider);
       final notifications = ref.watch(notificationServiceProvider);
       final permissions = ref.watch(notificationPermissionServiceProvider);
       final systemSettings = ref.watch(systemNotificationSettingsProvider);
       final usesNative = _usesNativeNotificationsSafe(notifications);
       return NotificationPermissionPolicyNotifier(
-        dbHelper: db,
         notifications: notifications,
         permissionService: permissions,
         systemSettings: systemSettings,

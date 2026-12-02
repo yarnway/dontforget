@@ -18,56 +18,92 @@ String notificationPromptTextForLocale(String languageCode, String key) {
   return values[index];
 }
 
+String notificationPlatformGuideKey(TargetPlatform? platform) =>
+    switch (platform) {
+      TargetPlatform.android => 'guideAndroid',
+      TargetPlatform.iOS => 'guideIOS',
+      TargetPlatform.macOS => 'guideMacOS',
+      TargetPlatform.windows => 'guideWindows',
+      _ => 'guideGeneric',
+    };
+
 const _strings = <String, List<String>>{
-  'title': ['系统通知权限', 'System notification permission', 'システム通知の権限'],
-  'promptUnconfigured': [
-    '为及时接收提醒，请选择本设备的通知允许方式。',
-    'Choose how DontForget should deliver reminder notifications on this device.',
-    'リマインダーを受け取るため、この端末での通知許可方法を選択してください。',
+  'titleNeedAllow': [
+    '开启系统通知提醒',
+    'Enable system notifications',
+    'システム通知を有効にする',
   ],
-  'promptOsBlocked': [
-    '系统通知当前未开启，请在系统弹窗中允许或前往系统通知设置启用。',
-    'System notifications are currently off. Allow them when prompted or turn them on in system settings.',
-    'システム通知がオフです。確認画面で許可するか、システム通知設定から有効にしてください。',
+  'titleDenied': [
+    '系统通知权限未开启',
+    'System notifications are off',
+    'システム通知がオフです',
   ],
-  'choiceAlways': ['始终允许', 'Always allow', '常に許可'],
-  'choiceWhileUsing': ['使用时允许', 'Allow while using', '使用中のみ許可'],
-  'choiceOnce': ['本次允许', 'Allow this time', '今回のみ許可'],
+  'bodyNeedAllow': [
+    '默认需要开启系统通知权限才能按时送达事项提醒，点击下方按钮一键允许。',
+    'System notifications are required by default so reminders arrive on time. Allow them in one tap.',
+    'リマインダーを確実に届けるため、システム通知の許可が必要です。下のボタンからワンタップで許可できます。',
+  ],
+  'bodyDeniedMobile': [
+    '如果刚才误点了拒绝，或系统未弹出授权框，请按以下步骤手动开启：',
+    "If you accidentally tapped Don't Allow or the system prompt did not appear, enable notifications manually:",
+    '誤って拒否した場合や確認画面が表示されない場合は、次の手順で手動許可してください：',
+  ],
+  'bodyDeniedWindows': [
+    'Windows 桌面通知当前处于关闭状态，请按以下步骤开启后返回应用：',
+    'Windows desktop notifications are currently off. Enable them in Windows Settings and return to DontForget:',
+    'Windows のデスクトップ通知がオフになっています。設定から有効にして戻ってください：',
+  ],
+  'howToEnableHeading': [
+    '误点拒绝或无法弹窗？按以下步骤重新授权：',
+    'Accidentally denied? How to allow notifications:',
+    '誤って拒否した場合の有効化手順：',
+  ],
+  'guideAndroid': [
+    '系统设置 → 应用 → 别忘了（DontForget）→ 通知 → 开启「所有通知」开关，返回后自动生效。',
+    'Settings → Apps → DontForget → Notifications → Turn on "All notifications", then return to the app.',
+    '設定 → アプリ → DontForget → 通知 → 「すべての通知」をオンにしてアプリに戻ってください。',
+  ],
+  'guideIOS': [
+    '系统设置 → 通知 → 别忘了（DontForget）→ 开启「允许通知」（建议勾选横幅与声音），返回后自动生效。',
+    'Settings → Notifications → DontForget → Turn on "Allow Notifications" (with banners & sounds), then return.',
+    '設定 → 通知 → DontForget → 「通知を許可」をオンにしてアプリに戻ってください。',
+  ],
+  'guideMacOS': [
+    '系统设置 → 通知 → 别忘了（DontForget）→ 开启「允许通知」，返回后自动生效。',
+    'System Settings → Notifications → DontForget → Turn on "Allow Notifications", then return.',
+    'システム設定 → 通知 → DontForget → 「通知を許可」をオンにして戻ってください。',
+  ],
+  'guideWindows': [
+    'Windows 设置 → 系统 → 通知 → 开启顶部「通知」总开关，并在应用列表中开启「DontForget」，返回后自动生效。',
+    'Windows Settings → System → Notifications → Turn on Notifications and enable DontForget, then return.',
+    'Windows 設定 → システム → 通知 → 通知をオンにし、一覧で「DontForget」を有効にして戻ってください。',
+  ],
+  'guideGeneric': [
+    '请在系统「设置 → 通知」中找到 DontForget 并开启通知开关，返回后自动生效。',
+    'Open System Settings → Notifications and allow notifications for DontForget, then return.',
+    'システム設定の「通知」から DontForget の通知を許可して戻ってください。',
+  ],
+  'enableOneTap': [
+    '一键允许通知',
+    'Allow notifications',
+    'ワンタップで通知を許可',
+  ],
+  'enableWindowsOneTap': [
+    '一键开启系统通知',
+    'Enable Windows notifications',
+    'Windows 通知設定を開く',
+  ],
   'openSystemSettings': [
-    '系统通知设置',
-    'System notification settings',
-    'システム通知設定',
+    '前往系统通知设置',
+    'Open system notification settings',
+    'システム通知設定を開く',
   ],
+  'retryRequest': ['再次请求权限', 'Ask again', 'もう一度リクエスト'],
+  'recheckStatus': ['重新检测', 'Check again', '再確認'],
   'dismissLater': [
-    '稍后配置通知权限',
-    'Configure notifications later',
+    '稍后提醒开启通知',
+    'Remind me later',
     '後で通知を設定',
-  ],
-  'currentModeLabel': [
-    '本设备授权方式',
-    'Device notification mode',
-    'この端末の通知許可方式',
-  ],
-  'modeUnset': ['尚未配置', 'Not configured', '未設定'],
-  'modeAlways': [
-    '始终允许（后台与锁屏也会提醒）',
-    'Always allow (including background & tray alerts)',
-    '常に許可（バックグラウンドでも通知）',
-  ],
-  'modeWhileUsing': [
-    '使用时允许（仅应用前台活跃时提醒）',
-    'Allow while using (in-app alerts only while active)',
-    '使用中のみ許可（アプリ使用中のみ通知）',
-  ],
-  'modeOnce': [
-    '本次允许（下次启动重新询问）',
-    'Allow this time (ask again on next launch)',
-    '今回のみ許可（次回起動時に再確認）',
-  ],
-  'modeHint': [
-    '“始终允许”会调度系统级通知；“使用时允许”仅在应用打开使用期间提醒；“本次允许”仅对本次启动生效。',
-    '"Always allow" schedules OS notifications, "Allow while using" only notifies while the app is open, and "Allow this time" asks again next launch.',
-    '「常に許可」はシステム通知を使用し、「使用中のみ許可」はアプリ使用中のみ通知、「今回のみ許可」は今回の起動中のみ有効です。',
   ],
   'windowsToastEnabled': [
     'Windows 桌面通知：已开启',
@@ -79,19 +115,19 @@ const _strings = <String, List<String>>{
     'Windows desktop notifications: Turned off in Windows Settings',
     'Windows デスクトップ通知：システム設定でオフ',
   ],
+  'feedbackDenied': [
+    '未获得系统通知权限，请参考上方指引或点击“前往系统通知设置”开启。',
+    'Notification permission was not granted. Follow the steps above or open system notification settings.',
+    '通知権限が許可されていません。上の手順または「システム通知設定を開く」から有効にしてください。',
+  ],
   'feedbackSettingsOpened': [
-    '系统通知尚未开启，已尝试打开系统通知设置。开启后返回即可生效。',
-    'System notifications are still off. Opened system notification settings—return after enabling them.',
-    'システム通知がオフのため設定画面を開きました。有効にしてから戻ってください。',
+    '已打开系统通知设置，开启通知开关后返回即可自动生效。',
+    'Opened system notification settings. Turn notifications on and return to DontForget.',
+    'システム通知設定を開きました。通知をオンにして戻ると自動反映されます。',
   ],
-  'feedbackStillBlocked': [
-    '系统通知尚未开启，请点击“系统通知设置”手动允许本应用发送通知。',
-    'System notifications are still off. Open system notification settings to allow notifications for DontForget.',
-    'システム通知がオフのままです。「システム通知設定」から通知を許可してください。',
-  ],
-  'feedbackRequestFailed': [
-    '未能弹出系统通知授权框，请前往系统通知设置检查权限。',
-    'Could not open the system permission prompt. Check notification permissions in system settings.',
-    'システム通知の確認画面を開けませんでした。システム通知設定を確認してください。',
+  'feedbackSettingsFailed': [
+    '未能自动跳转到系统通知设置，请按上方指引手动前往系统设置开启。',
+    'Could not open system settings automatically. Please follow the steps above manually.',
+    '設定画面を自動で開けませんでした。上の手順に沿って手動で有効にしてください。',
   ],
 };

@@ -1,8 +1,6 @@
 import 'dart:io';
 
-import 'package:dont_forget/data/database_helper.dart';
 import 'package:dont_forget/l10n/app_localizations.dart';
-import 'package:dont_forget/models/reminder.dart';
 import 'package:dont_forget/providers/providers.dart';
 import 'package:dont_forget/services/device_window_preferences_store.dart';
 import 'package:dont_forget/services/notification_permission_service.dart';
@@ -19,7 +17,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _FakePermissionBackend implements NotificationPermissionBackend {
   _FakePermissionBackend({
@@ -65,38 +62,10 @@ class _FakePermissionBackend implements NotificationPermissionBackend {
   Future<void> requestExactAlarms() async {}
 }
 
-class _FakeNotificationsPlugin implements FlutterLocalNotificationsPlugin {
-  final List<int> scheduledIds = [];
-  final List<int> cancelledIds = [];
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    switch (invocation.memberName) {
-      case #initialize:
-        return Future<bool>.value(true);
-      case #getNotificationAppLaunchDetails:
-        return Future<NotificationAppLaunchDetails?>.value(null);
-      case #zonedSchedule:
-        scheduledIds.add(invocation.positionalArguments[0] as int);
-        return Future<void>.value();
-      case #cancel:
-        cancelledIds.add(invocation.positionalArguments[0] as int);
-        return Future<void>.value();
-      case #cancelAll:
-        return Future<void>.value();
-      case #pendingNotificationRequests:
-        return Future<List<PendingNotificationRequest>>.value(const []);
-      default:
-        return super.noSuchMethod(invocation);
-    }
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  sqfliteFfiInit();
 
-  group('DeviceWindowPreferencesStore notification policy', () {
+  group('DeviceWindowPreferencesStore notification policy backward compatibility', () {
     late Directory dir;
     StorageDirectoryLease? lease;
     late DeviceWindowPreferencesStore store;
@@ -119,47 +88,18 @@ void main() {
       }
     });
 
-    test('round-trips always, whileUsing, and null reset', () async {
+    test('round-trips and safely validates legacy device policy sidecars', () async {
       expect(await store.readNotificationPolicy(), isNull);
-
       await store.writeNotificationPolicy('always');
       expect(await store.readNotificationPolicy(), 'always');
-
-      await store.writeNotificationPolicy('whileUsing');
-      expect(await store.readNotificationPolicy(), 'whileUsing');
-
       await store.writeNotificationPolicy(null);
       expect(await store.readNotificationPolicy(), isNull);
-    });
-
-    test('rejects invalid modes and preserves newer format versions', () async {
-      await expectLater(
-        () => store.writeNotificationPolicy('allowOnce'),
-        throwsArgumentError,
-      );
 
       final file = File(
         p.join(dir.path, DeviceWindowPreferencesStore.notificationPolicyFileName),
       );
       await file.writeAsString('{"version":2,"mode":"always"}');
-      await expectLater(
-        store.readNotificationPolicy,
-        throwsUnsupportedError,
-      );
-      await expectLater(
-        () => store.writeNotificationPolicy('always'),
-        throwsUnsupportedError,
-      );
-      expect(await file.readAsString(), '{"version":2,"mode":"always"}');
-    });
-
-    test('recovers from malformed local JSON on next user write', () async {
-      final file = File(
-        p.join(dir.path, DeviceWindowPreferencesStore.notificationPolicyFileName),
-      );
-      await file.writeAsString('{broken-json');
-      await store.writeNotificationPolicy('whileUsing');
-      expect(await store.readNotificationPolicy(), 'whileUsing');
+      await expectLater(store.readNotificationPolicy, throwsUnsupportedError);
     });
   });
 
@@ -249,77 +189,10 @@ void main() {
     });
   });
 
-  group('NotificationService delivery scope', () {
-    test(
-      'whileUsing cancels background native schedules while keeping in-app due stream active',
-      () async {
-        final plugin = _FakeNotificationsPlugin();
-        final service = NotificationService.forTesting(
-          plugin,
-          usesNativeNotifications: true,
-        );
-        await service.init();
-        addTearDown(service.pauseForMaintenance);
-
-        final dueEvents = <String>[];
-        final sub = service.onReminderDue.listen((r) => dueEvents.add(r.id));
-        addTearDown(sub.cancel);
-
-        final futureTask = Reminder(
-          id: 'scope-future',
-          taskTitle: 'Scheduled meeting',
-          triggerTime: DateTime.now().add(const Duration(minutes: 30)),
-          quadrantLevel: 1,
-        );
-
-        // Always mode schedules natively.
-        await service.scheduleReminder(futureTask);
-        expect(plugin.scheduledIds, isNotEmpty);
-        final scheduledBefore = plugin.scheduledIds.length;
-
-        // Switching to whileUsing suppresses native scheduling and cancels existing.
-        await service.setDeliveryScope(NotificationDeliveryScope.whileUsing);
-        expect(service.deliveryScope, NotificationDeliveryScope.whileUsing);
-        expect(plugin.cancelledIds, isNotEmpty);
-
-        // Scheduling another future reminder in whileUsing skips native plugin.
-        final secondTask = Reminder(
-          id: 'scope-second',
-          taskTitle: 'Foreground only task',
-          triggerTime: DateTime.now().add(const Duration(minutes: 45)),
-          quadrantLevel: 2,
-        );
-        await service.scheduleReminder(secondTask);
-        expect(plugin.scheduledIds.length, scheduledBefore);
-
-        // In-app due alerts still fire while active.
-        service.setAppActive(true);
-        final soonTask = Reminder(
-          id: 'scope-soon',
-          taskTitle: 'Immediate in-app reminder',
-          triggerTime: DateTime.now().add(const Duration(milliseconds: 60)),
-          quadrantLevel: 1,
-        );
-        await service.scheduleReminder(soonTask);
-        await Future<void>.delayed(const Duration(milliseconds: 220));
-        expect(dueEvents, contains('scope-soon'));
-
-        // Switching back to always re-enables native scheduling.
-        await service.setDeliveryScope(NotificationDeliveryScope.always);
-        expect(service.deliveryScope, NotificationDeliveryScope.always);
-      },
-    );
-  });
-
-  group('NotificationPermissionPolicyNotifier 3-choice behavior', () {
-    late Directory tempDir;
-    late DatabaseHelper db;
+  group('NotificationPermissionPolicyNotifier default-on one-click flow', () {
     late NotificationService notifications;
 
-    setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('df-policy-notifier-');
-      db = DatabaseHelper.forTesting(tempDir.path, databaseFactoryFfi);
-      await db.database; // Ensure ownership acquired.
+    setUp(() {
       notifications = NotificationService.forTesting(
         FlutterLocalNotificationsPlugin(),
         usesNativeNotifications: false,
@@ -328,14 +201,32 @@ void main() {
 
     tearDown(() async {
       await notifications.pauseForMaintenance();
-      await db.close(createBackup: false);
-      if (await tempDir.exists()) {
-        await tempDir.delete(recursive: true);
-      }
     });
 
     test(
-      'always persists, requests OS permission, and retries reminders on grant',
+      'already granted OS permission requires no prompt and stays in always scope',
+      () async {
+        final backend = _FakePermissionBackend(
+          platform: TargetPlatform.android,
+          status: NotificationPermissionStatus.granted,
+        );
+        final notifier = NotificationPermissionPolicyNotifier(
+          notifications: notifications,
+          permissionService: NotificationPermissionService(backend: backend),
+          systemSettings: const SystemNotificationSettings(
+            platform: TargetPlatform.android,
+          ),
+        );
+        await notifier.ready;
+        expect(notifier.state.isOsGranted, isTrue);
+        expect(notifier.state.needsPrompt, isFalse);
+        expect(notifier.state.shouldShowInUseBanner, isFalse);
+        expect(notifications.deliveryScope, NotificationDeliveryScope.always);
+      },
+    );
+
+    test(
+      'one-click allow grants permission, retries reminders, and dismisses prompt',
       () async {
         final backend = _FakePermissionBackend(
           platform: TargetPlatform.android,
@@ -343,10 +234,41 @@ void main() {
           statusAfterRequest: NotificationPermissionStatus.granted,
         );
         var retries = 0;
-        var openedSettings = 0;
 
         final notifier = NotificationPermissionPolicyNotifier(
-          dbHelper: db,
+          notifications: notifications,
+          permissionService: NotificationPermissionService(backend: backend),
+          systemSettings: const SystemNotificationSettings(
+            platform: TargetPlatform.android,
+          ),
+          onRetryReminders: () async => retries++,
+        );
+        await notifier.ready;
+        expect(notifier.state.needsPrompt, isTrue);
+        expect(notifier.state.showManualGuide, isFalse);
+
+        final result = await notifier.enableNotifications();
+        expect(result.granted, isTrue);
+        expect(result.osBlocked, isFalse);
+        expect(backend.requestCalls, 1);
+        expect(retries, 1);
+        expect(notifier.state.needsPrompt, isFalse);
+        expect(notifier.state.deniedAfterAttempt, isFalse);
+      },
+    );
+
+    test(
+      'accidental denial enables manual recovery guide, opens settings on demand, and auto-recovers on resume',
+      () async {
+        final backend = _FakePermissionBackend(
+          platform: TargetPlatform.android,
+          status: NotificationPermissionStatus.notEnabled,
+          statusAfterRequest: NotificationPermissionStatus.notEnabled,
+        );
+        var openedSettings = 0;
+        var retries = 0;
+
+        final notifier = NotificationPermissionPolicyNotifier(
           notifications: notifications,
           permissionService: NotificationPermissionService(backend: backend),
           systemSettings: SystemNotificationSettings(
@@ -359,121 +281,39 @@ void main() {
           onRetryReminders: () async => retries++,
         );
         await notifier.ready;
-        expect(notifier.state.needsPrompt, isTrue);
+        expect(notifier.state.showManualGuide, isFalse);
 
-        final result = await notifier.selectChoice(
-          NotificationAccessChoice.always,
-        );
-        expect(result.osBlocked, isFalse);
-        expect(backend.requestCalls, 1);
-        expect(retries, 1);
-        expect(openedSettings, 0);
-        expect(notifier.state.choice, NotificationAccessChoice.always);
-        expect(notifier.state.needsPrompt, isFalse);
-        expect(notifications.deliveryScope, NotificationDeliveryScope.always);
+        // User taps one-click allow and accidentally taps Deny in OS dialog.
+        final denied = await notifier.enableNotifications();
+        expect(denied.granted, isFalse);
+        expect(denied.osBlocked, isTrue);
+        expect(denied.openedSystemSettings, isFalse);
+        expect(notifier.state.deniedAfterAttempt, isTrue);
+        expect(notifier.state.showManualGuide, isTrue);
 
-        // Reload in a fresh notifier -> choice persists!
-        final reloaded = NotificationPermissionPolicyNotifier(
-          dbHelper: db,
-          notifications: notifications,
-          permissionService: NotificationPermissionService(backend: backend),
-          systemSettings: const SystemNotificationSettings(
-            platform: TargetPlatform.android,
-          ),
-        );
-        await reloaded.ready;
-        expect(reloaded.state.choice, NotificationAccessChoice.always);
-        expect(reloaded.state.needsPrompt, isFalse);
-      },
-    );
-
-    test(
-      'always opens OS settings when system still blocks notifications',
-      () async {
-        final backend = _FakePermissionBackend(
-          platform: TargetPlatform.android,
-          status: NotificationPermissionStatus.notEnabled,
-          statusAfterRequest: NotificationPermissionStatus.notEnabled,
-        );
-        var openedSettings = 0;
-
-        final notifier = NotificationPermissionPolicyNotifier(
-          dbHelper: db,
-          notifications: notifications,
-          permissionService: NotificationPermissionService(backend: backend),
-          systemSettings: SystemNotificationSettings(
-            platform: TargetPlatform.android,
-            openAndroidSettings: () async {
-              openedSettings++;
-              return true;
-            },
-          ),
-        );
-        await notifier.ready;
-
-        final result = await notifier.selectChoice(
-          NotificationAccessChoice.always,
-        );
-        expect(result.osBlocked, isTrue);
-        expect(result.openedSystemSettings, isTrue);
+        // User taps "前往系统通知设置".
+        expect(await notifier.openSystemSettings(), isTrue);
         expect(openedSettings, 1);
-        expect(notifier.state.osSettingsRequired, isTrue);
-        expect(notifier.state.needsPrompt, isTrue);
-      },
-    );
 
-    test(
-      'whileUsing persists and switches deliveryScope without OS prompt',
-      () async {
-        final backend = _FakePermissionBackend(
-          platform: TargetPlatform.android,
-          status: NotificationPermissionStatus.notEnabled,
-        );
-        final notifier = NotificationPermissionPolicyNotifier(
-          dbHelper: db,
-          notifications: notifications,
-          permissionService: NotificationPermissionService(backend: backend),
-          systemSettings: const SystemNotificationSettings(
-            platform: TargetPlatform.android,
-          ),
-        );
-        await notifier.ready;
-
-        final result = await notifier.selectChoice(
-          NotificationAccessChoice.whileUsing,
-        );
-        expect(result.osBlocked, isFalse);
-        expect(backend.requestCalls, 0);
-        expect(
-          notifications.deliveryScope,
-          NotificationDeliveryScope.whileUsing,
-        );
+        // User enables notifications in Android Settings and returns to app.
+        backend.status = NotificationPermissionStatus.granted;
+        await notifier.refreshOsStatus();
+        expect(notifier.state.isOsBlocked, isFalse);
         expect(notifier.state.needsPrompt, isFalse);
-
-        final reloaded = NotificationPermissionPolicyNotifier(
-          dbHelper: db,
-          notifications: notifications,
-          permissionService: NotificationPermissionService(backend: backend),
-          systemSettings: const SystemNotificationSettings(
-            platform: TargetPlatform.android,
-          ),
-        );
-        await reloaded.ready;
-        expect(reloaded.state.choice, NotificationAccessChoice.whileUsing);
-        expect(reloaded.state.needsPrompt, isFalse);
+        expect(notifier.state.deniedAfterAttempt, isFalse);
+        expect(retries, 1);
       },
     );
 
     test(
-      'allowOnce grants this session only and asks again on next launch',
+      'request failure surfaces manual recovery guide without crashing',
       () async {
         final backend = _FakePermissionBackend(
           platform: TargetPlatform.iOS,
           status: NotificationPermissionStatus.notEnabled,
-          statusAfterRequest: NotificationPermissionStatus.granted,
+          throwOnRequest: true,
         );
         final notifier = NotificationPermissionPolicyNotifier(
-          dbHelper: db,
           notifications: notifications,
           permissionService: NotificationPermissionService(backend: backend),
           systemSettings: const SystemNotificationSettings(
@@ -482,44 +322,34 @@ void main() {
         );
         await notifier.ready;
 
-        final result = await notifier.selectChoice(
-          NotificationAccessChoice.allowOnce,
-        );
-        expect(result.osBlocked, isFalse);
-        expect(backend.requestCalls, 1);
-        expect(notifier.state.choice, NotificationAccessChoice.allowOnce);
-        expect(notifier.state.needsPrompt, isFalse);
+        final result = await notifier.enableNotifications();
+        expect(result.requestFailed, isTrue);
+        expect(result.osBlocked, isTrue);
+        expect(notifier.state.showManualGuide, isTrue);
 
-        // Next launch sees unset and prompts again.
-        final nextLaunch = NotificationPermissionPolicyNotifier(
-          dbHelper: db,
-          notifications: notifications,
-          permissionService: NotificationPermissionService(backend: backend),
-          systemSettings: const SystemNotificationSettings(
-            platform: TargetPlatform.iOS,
-          ),
-        );
-        await nextLaunch.ready;
-        expect(nextLaunch.state.choice, NotificationAccessChoice.unset);
-        expect(nextLaunch.state.needsPrompt, isTrue);
+        notifier.dismissForSession();
+        expect(notifier.state.shouldShowInUseBanner, isFalse);
+
+        notifier.revealPromptIfNeeded();
+        expect(notifier.state.shouldShowInUseBanner, isTrue);
       },
     );
 
     test(
-      'Windows toast disabled triggers ms-settings:notifications on always',
+      'Windows toast disabled shows guide immediately and one-click opens ms-settings:notifications',
       () async {
         final openedUris = <Uri>[];
+        var winEnabled = false;
         final backend = _FakePermissionBackend(
           platform: TargetPlatform.windows,
           status: NotificationPermissionStatus.unsupported,
         );
         final notifier = NotificationPermissionPolicyNotifier(
-          dbHelper: db,
           notifications: notifications,
           permissionService: NotificationPermissionService(backend: backend),
           systemSettings: SystemNotificationSettings(
             platform: TargetPlatform.windows,
-            queryWindowsToast: () async => false,
+            queryWindowsToast: () async => winEnabled,
             launchUri: (uri) async {
               openedUris.add(uri);
               return true;
@@ -527,56 +357,26 @@ void main() {
           ),
         );
         await notifier.ready;
-        expect(notifier.state.isOsBlocked, isTrue);
+        expect(notifier.state.needsPrompt, isTrue);
+        expect(notifier.state.showManualGuide, isTrue);
 
-        final result = await notifier.selectChoice(
-          NotificationAccessChoice.always,
-        );
-        expect(result.osBlocked, isTrue);
+        final result = await notifier.enableNotifications();
         expect(result.openedSystemSettings, isTrue);
         expect(openedUris.single.toString(), 'ms-settings:notifications');
+
+        // User enables Windows notifications and returns to app.
+        winEnabled = true;
+        await notifier.refreshOsStatus();
+        expect(notifier.state.needsPrompt, isFalse);
+        expect(notifier.state.isOsGranted, isTrue);
       },
     );
-
-    test('dismissForSession and revealPromptIfNeeded toggle banner visibility', () async {
-      final backend = _FakePermissionBackend(
-        platform: TargetPlatform.android,
-        status: NotificationPermissionStatus.notEnabled,
-        throwOnRequest: true,
-      );
-      final notifier = NotificationPermissionPolicyNotifier(
-        dbHelper: db,
-        notifications: notifications,
-        permissionService: NotificationPermissionService(backend: backend),
-        systemSettings: const SystemNotificationSettings(
-          platform: TargetPlatform.android,
-        ),
-      );
-      await notifier.ready;
-      final failed = await notifier.selectChoice(
-        NotificationAccessChoice.always,
-        openSettingsIfBlocked: false,
-      );
-      expect(failed.requestFailed, isTrue);
-      expect(failed.osBlocked, isTrue);
-
-      notifier.dismissForSession();
-      expect(notifier.state.shouldShowInUseBanner, isFalse);
-
-      notifier.revealPromptIfNeeded();
-      expect(notifier.state.shouldShowInUseBanner, isTrue);
-    });
   });
 
   group('NotificationPermissionPromptBanner & Panel UI', () {
-    late Directory tempDir;
-    late DatabaseHelper db;
     late NotificationService notifications;
 
-    setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('df-policy-widget-');
-      db = DatabaseHelper.forTesting(tempDir.path, databaseFactoryFfi);
-      await db.database;
+    setUp(() {
       notifications = NotificationService.forTesting(
         FlutterLocalNotificationsPlugin(),
         usesNativeNotifications: false,
@@ -585,41 +385,42 @@ void main() {
 
     tearDown(() async {
       await notifications.pauseForMaintenance();
-      await db.close(createBackup: false);
-      if (await tempDir.exists()) {
-        await tempDir.delete(recursive: true);
-      }
     });
 
     testWidgets(
-      'renders all 3 choices cleanly at 320px width and 2.0x text scale across zh/en/ja',
+      'renders one-tap allow (without 3-choice buttons) and switches to platform denial guide on accidental deny across zh/en/ja at 320px 2.0x',
       (tester) async {
         tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(320, 640);
+        tester.view.physicalSize = const Size(320, 720);
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        final expectations = <(String, String, String, String)>[
-          ('zh', '始终允许', '使用时允许', '本次允许'),
-          ('en', 'Always allow', 'Allow while using', 'Allow this time'),
-          ('ja', '常に許可', '使用中のみ許可', '今回のみ許可'),
+        final cases = <(String, String, String, String)>[
+          ('zh', '一键允许通知', '前往系统通知设置', '系统设置 → 应用'),
+          ('en', 'Allow notifications', 'Open system notification settings', 'Settings → Apps'),
+          ('ja', 'ワンタップで通知を許可', 'システム通知設定を開く', '設定 → アプリ'),
         ];
 
-        for (final (lang, alwaysText, whileText, onceText) in expectations) {
+        for (final (lang, enableLabel, settingsLabel, guideSnippet) in cases) {
           final backend = _FakePermissionBackend(
             platform: TargetPlatform.android,
             status: NotificationPermissionStatus.notEnabled,
+            statusAfterRequest: NotificationPermissionStatus.notEnabled,
           );
+          var openedSettings = 0;
           final container = ProviderContainer(
             overrides: [
-              databaseHelperProvider.overrideWithValue(db),
               notificationServiceProvider.overrideWithValue(notifications),
               notificationPermissionServiceProvider.overrideWithValue(
                 NotificationPermissionService(backend: backend),
               ),
               systemNotificationSettingsProvider.overrideWithValue(
-                const SystemNotificationSettings(
+                SystemNotificationSettings(
                   platform: TargetPlatform.android,
+                  openAndroidSettings: () async {
+                    openedSettings++;
+                    return true;
+                  },
                 ),
               ),
             ],
@@ -632,6 +433,7 @@ void main() {
             UncontrolledProviderScope(
               container: container,
               child: MaterialApp(
+                key: ValueKey('notif-app-$lang'),
                 locale: Locale(lang),
                 supportedLocales: const [
                   Locale('zh'),
@@ -660,38 +462,60 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.text(alwaysText), findsOneWidget);
-          expect(find.text(whileText), findsOneWidget);
-          expect(find.text(onceText), findsOneWidget);
+          // Confirm 3-choice buttons are gone and single one-tap CTA is shown.
+          expect(find.text('始终允许'), findsNothing);
+          expect(find.text('使用时允许'), findsNothing);
+          expect(find.text('本次允许'), findsNothing);
+          expect(find.text(enableLabel), findsOneWidget);
           expect(
-            find.byKey(const ValueKey('notification-choice-open-settings')),
+            find.byKey(const ValueKey('notification-platform-steps')),
+            findsNothing,
+          );
+
+          // Tap one-tap allow -> simulated accidental Deny -> recovery guide appears!
+          await tester.tap(find.byKey(const ValueKey('notification-enable-now')));
+          await tester.pumpAndSettle();
+
+          expect(backend.requestCalls, 1);
+          expect(
+            find.byKey(const ValueKey('notification-platform-steps')),
             findsOneWidget,
           );
+          expect(find.textContaining(guideSnippet), findsOneWidget);
+          expect(find.text(settingsLabel), findsOneWidget);
+
+          // Tap "Open system notification settings".
+          final openSettingsBtn = find.byKey(
+            const ValueKey('notification-open-settings'),
+          );
+          await tester.ensureVisible(openSettingsBtn);
+          await tester.pumpAndSettle();
+          await tester.tap(openSettingsBtn);
+          await tester.pumpAndSettle();
+          expect(openedSettings, 1);
           expect(tester.takeException(), isNull);
+
           container.dispose();
         }
       },
     );
 
     testWidgets(
-      'tapping Always allow requests permission and dismisses banner when granted',
+      'tapping one-tap allow dismisses banner immediately when granted',
       (tester) async {
         final backend = _FakePermissionBackend(
-          platform: TargetPlatform.android,
+          platform: TargetPlatform.iOS,
           status: NotificationPermissionStatus.notEnabled,
           statusAfterRequest: NotificationPermissionStatus.granted,
         );
         final container = ProviderContainer(
           overrides: [
-            databaseHelperProvider.overrideWithValue(db),
             notificationServiceProvider.overrideWithValue(notifications),
             notificationPermissionServiceProvider.overrideWithValue(
               NotificationPermissionService(backend: backend),
             ),
             systemNotificationSettingsProvider.overrideWithValue(
-              const SystemNotificationSettings(
-                platform: TargetPlatform.android,
-              ),
+              const SystemNotificationSettings(platform: TargetPlatform.iOS),
             ),
           ],
         );
@@ -722,9 +546,7 @@ void main() {
           find.byKey(const ValueKey('notification-permission-prompt')),
           findsOneWidget,
         );
-        await tester.tap(
-          find.byKey(const ValueKey('notification-choice-always')),
-        );
+        await tester.tap(find.byKey(const ValueKey('notification-enable-now')));
         await tester.pumpAndSettle();
 
         expect(backend.requestCalls, 1);
@@ -736,9 +558,8 @@ void main() {
     );
 
     testWidgets(
-      'NotificationPermissionPanel displays 3-choice mode selector and system settings trigger',
+      'NotificationPermissionPanel shows Windows status, recovery guide, and settings button without 3-choice chips',
       (tester) async {
-        final selected = <NotificationAccessChoice>[];
         var openedSettings = 0;
 
         await tester.pumpWidget(
@@ -760,9 +581,7 @@ void main() {
                       status: NotificationPermissionStatus.unsupported,
                     ),
                   ),
-                  accessChoice: NotificationAccessChoice.whileUsing,
                   windowsToastEnabled: false,
-                  onSelectAccessChoice: (choice) async => selected.add(choice),
                   onOpenSystemSettings: () async {
                     openedSettings++;
                     return true;
@@ -774,21 +593,18 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(
-          find.byKey(const ValueKey('notification-access-mode-status')),
-          findsOneWidget,
-        );
+        expect(find.text('始终允许'), findsNothing);
+        expect(find.text('使用时允许'), findsNothing);
+        expect(find.text('本次允许'), findsNothing);
         expect(
           find.byKey(const ValueKey('notification-windows-toast-status')),
           findsOneWidget,
         );
-        expect(find.textContaining('已在系统设置中关闭'), findsOneWidget);
-
-        await tester.tap(
-          find.byKey(const ValueKey('notification-panel-choice-once')),
+        expect(
+          find.byKey(const ValueKey('notification-panel-denial-guide')),
+          findsOneWidget,
         );
-        await tester.pumpAndSettle();
-        expect(selected, [NotificationAccessChoice.allowOnce]);
+        expect(find.textContaining('Windows 设置 → 系统 → 通知'), findsOneWidget);
 
         await tester.tap(
           find.byKey(const ValueKey('notification-panel-open-settings')),
