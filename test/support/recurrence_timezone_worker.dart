@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dont_forget/models/reminder.dart';
+import 'package:dont_forget/services/quick_reminder_parser.dart';
 
 // A fresh process is required: Dart caches the host's local timezone.
 void main() {
@@ -41,6 +42,33 @@ void main() {
   final gap = recurring(DateTime(2026, 3, 7, 2, 30));
   final gapNext = gap.getNextOccurrence(after: gap.triggerTime)!;
   final fold = recurring(DateTime(2026, 10, 31, 1, 30));
+  final parserReference = DateTime(2026, 3, 7, 12);
+  final parserCases = {
+    'tomorrow': QuickReminderParser.parse(
+      'tomorrow 02:30',
+      now: parserReference,
+    ),
+    'explicit_gap': QuickReminderParser.parse(
+      '2026-03-08T02:30',
+      now: parserReference,
+    ),
+    'explicit_later': QuickReminderParser.parse(
+      '2026-03-10T02:30',
+      now: parserReference,
+    ),
+    'weekday_later': QuickReminderParser.parse(
+      'next Monday 02:30',
+      now: parserReference,
+    ),
+    'elapsed': QuickReminderParser.parse(
+      'in 60 minutes',
+      now: DateTime(2026, 3, 8, 1, 30),
+    ),
+    'fold': QuickReminderParser.parse(
+      'tomorrow 01:30',
+      now: DateTime(2026, 10, 31, 12),
+    ),
+  };
   stdout.writeln(
     jsonEncode({
       'zone': zone,
@@ -55,6 +83,10 @@ void main() {
       'after_fold_next': fold
           .getNextOccurrence(after: DateTime.utc(2026, 11, 1, 6, 45))!
           .toIso8601String(),
+      'parser': {
+        for (final entry in parserCases.entries)
+          entry.key: entry.value?.toIso8601String(),
+      },
     }),
   );
 }

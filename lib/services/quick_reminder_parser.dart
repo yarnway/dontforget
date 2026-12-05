@@ -37,28 +37,26 @@ class QuickReminderParser {
   );
   static const int maxParseLength = 500;
   static final _cjkNumber = RegExp(
-    r'([零〇一二两三四五六七八九十]{1,3})(?=分钟|小时|点|分|時|時間)',
+    r'(?<![零〇一二两三四五六七八九十])([零〇一二两三四五六七八九十]{1,3})(?=分钟|小时|点|分|時|時間)',
   );
   static final _spokenClockMinute = RegExp(
-    r'([点時])([零〇一二两三四五六七八九十]{1,3})(?!\s*[分点時])',
+    r'([点時])([零〇一二两三四五六七八九十]{1,3})(?![零〇一二两三四五六七八九十]|\s*[分点時])',
   );
   static final _clockQuarter = RegExp(r'([点時])(一刻|三刻)');
   static final _halfHourRelative = RegExp(
-    r'(?:(\d{1,2}|[一二两])\s*个?半(?:小时|小時|時間)|半\s*个?(?:小时|小時|時間))(后|後)',
+    r'(?<!\d)(?:(\d+|[一二两])\s*个?半|半\s*个?)(?:小时|小時|時間)(后|後)',
   );
   static final _cjkZeroDigit = RegExp(r'[零〇](?=\d)');
   static final _compoundRelativeDuration = RegExp(
-    r'(\d{1,3})\s*(?:小时|小時|時間|hours?|hrs?)\s*(?:零|〇)?\s*(\d{1,3})\s*(?:分钟|minutes?|mins?|分)(?:后|後|\s+later)?',
+    r'(?<![\d:.：])(\d+)\s*(?:小时|小時|時間|hours?|hrs?)\s*(?:零|〇)?\s*(\d+)\s*(?:分钟|minutes?|mins?|分)(?:后|後|\s+later)?(?![a-z])',
     caseSensitive: false,
   );
   static final _relativeDuration = RegExp(
-    r'(\d{1,4})\s*(分钟|小時|小时|minutes?|mins?|hours?|hrs?|分|時間)(?:后|後|\s+later)?',
+    r'(?<![\d:.：])(\d+)\s*(分钟|小時|小时|minutes?|mins?|hours?|hrs?|分|時間)(?:后|後|\s+later)?(?![a-z])',
     caseSensitive: false,
   );
-  static final _hoursUnit = RegExp(
-    r'小时|小時|時間|hour|hr',
-    caseSensitive: false,
-  );
+  static final _relativeClockPrefix = RegExp(r'\d\s*[:：.]\s*$');
+  static final _hoursUnit = RegExp(r'小时|小時|時間|hour|hr', caseSensitive: false);
   static final _dayMarker = RegExp(
     r'今天|明天|后天|今晚|明晚|明早|今早|明日|今日|today|tomorrow',
     caseSensitive: false,
@@ -69,28 +67,34 @@ class QuickReminderParser {
     caseSensitive: false,
   );
   static final _timePattern = RegExp(
-    r'(上午|早上|早晨|下午|晚上|中午|午前|午後|am|pm)?\s*(\d{1,2})(?::(\d{2})|[点時](半|[零〇]?\d{1,2}分?)?)\s*(am|pm)?',
+    r'(?<![\d:：.])(上午|早上|早晨|下午|晚上|中午|午前|午後|\b(?:am|pm)\b)?\s*(\d+)(?:\s*[:：]\s*(\d*)|\s*([点時])(?!間)(?:\s*(半|[零〇]?\d+分?))?)?(?:\s*(am|pm)\b)?',
     caseSensitive: false,
   );
-  static final _simpleAmPm = RegExp(
-    r'\b(\d{1,2})\s*(am|pm)\b',
+  static final _invalidClockTail = RegExp(
+    r'^[\d:]|^[.：]\d|^\s*[:：]\s*\d|^(?:am|pm)[a-z]',
+    caseSensitive: false,
+  );
+  static final _invalidColonClockUnit = RegExp(
+    r'^\s*(?:分钟|分[后後]|秒|(?:minutes?|mins?|seconds?)\b)',
+    caseSensitive: false,
+  );
+  static final _invalidSpokenTail = RegExp(r'^\s*[零〇一二两三四五六七八九十半点時]');
+  static final _bareHourTail = RegExp(r'^(?:\s|[,，、。;；]|$)');
+  static final _durationUnit = RegExp(
+    r'^\s*(?:分钟|小时|小時|時間|分|秒|(?:minutes?|mins?|hours?|hrs?|seconds?)\b)',
     caseSensitive: false,
   );
   static final _pastMarker = RegExp(
     r'昨天|前天|昨日|一昨日|上周|上星期|先週|\byesterday\b|last week',
     caseSensitive: false,
   );
-  static final _explicitDate = RegExp(
-    r'(\d{4})[-年](\d{1,2})[-月](\d{1,2})日?',
-  );
+  static final _explicitDate = RegExp(r'(?<!\d)(\d{4,})[-年](\d+)[-月](\d+)日?');
   static final _timezoneSuffix = RegExp(
     r'\b(?:UTC|GMT)\b|\d[Zz]\b|[+-]\d{2}:?\d{2}',
     caseSensitive: false,
   );
   static final _leadingIsoT = RegExp(r'^[Tt]');
-  static final _cjkWeekday = RegExp(
-    r'(?:每周|毎週|每星期|星期|周)([一二三四五六日天月火水木金土])',
-  );
+  static final _cjkWeekday = RegExp(r'(?:每周|毎週|每星期|星期|周)([一二三四五六日天月火水木金土])');
   static final _englishWeekday = RegExp(
     r'\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b',
     caseSensitive: false,
@@ -119,14 +123,18 @@ class QuickReminderParser {
 
   /// Only one unbounded cadence and one readable clock may bypass AI review.
   static String? recurrence(String text) {
-    if (text.length > 500 ||
+    if (text.length > maxParseLength ||
         _advanceMarker.hasMatch(text) ||
         isAmbiguous(text) ||
+        _timezoneSuffix.hasMatch(text) ||
         _boundedRecurrence.hasMatch(text)) {
       return null;
     }
     final clocks = _clockToken.allMatches(text).length;
-    if (clocks != 1) return null;
+    if (clocks != 1 ||
+        _readClock(_normalizeCjkNumbers(text), requireMarker: true) == null) {
+      return null;
+    }
     final matches = <String>[];
     if (_dailyPattern.hasMatch(text)) {
       matches.add('daily');
@@ -145,7 +153,10 @@ class QuickReminderParser {
 
   static DateTime? parse(String text, {DateTime? now}) {
     if (text.length > maxParseLength || isAmbiguous(text)) return null;
-    return _parse(text, now: now);
+    text = _normalizeCjkNumbers(text);
+    if (_timezoneSuffix.hasMatch(text)) return null;
+    final local = (now ?? DateTime.now()).toLocal();
+    return _parse(text, local);
   }
 
   static String _normalizeCjkNumbers(String text) {
@@ -181,6 +192,7 @@ class QuickReminderParser {
       final wholeRaw = match.group(1);
       final suffix = match.group(2)!;
       if (wholeRaw == null) return '30分钟$suffix';
+      if (wholeRaw.length > 2) return match.group(0)!;
       final whole = int.tryParse(wholeRaw) ?? digits[wholeRaw] ?? 1;
       return '${whole * 60 + 30}分钟$suffix';
     });
@@ -204,16 +216,7 @@ class QuickReminderParser {
     return normalized.replaceAll(_cjkZeroDigit, '0');
   }
 
-  static DateTime? _parse(
-    String text, {
-    DateTime? now,
-    bool calendar = true,
-    bool normalized = false,
-  }) {
-    if (!normalized) {
-      text = _normalizeCjkNumbers(text);
-    }
-    final local = (now ?? DateTime.now()).toLocal();
+  static DateTime? _parse(String text, DateTime local) {
     for (final compound in _compoundRelativeDuration.allMatches(text)) {
       final prefix = text.substring(0, compound.start).toLowerCase();
       final matched = compound.group(0)!.toLowerCase();
@@ -221,8 +224,12 @@ class QuickReminderParser {
           matched.endsWith('后') ||
           matched.endsWith('後') ||
           matched.endsWith('later')) {
-        final hours = int.parse(compound.group(1)!);
-        final mins = int.parse(compound.group(2)!);
+        if (_relativeClockPrefix.hasMatch(prefix)) return null;
+        final hoursText = compound.group(1)!;
+        final minutesText = compound.group(2)!;
+        if (hoursText.length > 3 || minutesText.length > 3) return null;
+        final hours = int.parse(hoursText);
+        final mins = int.parse(minutesText);
         final totalMinutes = hours * 60 + mins;
         if (totalMinutes > 0) {
           return local.add(Duration(minutes: totalMinutes));
@@ -237,16 +244,17 @@ class QuickReminderParser {
           matched.endsWith('后') ||
           matched.endsWith('後') ||
           matched.endsWith('later')) {
-        final amount = int.parse(relative.group(1)!);
+        if (_relativeClockPrefix.hasMatch(prefix)) return null;
+        final amountText = relative.group(1)!;
+        if (amountText.length > 4) return null;
+        final amount = int.parse(amountText);
         if (amount == 0) return null;
         final hours = _hoursUnit.hasMatch(relative.group(2)!);
         return local.add(Duration(minutes: hours ? amount * 60 : amount));
       }
     }
-    if (calendar) {
-      final exact = _calendar(text, local);
-      if (exact.matched) return exact.time;
-    }
+    final exact = _calendar(text, local);
+    if (exact.matched) return exact.time;
     final day = _dayMarker.firstMatch(text);
     if (day == null &&
         !_periodOnlyMarker.hasMatch(text) &&
@@ -259,40 +267,100 @@ class QuickReminderParser {
         : marker == '后天'
         ? 2
         : 0;
-    final tail = text.substring(day?.end ?? 0);
-    final time = _timePattern.firstMatch(tail);
-    // Also accept "tomorrow 9 am" without a colon.
-    final simple = time == null ? _simpleAmPm.firstMatch(tail) : null;
-    if (time == null && simple == null) return null;
-    var hour = int.parse(time?.group(2) ?? simple!.group(1)!);
-    final minuteText = time?.group(3) ?? time?.group(4);
-    final minute = minuteText == '半'
+    final clock = _readClock(
+      text.substring(day?.end ?? 0),
+      eveningMarker: marker == '今晚' || marker == '明晚',
+      requireMarker: day == null,
+    );
+    if (clock == null) return null;
+    final date = DateTime.utc(local.year, local.month, local.day + offset);
+    return _futureWallClock(date, clock, local);
+  }
+
+  static ({int hour, int minute})? _readClock(
+    String text, {
+    bool eveningMarker = false,
+    bool requireMarker = false,
+  }) {
+    final time = _timePattern.firstMatch(text);
+    if (time == null) return null;
+    final hourText = time.group(2)!;
+    final colonMinutes = time.group(3);
+    final spokenHourMarker = time.group(4);
+    final spokenMinutes = time.group(5);
+    final periodBefore = time.group(1)?.toLowerCase();
+    final periodAfter = time.group(6)?.toLowerCase();
+    final tail = text.substring(time.end);
+    final minuteDigits = spokenMinutes == null || spokenMinutes == '半'
+        ? null
+        : spokenMinutes.replaceAll(RegExp(r'[分零〇]'), '');
+    if (hourText.length > 2 ||
+        (colonMinutes != null &&
+            (colonMinutes.length != 2 ||
+                _invalidColonClockUnit.hasMatch(tail))) ||
+        (minuteDigits != null && minuteDigits.length > 2) ||
+        _invalidClockTail.hasMatch(tail) ||
+        (spokenHourMarker != null && _invalidSpokenTail.hasMatch(tail)) ||
+        (periodBefore != null && periodAfter != null)) {
+      return null;
+    }
+    final period = periodBefore ?? periodAfter ?? '';
+    if (colonMinutes == null &&
+        spokenHourMarker == null &&
+        period.isEmpty &&
+        (requireMarker ||
+            !_bareHourTail.hasMatch(tail) ||
+            _durationUnit.hasMatch(tail))) {
+      return null;
+    }
+    var hour = int.parse(hourText);
+    final minute = spokenMinutes == '半'
         ? 30
-        : int.tryParse(
-                (minuteText ?? '0')
-                    .replaceAll('分', '')
-                    .replaceAll('零', '')
-                    .replaceAll('〇', ''),
-              ) ??
-              0;
-    final period = (time?.group(1) ?? time?.group(5) ?? simple?.group(2) ?? '')
-        .toLowerCase();
-    if (hour > 23 || minute > 59) return null;
+        : int.tryParse(colonMinutes ?? minuteDigits ?? '0');
+    if (hour > 23 || minute == null || minute > 59) return null;
+    if ((period == 'am' || period == 'pm') && (hour < 1 || hour > 12)) {
+      return null;
+    }
     final evening =
         ['下午', '晚上', '午後', 'pm'].contains(period) ||
         (period == '中午' && hour >= 1 && hour <= 4) ||
-        marker == '今晚' ||
-        marker == '明晚';
+        (period.isEmpty && eveningMarker);
     if (evening && hour < 12) hour += 12;
     if (['am', '上午', '早上', '早晨', '午前'].contains(period) && hour == 12) hour = 0;
+    return (hour: hour, minute: minute);
+  }
+
+  static DateTime? _futureWallClock(
+    DateTime date,
+    ({int hour, int minute}) clock,
+    DateTime now,
+  ) {
     final value = DateTime(
-      local.year,
-      local.month,
-      local.day + offset,
-      hour,
-      minute,
+      date.year,
+      date.month,
+      date.day,
+      clock.hour,
+      clock.minute,
     );
-    return value.isAfter(local) ? value : null;
+    bool matches(DateTime time) =>
+        time.year == date.year &&
+        time.month == date.month &&
+        time.day == date.day &&
+        time.hour == clock.hour &&
+        time.minute == clock.minute;
+    if (!matches(value) || !value.isAfter(now)) return null;
+
+    // During a fold two instants can share this clock. The text gives no offset.
+    final before = value.subtract(const Duration(days: 1)).timeZoneOffset;
+    final after = value.add(const Duration(days: 1)).timeZoneOffset;
+    final shift = before - after;
+    if (shift > Duration.zero) {
+      final alternate = value.timeZoneOffset == before
+          ? value.add(shift)
+          : value.subtract(shift);
+      if (matches(alternate)) return null;
+    }
+    return value;
   }
 
   static DateTime tonight(DateTime now) {
@@ -309,35 +377,25 @@ class QuickReminderParser {
     }
     final date = _explicitDate.firstMatch(text);
     if (date != null) {
-      if (_timezoneSuffix.hasMatch(text)) {
+      if (date.group(1)!.length != 4 ||
+          date.group(2)!.length > 2 ||
+          date.group(3)!.length > 2) {
         return (matched: true, time: null);
       }
       final y = int.parse(date.group(1)!),
           m = int.parse(date.group(2)!),
           d = int.parse(date.group(3)!);
       final tail = text.substring(date.end).replaceFirst(_leadingIsoT, '');
-      final clock = _parse(
-        '明天 $tail',
-        now: DateTime(now.year, now.month, now.day),
-        calendar: false,
-        normalized: true,
-      );
-      if (clock == null) return (matched: true, time: null);
-      final at = DateTime(y, m, d, clock.hour, clock.minute);
-      return (
-        matched: true,
-        time:
-            y >= 1900 &&
-                y <= 2200 &&
-                at.year == y &&
-                at.month == m &&
-                at.day == d &&
-                at.hour == clock.hour &&
-                at.minute == clock.minute &&
-                at.isAfter(now)
-            ? at
-            : null,
-      );
+      final clock = _readClock(tail);
+      final day = DateTime.utc(y, m, d);
+      if (clock == null ||
+          y < 1900 ||
+          y > 2200 ||
+          day.month != m ||
+          day.day != d) {
+        return (matched: true, time: null);
+      }
+      return (matched: true, time: _futureWallClock(day, clock, now));
     }
     final mark = _cjkWeekday.firstMatch(text)?.group(1);
     int? weekday = const {
@@ -368,49 +426,29 @@ class QuickReminderParser {
     if (weekday == null && !business && !daily) {
       return (matched: false, time: null);
     }
-    final clock = _parse(
-      '明天 $text',
-      now: DateTime(now.year, now.month, now.day),
-      calendar: false,
-      normalized: true,
-    );
+    final clock = _readClock(text);
     if (clock == null) return (matched: true, time: null);
     final next = _nextWeekPattern.hasMatch(text);
     final current = _thisWeekPattern.hasMatch(text);
     if (weekday != null && (next || current)) {
-      final at = DateTime(
+      final date = DateTime.utc(
         now.year,
         now.month,
         now.day - now.weekday + weekday + (next ? 7 : 0),
-        clock.hour,
-        clock.minute,
       );
-      return (
-        matched: true,
-        time:
-            at.hour == clock.hour &&
-                at.minute == clock.minute &&
-                at.isAfter(now)
-            ? at
-            : null,
-      );
+      return (matched: true, time: _futureWallClock(date, clock, now));
     }
     for (var offset = 0; offset < 8; offset++) {
-      final at = DateTime(
-        now.year,
-        now.month,
-        now.day + offset,
-        clock.hour,
-        clock.minute,
-      );
-      if ((weekday == null || at.weekday == weekday) &&
-          (!business || at.weekday <= 5) &&
-          at.isAfter(now)) {
-        return (
-          matched: true,
-          time: at.hour == clock.hour && at.minute == clock.minute ? at : null,
-        );
+      final date = DateTime.utc(now.year, now.month, now.day + offset);
+      if ((weekday != null && date.weekday != weekday) ||
+          (business && date.weekday > 5)) {
+        continue;
       }
+      if (offset == 0 &&
+          clock.hour * 60 + clock.minute <= now.hour * 60 + now.minute) {
+        continue;
+      }
+      return (matched: true, time: _futureWallClock(date, clock, now));
     }
     return (matched: true, time: null);
   }

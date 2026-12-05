@@ -48,6 +48,14 @@ void main() {
           expect(report['spring_gap_next'], '2026-03-08T03:30:00.000');
           expect(report['after_gap_next'], '2026-03-09T02:30:00.000');
           expect(report['after_fold_next'], '2026-11-02T01:30:00.000');
+          expect(report['parser'], {
+            'tomorrow': null,
+            'explicit_gap': null,
+            'explicit_later': '2026-03-10T02:30:00.000',
+            'weekday_later': '2026-03-09T02:30:00.000',
+            'elapsed': '2026-03-08T03:30:00.000',
+            'fold': null,
+          });
         }
       },
       skip: Platform.isWindows ? 'POSIX TZ process override' : false,

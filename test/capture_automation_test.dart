@@ -292,6 +292,54 @@ void main() {
       }
     },
   );
+  test('malformed clock text does not schedule a partial match', () {
+    for (final text in [
+      '明天123:45开会',
+      '明天09:5开会',
+      '明天09:300开会',
+      '明天09:30:00开会',
+      '明天09 : 3开会',
+      '明天09:30 :00开会',
+      '明天09: 5分钟后开会',
+      '明天09:30分钟后开会',
+      '明天上午3点599分开会',
+      '明天上午3点005分开会',
+      '明天3 点 599分开会',
+      '明天八点六十开会',
+      '明天九点半30分开会',
+      '明天9:30Z开会',
+      '明天9:30+02:00开会',
+      '明天8:30pmx 开会',
+      '明天需要2小时讨论',
+      '明日2 時間会議',
+      '2030-01-09T09:5开会',
+      '2030-01-09开会',
+      '每周五下午3点999分开会',
+      'every Friday at 09:300',
+      '12345分钟后提醒',
+    ]) {
+      expect(
+        QuickReminderParser.parse(text, now: reference),
+        isNull,
+        reason: text,
+      );
+    }
+    expect(QuickReminderParser.recurrence('每天09:300开会'), isNull);
+    expect(QuickReminderParser.recurrence('每周五下午3点999分开会'), isNull);
+    expect(
+      QuickReminderParser.parse('明天09:30三楼开会', now: reference),
+      DateTime(2030, 1, 8, 9, 30),
+    );
+    expect(
+      QuickReminderParser.parse('明天9 点 30分开会', now: reference),
+      DateTime(2030, 1, 8, 9, 30),
+    );
+    expect(
+      QuickReminderParser.parse('tomorrow 9 am call', now: reference),
+      DateTime(2030, 1, 8, 9),
+    );
+  });
+
   test(
     'weekday and calendar text resolve the first exact occurrence locally',
     () {
@@ -530,6 +578,16 @@ void main() {
       expect(manualRow.triggerTime, manual);
       expect(ScheduledTaskReminder.leadOf(manualRow), isNull);
       expect(h.notifications.scheduled, ['meeting', 'manual']);
+    });
+    test('malformed capture never submits a reminder', () async {
+      final home = h.container.read(homeControllerProvider.notifier);
+      const source = '明天09:300开会';
+      expect(await home.processText(source, captureId: 'malformed'), isTrue);
+      final saved = await h.row('malformed');
+      expect(saved.sourceText, source);
+      expect(saved.triggerTime, isNull);
+      expect(saved.eventTime, isNull);
+      expect(h.notifications.scheduled, isEmpty);
     });
     test(
       'ambiguous live time stays unscheduled until review and memo-only never calls AI',
