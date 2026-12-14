@@ -9,6 +9,7 @@ import '../../services/task_search_index.dart';
 import '../theme/app_theme.dart';
 import 'completed_tasks_toolbar.dart';
 import 'task_card.dart';
+import 'task_filter_bar.dart';
 import 'workspace_frame.dart';
 
 /// Search and browsing share one lazy list, including an empty search query.
@@ -126,6 +127,16 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
     super.dispose();
   }
 
+  void _selectFilter(TaskSearchFilter value) {
+    if (value == _filter) return;
+    setState(() {
+      _filter = value;
+      _selectingCompleted = false;
+      _selectedCompletedIds.clear();
+    });
+    _scrollToTop();
+  }
+
   void _reset() {
     setState(() {
       _filter = TaskSearchFilter.all;
@@ -221,9 +232,10 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final index = ref.watch(taskSearchIndexProvider);
+    final searchIndex = ref.watch(taskSearchIndexProvider);
+    final terms = TaskSearchIndex.termsFor(widget.query);
     final now = DateTime.now();
-    _ensureProjected(index, now);
+    _ensureProjected(searchIndex, now);
     final filterCounts = _cachedCounts;
     final results = _cachedResults;
     final positions = _cachedPositions;
@@ -231,19 +243,9 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
         widget.query.trim().isNotEmpty ||
         _filter != TaskSearchFilter.all ||
         _sort != TaskSearchSort.source;
-    final filterLabels = {
-      TaskSearchFilter.all: 'searchAll',
-      TaskSearchFilter.pending: 'searchPending',
-      TaskSearchFilter.today: 'searchToday',
-      TaskSearchFilter.overdue: 'searchOverdue',
-      TaskSearchFilter.completed: 'completed',
-    };
-    final sortLabels = {
-      TaskSearchSort.source: 'searchSortDefault',
-      TaskSearchSort.dueSoonest: 'searchSortDue',
-      TaskSearchSort.newest: 'searchSortNewest',
-    };
-
+    final allCount = filterCounts[TaskSearchFilter.all] ?? 0;
+    final filteredOut = results.isEmpty && allCount > 0;
+    final searching = widget.query.trim().isNotEmpty;
     final widthLimit = WorkspaceFrame.widthLimitOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -269,294 +271,346 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
               controller: _scrollController,
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.get('searchBrowseTitle'),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      l10n.get('searchBrowseHint'),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        for (final filter in TaskSearchFilter.values)
-                          Builder(
-                            builder: (context) {
-                              final count = filterCounts[filter] ?? 0;
-                              final highlightOverdue =
-                                  filter == TaskSearchFilter.overdue &&
-                                  count > 0 &&
-                                  filter != _filter;
-                              return ChoiceChip(
-                                key: ValueKey('search-filter-${filter.name}'),
-                                side: highlightOverdue
-                                    ? BorderSide(
-                                        color: colors.error.withValues(
-                                          alpha: 0.45,
-                                        ),
-                                      )
-                                    : null,
-                                label: Text(
-                                  '${l10n.get(filterLabels[filter]!)} · $count',
-                                  style: TextStyle(
-                                    fontFeatures: AppTheme.tabularFigures,
-                                    color: highlightOverdue
-                                        ? colors.error
-                                        : null,
-                                  ),
-                                ),
-                                selected: filter == _filter,
-                                onSelected: (_) {
-                                  if (_filter == filter) return;
-                                  setState(() {
-                                    _filter = filter;
-                                    _selectingCompleted = false;
-                                    _selectedCompletedIds.clear();
-                                  });
-                                  _scrollToTop();
-                                },
-                              );
-                            },
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 12,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            '${l10n.get('searchResults')} · ${results.length}',
-                            key: const ValueKey('search-result-count'),
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: colors.onSurfaceVariant,
-                              fontFeatures: AppTheme.tabularFigures,
-                            ),
-                          ),
-                        ),
-                        PopupMenuButton<TaskSearchSort>(
-                          key: const ValueKey('search-sort'),
-                          tooltip: l10n.get('searchSort'),
-                          initialValue: _sort,
-                          onSelected: (value) {
+                        _SearchToolbar(
+                          counts: filterCounts,
+                          filter: _filter,
+                          sort: _sort,
+                          compact: constraints.maxHeight < 360 * textScale,
+                          onSelect: _selectFilter,
+                          onSort: (value) {
                             if (_sort == value) return;
                             setState(() => _sort = value);
                             _scrollToTop();
                           },
-                          itemBuilder: (_) => [
-                            for (final sort in TaskSearchSort.values)
-                              CheckedPopupMenuItem(
-                                value: sort,
-                                checked: sort == _sort,
-                                child: Text(l10n.get(sortLabels[sort]!)),
-                              ),
-                          ],
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 12,
-                              horizontal: 4,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.sort_rounded, size: 18),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    l10n.get(sortLabels[_sort]!),
-                                    style: theme.textTheme.labelLarge,
-                                  ),
-                                ),
-                                const Icon(
-                                  Icons.arrow_drop_down_rounded,
-                                  size: 18,
-                                ),
-                              ],
-                            ),
-                          ),
+                          onReset: hasConditions ? _reset : null,
                         ),
-                        if (hasConditions)
-                          TextButton.icon(
-                            key: const ValueKey('search-reset'),
-                            onPressed: _reset,
-                            icon: const Icon(
-                              Icons.restart_alt_rounded,
-                              size: 18,
-                            ),
-                            label: Text(l10n.get('searchReset')),
+                        if (_filter == TaskSearchFilter.completed &&
+                            results.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          CompletedTasksToolbar(
+                            scopeKey: 'search-completed',
+                            tasks: results,
+                            selectionMode: _selectingCompleted,
+                            selectedIds: _selectedCompletedIds,
+                            busy: _batchBusy,
+                            onEnterSelection: () => setState(() {
+                              _selectingCompleted = true;
+                              _selectedCompletedIds.clear();
+                            }),
+                            onExitSelection: () => setState(() {
+                              _selectingCompleted = false;
+                              _selectedCompletedIds.clear();
+                            }),
+                            onToggleSelectAll: () =>
+                                _toggleSelectAllCompleted(results),
+                            onDeleteSelected: () =>
+                                _deleteSelectedCompleted(results),
+                            onReopenSelected: () =>
+                                _reopenSelectedCompleted(results),
+                            onClearAll: () => _clearAllCompleted(results),
                           ),
+                        ],
                       ],
                     ),
-                    Divider(color: colors.outlineVariant),
-                    if (_filter == TaskSearchFilter.completed &&
-                        results.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      CompletedTasksToolbar(
-                        scopeKey: 'search-completed',
-                        tasks: results,
-                        selectionMode: _selectingCompleted,
-                        selectedIds: _selectedCompletedIds,
-                        busy: _batchBusy,
-                        onEnterSelection: () => setState(() {
-                          _selectingCompleted = true;
-                          _selectedCompletedIds.clear();
-                        }),
-                        onExitSelection: () => setState(() {
-                          _selectingCompleted = false;
-                          _selectedCompletedIds.clear();
-                        }),
-                        onToggleSelectAll: () =>
-                            _toggleSelectAllCompleted(results),
-                        onDeleteSelected: () =>
-                            _deleteSelectedCompleted(results),
-                        onReopenSelected: () =>
-                            _reopenSelectedCompleted(results),
-                        onClearAll: () => _clearAllCompleted(results),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            if (results.isEmpty)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 32,
-                  ),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: colors.primaryContainer.withValues(
-                            alpha: 0.65,
-                          ),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          hasConditions
-                              ? Icons.search_off_rounded
-                              : Icons.checklist_rounded,
-                          color: colors.onPrimaryContainer,
-                          size: 28,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        l10n.get(
-                          hasConditions ? 'noSearchResult' : 'searchEmptyTitle',
-                        ),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        l10n.get(
-                          hasConditions
-                              ? 'searchEmptyHint'
-                              : 'searchCreateHint',
-                        ),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                      if (hasConditions) ...[
-                        const SizedBox(height: 14),
-                        OutlinedButton.icon(
-                          onPressed: _reset,
-                          icon: const Icon(
-                            Icons.restart_alt_rounded,
-                            size: 18,
-                          ),
-                          label: Text(l10n.get('searchReset')),
-                        ),
-                      ],
-                    ],
                   ),
                 ),
-              )
-            else
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final inCompletedMode =
-                          _filter == TaskSearchFilter.completed &&
-                          _selectingCompleted;
-                      Widget buildResultCard(Reminder task) => TaskCard(
-                        key: ValueKey(task.id),
-                        task: task,
-                        referenceNow: now,
-                        selectionMode: inCompletedMode,
-                        selected:
-                            inCompletedMode &&
-                            _selectedCompletedIds.contains(task.id),
-                        onToggleSelected: inCompletedMode
-                            ? () => _toggleCompletedSelection(task.id)
-                            : null,
-                        onPlayMedia: () {
-                          if (task.recordId != null) {
-                            widget.onPlayMedia(task.recordId!);
-                          }
-                        },
-                      );
-                      if (resultCols <= 1) {
-                        return buildResultCard(results[index]);
-                      }
-                      final start = index * resultCols;
-                      return Row(
-                        key: ValueKey('search-row-${results[start].id}'),
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                if (results.isEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: constraints.maxHeight < 360 ? 6 : 36,
+                      ),
+                      child: Column(
                         children: [
-                          for (var col = 0; col < resultCols; col++) ...[
-                            if (col > 0) const SizedBox(width: 12),
-                            Expanded(
-                              child: start + col < results.length
-                                  ? buildResultCard(results[start + col])
-                                  : const SizedBox.shrink(),
+                          if (constraints.maxHeight >= 360) ...[
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: colors.primaryContainer.withValues(
+                                  alpha: .58,
+                                ),
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(15),
+                                child: Icon(
+                                  filteredOut
+                                      ? Icons.filter_alt_off_outlined
+                                      : searching
+                                      ? Icons.search_off_rounded
+                                      : Icons.checklist_rounded,
+                                  color: colors.onPrimaryContainer,
+                                  size: 28,
+                                ),
+                              ),
                             ),
+                            const SizedBox(height: 16),
                           ],
+                          Text(
+                            l10n.get(
+                              filteredOut
+                                  ? 'searchOutsideFilter'
+                                  : searching
+                                  ? 'noSearchResult'
+                                  : 'searchEmptyTitle',
+                            ),
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          if (filteredOut)
+                            FilledButton.tonalIcon(
+                              key: const ValueKey('search-show-all'),
+                              onPressed: () =>
+                                  _selectFilter(TaskSearchFilter.all),
+                              icon: const Icon(
+                                Icons.filter_alt_off_outlined,
+                                size: 18,
+                              ),
+                              label: Text(
+                                l10n
+                                    .get('searchShowAll')
+                                    .replaceAll('{count}', '$allCount'),
+                              ),
+                            )
+                          else
+                            Text(
+                              l10n.get(
+                                searching
+                                    ? 'searchEmptyHint'
+                                    : 'searchCreateHint',
+                              ),
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
                         ],
-                      );
-                    },
-                    childCount: resultRowCount,
-                    findChildIndexCallback: (key) {
-                      if (key is! ValueKey<String>) return null;
-                      if (resultCols <= 1) return positions[key.value];
-                      if (!key.value.startsWith('search-row-')) return null;
-                      final firstId = key.value.substring('search-row-'.length);
-                      final pos = positions[firstId];
-                      return pos != null && pos % resultCols == 0
-                          ? pos ~/ resultCols
-                          : null;
-                    },
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final inCompletedMode =
+                              _filter == TaskSearchFilter.completed &&
+                              _selectingCompleted;
+                          Widget buildResultCard(Reminder task) => TaskCard(
+                            key: ValueKey(task.id),
+                            task: task,
+                            referenceNow: now,
+                            searchHit: searchIndex.hitFor(task.id, terms),
+                            selectionMode: inCompletedMode,
+                            selected:
+                                inCompletedMode &&
+                                _selectedCompletedIds.contains(task.id),
+                            onToggleSelected: inCompletedMode
+                                ? () => _toggleCompletedSelection(task.id)
+                                : null,
+                            onPlayMedia: () {
+                              if (task.recordId != null) {
+                                widget.onPlayMedia(task.recordId!);
+                              }
+                            },
+                          );
+                          if (resultCols <= 1) {
+                            return buildResultCard(results[index]);
+                          }
+                          final start = index * resultCols;
+                          return Row(
+                            key: ValueKey('search-row-${results[start].id}'),
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (var col = 0; col < resultCols; col++) ...[
+                                if (col > 0) const SizedBox(width: 12),
+                                Expanded(
+                                  child: start + col < results.length
+                                      ? buildResultCard(results[start + col])
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ],
+                          );
+                        },
+                        childCount: resultRowCount,
+                        findChildIndexCallback: (key) {
+                          if (key is! ValueKey<String>) return null;
+                          if (resultCols <= 1) return positions[key.value];
+                          if (!key.value.startsWith('search-row-')) return null;
+                          final firstId = key.value.substring(
+                            'search-row-'.length,
+                          );
+                          final pos = positions[firstId];
+                          return pos != null && pos % resultCols == 0
+                              ? pos ~/ resultCols
+                              : null;
+                        },
+                      ),
+                    ),
                   ),
-                ),
-              ),
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+}
+
+class _SearchToolbar extends StatelessWidget {
+  const _SearchToolbar({
+    required this.counts,
+    required this.filter,
+    required this.sort,
+    required this.compact,
+    required this.onSelect,
+    required this.onSort,
+    required this.onReset,
+  });
+
+  final Map<TaskSearchFilter, int> counts;
+  final TaskSearchFilter filter;
+  final TaskSearchSort sort;
+  final bool compact;
+  final ValueChanged<TaskSearchFilter> onSelect;
+  final ValueChanged<TaskSearchSort> onSort;
+  final VoidCallback? onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    String sortLabel(TaskSearchSort value) => l10n.get(switch (value) {
+      TaskSearchSort.source => 'searchSortDefault',
+      TaskSearchSort.dueSoonest => 'searchSortDue',
+      TaskSearchSort.newest => 'searchSortNewest',
+    });
+
+    final filters = TaskFilterBar(
+      singleRow: compact,
+      filters: [
+        for (final value in TaskSearchFilter.values)
+          TaskFilterChip(
+            key: ValueKey('search-filter-${value.name}'),
+            label: l10n.get(switch (value) {
+              TaskSearchFilter.all => 'searchAll',
+              TaskSearchFilter.pending => 'searchPending',
+              TaskSearchFilter.today => 'viewToday',
+              TaskSearchFilter.overdue => 'searchLate',
+              TaskSearchFilter.completed => 'completed',
+            }),
+            tooltip: switch (value) {
+              TaskSearchFilter.today => l10n.get('searchToday'),
+              TaskSearchFilter.overdue => l10n.get('searchOverdue'),
+              _ => null,
+            },
+            count: counts[value] ?? 0,
+            selected: value == filter,
+            attention:
+                value == TaskSearchFilter.overdue && (counts[value] ?? 0) > 0,
+            onSelect: () => onSelect(value),
+          ),
+      ],
+    );
+    final resultCount = Semantics(
+      liveRegion: true,
+      child: Text(
+        '${l10n.get('searchResults')} · ${counts[filter] ?? 0}',
+        key: const ValueKey('search-result-count'),
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: colors.onSurfaceVariant,
+          fontFeatures: AppTheme.tabularFigures,
+        ),
+      ),
+    );
+    final sortButton = PopupMenuButton<TaskSearchSort>(
+      key: const ValueKey('search-sort'),
+      tooltip: '${l10n.get('searchSort')} · ${sortLabel(sort)}',
+      initialValue: sort,
+      onSelected: onSort,
+      itemBuilder: (_) => [
+        for (final value in TaskSearchSort.values)
+          CheckedPopupMenuItem(
+            value: value,
+            checked: value == sort,
+            child: Text(sortLabel(value)),
+          ),
+      ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.sort_rounded, size: 18, color: colors.primary),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                sortLabel(sort),
+                style: theme.textTheme.labelLarge,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const Icon(Icons.arrow_drop_down_rounded, size: 18),
+          ],
+        ),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final wide = constraints.maxWidth >= 960 * scale;
+        final controls = Row(
+          mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max,
+          children: [
+            Flexible(
+              flex: 5,
+              fit: wide ? FlexFit.loose : FlexFit.tight,
+              child: resultCount,
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              flex: 6,
+              fit: wide ? FlexFit.loose : FlexFit.tight,
+              child: Align(
+                widthFactor: 1,
+                alignment: Alignment.centerRight,
+                child: sortButton,
+              ),
+            ),
+            if (onReset != null)
+              IconButton(
+                key: const ValueKey('search-reset'),
+                tooltip: l10n.get('searchReset'),
+                onPressed: onReset,
+                icon: const Icon(Icons.restart_alt_rounded, size: 20),
+              ),
+          ],
+        );
+        if (wide) {
+          return Row(
+            children: [
+              Expanded(child: filters),
+              const SizedBox(width: 16),
+              controls,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [filters, controls],
         );
       },
     );

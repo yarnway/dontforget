@@ -6,6 +6,7 @@ import 'package:dont_forget/providers/task_search_provider.dart';
 import 'package:dont_forget/services/task_search_index.dart';
 import 'package:dont_forget/ui/widgets/task_card.dart';
 import 'package:dont_forget/ui/widgets/task_search_panel.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -151,7 +152,12 @@ void main() {
     ]);
     await tester.pumpAndSettle();
     expect(find.byType(TaskCard), findsNothing);
-    expect(find.text('Try fewer keywords or reset filters.'), findsOneWidget);
+    expect(find.text('No matches in this status'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('search-show-all')));
+    await tester.pumpAndSettle();
+    expect(query, 'release checklist');
+    expect(visible(tester), ['planning']);
+    expect(find.byKey(const ValueKey('search-show-all')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('search-reset')));
     await tester.pumpAndSettle();
     expect(query, '');
@@ -178,6 +184,113 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('mixed literal matches preserve text and explain hidden fields', (
+    tester,
+  ) async {
+    const headline = 'Review [V2] release';
+    const original = 'Do not display this transcript: ticket 817';
+    await show(
+      tester,
+      tasks: [
+        Reminder(
+          id: 'notes',
+          taskTitle: headline,
+          taskSummary: 'Ask the team',
+          subTasks: '["Confirm venue"]',
+          sourceText: original,
+          quadrantLevel: 2,
+        ),
+      ],
+    );
+    rebuild(() => query = '  [v2] VIEW review team 817 venue ');
+    await tester.pumpAndSettle();
+    expect(visible(tester), ['notes']);
+    expect(find.text(original), findsNothing);
+    expect(
+      find.text('Matched in Original text · Micro habits'),
+      findsOneWidget,
+    );
+    List<String?> highlights(String label) {
+      final text = tester.widget<Text>(find.text(label));
+      expect(text.semanticsLabel, label);
+      return (text.textSpan! as TextSpan).children!
+          .whereType<TextSpan>()
+          .where((span) => span.style?.backgroundColor != null)
+          .map((span) => span.text)
+          .toList();
+    }
+
+    expect(highlights(headline), ['Review', '[V2]']);
+    expect(highlights('Ask the team'), ['team']);
+    rebuild(() => query = 'no such result');
+    await tester.pumpAndSettle();
+    expect(find.text('Try fewer keywords or reset filters.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-show-all')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('status recovery keeps keywords and sort in a short viewport', (
+    tester,
+  ) async {
+    await show(tester, width: 390, height: 340, language: 'zh');
+    await tester.tap(find.byKey(const ValueKey('search-sort')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<TaskSearchSort>, '提醒时间优先'),
+    );
+    await tester.pumpAndSettle();
+    rebuild(() => query = 'release');
+    await tester.pumpAndSettle();
+    final first = find.byKey(const ValueKey('task-surface-planning'));
+    expect(tester.getTopLeft(first).dy, lessThan(180));
+    final overdue = find.byKey(const ValueKey('search-filter-overdue'));
+    await tester.ensureVisible(overdue);
+    await tester.tap(overdue);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('search-show-all')));
+    await tester.pumpAndSettle();
+    expect(query, 'release');
+    expect(find.text('提醒时间优先'), findsOneWidget);
+    expect(find.text('搜索结果 · 2'), findsOneWidget);
+    expect(visible(tester).first, 'planning');
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -360));
+    await tester.pumpAndSettle();
+    expect(visible(tester), contains('done'));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('hover actions leave a stable, unobstructed long title', (
+    tester,
+  ) async {
+    const title =
+        'A long release title that wraps and keeps every action reachable';
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await show(
+      tester,
+      width: 750,
+      tasks: [fixtures.first.copyWith(taskTitle: title)],
+    );
+    final heading = find.text(title);
+    final before = tester.getRect(heading);
+    await mouse.moveTo(before.center);
+    await tester.pumpAndSettle();
+    final edit = find.byKey(const ValueKey('hover-edit-planning'));
+    expect(edit.hitTestable(), findsOneWidget);
+    final actions = tester.getRect(
+      find.byKey(const ValueKey('hover-actions-planning')),
+    );
+    expect(tester.getRect(heading), before);
+    expect(before.right, lessThanOrEqualTo(actions.left));
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(edit.hitTestable(), findsNothing);
+    expect(tester.getRect(heading), before);
     await tester.pumpWidget(const SizedBox());
   });
 

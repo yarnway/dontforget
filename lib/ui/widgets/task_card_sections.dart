@@ -1,8 +1,106 @@
 part of 'task_card.dart';
 
 /// Visual sub-sections for [TaskCard]: metadata badges, media trigger,
-/// hover quick-actions overlay, interactive checklist, and micro-habits list.
+/// hover quick actions, interactive checklist, and micro-habits list.
 extension _TaskCardSections on _TaskCardState {
+  Text _resultText(
+    String text, {
+    required TextStyle style,
+    required int maxLines,
+    required TextOverflow overflow,
+  }) {
+    final terms = widget.searchHit?.terms;
+    if (terms == null || terms.isEmpty) {
+      return Text(text, style: style, maxLines: maxLines, overflow: overflow);
+    }
+    final colors = Theme.of(context).colorScheme;
+    final accent = TextStyle(
+      backgroundColor: Color.alphaBlend(
+        colors.primary.withValues(
+          alpha: colors.brightness == Brightness.dark ? .28 : .18,
+        ),
+        colors.surfaceContainerLow,
+      ),
+      color: colors.onSurface,
+      fontWeight: FontWeight.w700,
+    );
+    final lower = text.toLowerCase();
+    final spans = <TextSpan>[];
+    var cursor = 0;
+    // Match literal terms in the same case-folded text as the search index.
+    // Never apply offsets from a length-changing conversion to source text.
+    // Bound span creation to the opening portion of these 2–3 line previews.
+    if (lower.length == text.length) {
+      final ranges = <(int, int)>[];
+      for (final term in terms.toSet()) {
+        if (term.isEmpty) continue;
+        for (
+          var start = lower.indexOf(term);
+          start >= 0 && start < 1024;
+          start = lower.indexOf(term, start + term.length)
+        ) {
+          ranges.add((start, start + term.length));
+        }
+      }
+      ranges.sort((a, b) => a.$1.compareTo(b.$1));
+      for (final (start, end) in ranges) {
+        if (end <= cursor) continue;
+        if (start > cursor) {
+          spans.add(TextSpan(text: text.substring(cursor, start)));
+          cursor = start;
+        }
+        spans.add(TextSpan(text: text.substring(cursor, end), style: accent));
+        cursor = end;
+      }
+    }
+    if (cursor < text.length) spans.add(TextSpan(text: text.substring(cursor)));
+    return Text.rich(
+      TextSpan(children: spans),
+      semanticsLabel: text,
+      style: style,
+      maxLines: maxLines,
+      overflow: overflow,
+    );
+  }
+
+  Widget _matchHint(
+    Set<TaskSearchField> fields,
+    AppLocalizations l10n,
+    ColorScheme colors,
+  ) {
+    final labels = fields.map(
+      (field) => l10n.get(switch (field) {
+        TaskSearchField.project => 'taskProject',
+        TaskSearchField.tag => 'taskTags',
+        TaskSearchField.checklist => 'taskChecklist',
+        TaskSearchField.subtask => 'taskMicroHabits',
+        TaskSearchField.source => 'sourceText',
+        TaskSearchField.title => 'taskTitleLabel',
+        TaskSearchField.summary => 'captureProposalSummary',
+      }),
+    );
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 12.5, top: 4),
+      child: Row(
+        key: ValueKey('search-match-${widget.task.id}'),
+        children: [
+          Icon(Icons.manage_search_rounded, size: 17, color: colors.primary),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              l10n
+                  .get('searchMatchedIn')
+                  .replaceAll('{fields}', labels.join(' · ')),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: colors.primary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _badge(
     String label,
     IconData icon,
@@ -220,110 +318,85 @@ extension _TaskCardSections on _TaskCardState {
     ),
   );
 
-  Widget _buildHoverActionsOverlay({
+  Widget _buildHoverActions({
     required AppLocalizations l10n,
     required ColorScheme colors,
     required Reminder task,
-    required Color cardSurfaceColor,
+    required bool expanded,
   }) {
-    return PositionedDirectional(
-      end: task.isCompleted ? 144 : 96,
+    // Reserve space only with a pointing device. A hover must never move the
+    // row under the pointer or put a destructive action on top of the title.
+    final tracker = RendererBinding.instance.mouseTracker;
+    return ListenableBuilder(
+      listenable: tracker,
+      builder: (context, child) =>
+          tracker.mouseIsConnected ? child! : const SizedBox.shrink(),
       child: ValueListenableBuilder<bool>(
         valueListenable: _hovered,
-        builder: (context, hovered, _) {
-          if (!hovered || _isBusy) {
-            return const SizedBox.shrink();
-          }
-          return DecoratedBox(
-            key: ValueKey('hover-actions-${task.id}'),
-            decoration: BoxDecoration(
-              color: cardSurfaceColor.withValues(alpha: 0.96),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: colors.outlineVariant.withValues(alpha: 0.55),
+        builder: (context, hovered, child) => Visibility(
+          visible: hovered && !_isBusy,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: child!,
+        ),
+        child: Row(
+          key: ValueKey('hover-actions-${task.id}'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!task.isCompleted && (expanded || !_canQuickPostpone))
+              IconButton(
+                key: ValueKey('hover-pin-${task.id}'),
+                tooltip: l10n.get(task.isPinned ? 'unpinToday' : 'pinToday'),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                icon: Icon(
+                  task.isPinned
+                      ? Icons.push_pin_rounded
+                      : Icons.push_pin_outlined,
+                  size: 18,
+                  color: task.isPinned
+                      ? colors.primary
+                      : colors.onSurfaceVariant,
+                ),
+                onPressed: () => _onAction('pin'),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(
-                    alpha: Theme.of(context).brightness == Brightness.dark
-                        ? 0.24
-                        : 0.08,
-                  ),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
+            if (_canQuickPostpone)
+              IconButton(
+                key: ValueKey('hover-postpone-${task.id}'),
+                tooltip: l10n.get('quickPostpone'),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                icon: Icon(
+                  Icons.snooze_outlined,
+                  size: 18,
+                  color: colors.onSurfaceVariant,
                 ),
-              ],
+                onPressed: _choosePostpone,
+              ),
+            IconButton(
+              key: ValueKey('hover-edit-${task.id}'),
+              tooltip: l10n.get('editTask'),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: Icon(
+                Icons.edit_outlined,
+                size: 18,
+                color: colors.onSurfaceVariant,
+              ),
+              onPressed: _openEditor,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!task.isCompleted)
-                  IconButton(
-                    key: ValueKey('hover-pin-${task.id}'),
-                    tooltip: l10n.get(task.isPinned ? 'unpinToday' : 'pinToday'),
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
-                    ),
-                    icon: Icon(
-                      task.isPinned
-                          ? Icons.push_pin_rounded
-                          : Icons.push_pin_outlined,
-                      size: 18,
-                      color: task.isPinned
-                          ? colors.primary
-                          : colors.onSurfaceVariant,
-                    ),
-                    onPressed: () => _onAction('pin'),
-                  ),
-                if (_canQuickPostpone)
-                  IconButton(
-                    key: ValueKey('hover-postpone-${task.id}'),
-                    tooltip: l10n.get('quickPostpone'),
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
-                    ),
-                    icon: Icon(
-                      Icons.snooze_outlined,
-                      size: 18,
-                      color: colors.onSurfaceVariant,
-                    ),
-                    onPressed: _choosePostpone,
-                  ),
-                IconButton(
-                  key: ValueKey('hover-edit-${task.id}'),
-                  tooltip: l10n.get('editTask'),
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  icon: Icon(
-                    Icons.edit_outlined,
-                    size: 18,
-                    color: colors.onSurfaceVariant,
-                  ),
-                  onPressed: _openEditor,
+            if (!task.isCompleted && expanded)
+              IconButton(
+                key: ValueKey('hover-delete-${task.id}'),
+                tooltip: l10n.get('deleteTask'),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  size: 18,
+                  color: colors.error,
                 ),
-                if (!task.isCompleted)
-                  IconButton(
-                    key: ValueKey('hover-delete-${task.id}'),
-                    tooltip: l10n.get('deleteTask'),
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
-                    ),
-                    icon: Icon(
-                      Icons.delete_outline_rounded,
-                      size: 18,
-                      color: colors.error,
-                    ),
-                    onPressed: _deleteTask,
-                  ),
-              ],
-            ),
-          );
-        },
+                onPressed: _deleteTask,
+              ),
+          ],
+        ),
       ),
     );
   }

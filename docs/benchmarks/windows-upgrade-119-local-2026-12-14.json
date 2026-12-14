@@ -1,0 +1,107 @@
+{
+  "timestamp_utc": "2026-12-14T08:31:52.645854+00:00",
+  "version": "1.8.27+119",
+  "previous_version": "1.8.27+118",
+  "mode": "running-overlay",
+  "package_origin": "local Windows build 119 from working tree",
+  "running_at_install_pid": 22676,
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "before_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "installer_exit": 0,
+  "graceful_release_logged": true,
+  "previous_pid_exited": true,
+  "matching_files": 27,
+  "after_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "ordinary_start_menu_launch": true,
+  "new_window": {
+    "Id": 22824,
+    "SessionId": 1,
+    "Title": "DontForget"
+  },
+  "after_reopen": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "base_revision": "d26927036491a10d96cda1097db0cd9d093d386c",
+  "working_tree_lib_and_pubspec_sha256": "9d19a396119918808b3e8af50a0edc0cb19ea12591c047808453e1ed569351bd",
+  "pre_upgrade_backup_verified": true,
+  "previous_payload_matched": 27,
+  "artifacts": [
+    {
+      "file": "DontForget_Setup_v1.8.27.exe",
+      "bytes": 13521279,
+      "sha256": "a2cf514db47a1dc50f486d3c662f3b526acc1b7ade6c443b3d8cae6d37f32171"
+    },
+    {
+      "file": "DontForget_Windows_Portable_v1.8.27.zip",
+      "bytes": 15883145,
+      "sha256": "6dbf61ef281345d625d87040ef44ff76963ee325a63020e309f6d7b51f800638"
+    }
+  ],
+  "installed_product_version": "1.8.27+119",
+  "after_ui": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "ui_verification": {
+    "search_opened_via_slash_and_right_ctrl_f": true,
+    "results_before_query": 13,
+    "matched": 5,
+    "today_filter_empty": true,
+    "restore_kept_query": true,
+    "escape_from_field": true,
+    "escape_after_filter_restore": false,
+    "followup": "Mouse clicks moved focus outside the keyboard listener. Reproduced in a widget test and addressed in build 120."
+  }
+}

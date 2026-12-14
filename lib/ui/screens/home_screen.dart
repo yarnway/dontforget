@@ -171,7 +171,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   String? _workspaceView;
   late final DateTime _launchTime = DateTime.now();
   List<Reminder> _contextDigest = [];
-  final _shortcutFocus = FocusNode(
+  final _shortcutFocus = FocusScopeNode(
     debugLabel: 'workspace-shortcuts',
     skipTraversal: true,
   );
@@ -265,6 +265,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'task-search');
   String _searchQuery = '';
+  String? _pendingSearch;
   Timer? _searchDebounce;
   final _noticeClock = ValueNotifier(DateTime.now());
   final _reviewQueue = ReviewQueueCache();
@@ -279,6 +280,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _contextTriggers = ref.read(contextTriggerServiceProvider);
     if (_birth == null) return;
     _workspaceDrafts = ref.read(workspaceDraftsProvider.notifier);
+    _searchController.addListener(_onSearchEditingChanged);
     _agentGoal.addListener(_persistAgentGoalDraft);
     _studyDraft.addListener(_persistStudyDraft);
     _studyDraft.onDraftMutated = _persistStudyDraft;
@@ -593,10 +595,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       }
     });
 
-    return KeyboardListener(
-      focusNode: _shortcutFocus,
+    // Clicking outside the search field unfocuses it to the nearest scope.
+    // Keep that scope inside the workspace so shortcuts still reach us.
+    return FocusScope(
+      node: _shortcutFocus,
       autofocus: true,
-      onKeyEvent: _handleGlobalKeyEvent,
+      onKeyEvent: (_, event) {
+        _handleGlobalKeyEvent(event);
+        return KeyEventResult.ignored;
+      },
       child: PopScope(
         canPop: _activeTool == null && !_isSearchOpen,
         onPopInvokedWithResult: (didPop, _) {

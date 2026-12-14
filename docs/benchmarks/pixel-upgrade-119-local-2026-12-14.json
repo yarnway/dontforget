@@ -1,0 +1,64 @@
+{
+  "date_local": "2026-12-14",
+  "device": "Pixel 8 Pro",
+  "application_id": "com.yarnway.dontforget",
+  "package_origin": "local Android release-key build from working tree",
+  "base_revision": "d26927036491a10d96cda1097db0cd9d093d386c",
+  "working_tree_lib_and_pubspec_sha256": "9d19a396119918808b3e8af50a0edc0cb19ea12591c047808453e1ed569351bd",
+  "before": {
+    "version": "1.8.27",
+    "build": 118,
+    "apk_sha256": "3f235e1ff1d8ba688b1c0efd8f01a5de7099ebd965ecbe5b2695c8f1d56b5efa"
+  },
+  "after": {
+    "version": "1.8.27",
+    "build": 119,
+    "apk_sha256": "3be012ce7ea82ae204dfa6e908dc254bea0625c42d47b144bef99d31508cdc24"
+  },
+  "apk_signer_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1",
+  "install_replace_success": true,
+  "installed_apk_hash_verified": true,
+  "normal_cold_reopen": true,
+  "secure_storage_status_before_and_after": true,
+  "credential_scope": "System secure storage status in Settings. Credential values were not exported or compared.",
+  "backup_before": {
+    "schema": 17,
+    "format": "DFBK2 AES-256-GCM",
+    "authenticated_and_transfer_verified": true,
+    "configured_keys_excluded": true,
+    "attachment_count": 8,
+    "counts": {
+      "reminders": 30,
+      "media_records": 8,
+      "settings": 1
+    }
+  },
+  "backup_after": {
+    "schema": 17,
+    "format": "DFBK2 AES-256-GCM",
+    "authenticated_and_transfer_verified": true,
+    "configured_keys_excluded": true,
+    "attachment_count": 8,
+    "counts": {
+      "reminders": 30,
+      "media_records": 8,
+      "settings": 1
+    },
+    "preserved": {
+      "reminders": true,
+      "media_records": true,
+      "settings": true,
+      "attachments": true
+    }
+  },
+  "settings_comparison_excludes": "Backup export history only",
+  "ui_verification": {
+    "search_numeric_query": true,
+    "empty_result": true,
+    "keyboard_filter_row": true,
+    "sort_due_first": true,
+    "reset_conditions": true,
+    "returned_home": true
+  },
+  "scope": "All 30 reminder records were in trash. No live active search matches were available."
+}

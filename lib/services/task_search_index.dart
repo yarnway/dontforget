@@ -4,7 +4,23 @@ enum TaskSearchFilter { all, pending, today, overdue, completed }
 
 enum TaskSearchSort { source, dueSoonest, newest }
 
-typedef _Entry = ({Reminder task, List<String> fields, int position});
+enum TaskSearchField {
+  title,
+  summary,
+  project,
+  tag,
+  checklist,
+  subtask,
+  source,
+}
+
+typedef TaskSearchHit = ({
+  List<String> terms,
+  Set<TaskSearchField> extraFields,
+});
+
+typedef _Field = ({TaskSearchField kind, String text});
+typedef _Entry = ({Reminder task, List<_Field> fields, int position});
 
 /// An immutable search snapshot. Unchanged text shares its normalized fields
 /// with the previous snapshot, while every entry uses the current task object.
@@ -32,15 +48,33 @@ class TaskSearchIndex {
         fields: unchanged
             ? old.fields
             : [
-                task.taskTitle.toLowerCase(),
-                task.details.project.toLowerCase(),
-                ...task.details.tags.map((tag) => tag.toLowerCase()),
-                ...task.details.checklist.map(
-                  (item) => item.label.toLowerCase(),
+                (
+                  kind: TaskSearchField.title,
+                  text: task.taskTitle.toLowerCase(),
                 ),
-                if (task.taskSummary != null) task.taskSummary!.toLowerCase(),
-                if (task.sourceText != null) task.sourceText!.toLowerCase(),
-                ...task.subTasksView.map((text) => text.toLowerCase()),
+                if (task.taskSummary != null)
+                  (
+                    kind: TaskSearchField.summary,
+                    text: task.taskSummary!.toLowerCase(),
+                  ),
+                (
+                  kind: TaskSearchField.project,
+                  text: task.details.project.toLowerCase(),
+                ),
+                for (final tag in task.details.tags)
+                  (kind: TaskSearchField.tag, text: tag.toLowerCase()),
+                for (final item in task.details.checklist)
+                  (
+                    kind: TaskSearchField.checklist,
+                    text: item.label.toLowerCase(),
+                  ),
+                for (final text in task.subTasksView)
+                  (kind: TaskSearchField.subtask, text: text.toLowerCase()),
+                if (task.sourceText != null)
+                  (
+                    kind: TaskSearchField.source,
+                    text: task.sourceText!.toLowerCase(),
+                  ),
               ],
       );
       _entries.add(entry);
@@ -51,6 +85,31 @@ class TaskSearchIndex {
   final List<_Entry> _entries = [];
   final Map<String, _Entry> _byId = {};
   static final _whitespace = RegExp(r'\s+');
+
+  static List<String> termsFor(String query) {
+    final normalized = query.trim().toLowerCase();
+    return normalized.isEmpty ? const [] : normalized.split(_whitespace);
+  }
+
+  /// Explain a visible result without copying original notes into the list.
+  /// Title and summary come first, so a term visible there needs no extra hint.
+  TaskSearchHit? hitFor(String id, List<String> terms) {
+    if (terms.isEmpty) return null;
+    final entry = _byId[id];
+    if (entry == null) return null;
+    final extra = <TaskSearchField>{};
+    for (final term in terms) {
+      for (final field in entry.fields) {
+        if (!field.text.contains(term)) continue;
+        if (field.kind != TaskSearchField.title &&
+            field.kind != TaskSearchField.summary) {
+          extra.add(field.kind);
+        }
+        break;
+      }
+    }
+    return (terms: terms, extraFields: extra);
+  }
 
   static bool _matchesFilter(
     Reminder task,
@@ -83,8 +142,8 @@ class TaskSearchIndex {
     bool includeAllWhenEmpty = false,
     DateTime? now,
   }) {
-    final normalized = query.trim().toLowerCase();
-    if (normalized.isEmpty && !includeAllWhenEmpty) {
+    final terms = termsFor(query);
+    if (terms.isEmpty && !includeAllWhenEmpty) {
       return (
         results: const [],
         counts: const {
@@ -96,9 +155,6 @@ class TaskSearchIndex {
         },
       );
     }
-    final terms = normalized.isEmpty
-        ? const <String>[]
-        : normalized.split(_whitespace);
     final localNow = (now ?? DateTime.now()).toLocal();
     final today = DateTime(localNow.year, localNow.month, localNow.day);
     // Calendar boundaries remain correct on 23- and 25-hour local days.
@@ -112,7 +168,7 @@ class TaskSearchIndex {
     for (final entry in _entries) {
       if (terms.isNotEmpty &&
           !terms.every(
-            (term) => entry.fields.any((field) => field.contains(term)),
+            (term) => entry.fields.any((field) => field.text.contains(term)),
           )) {
         continue;
       }

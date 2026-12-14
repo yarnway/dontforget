@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,6 +13,7 @@ import '../../models/reminder.dart';
 import '../../providers/home_controller.dart';
 import '../../providers/providers.dart';
 import '../../services/recovery/runtime_gate.dart';
+import '../../services/task_search_index.dart';
 import '../formatters/local_date_time.dart';
 import '../screens/notification_repair_screen.dart';
 import '../screens/task_detail_screen.dart';
@@ -29,6 +31,7 @@ class TaskCard extends ConsumerStatefulWidget {
   final Reminder task;
   final VoidCallback onPlayMedia;
   final DateTime? referenceNow;
+  final TaskSearchHit? searchHit;
   final bool selectionMode;
   final bool selected;
   final VoidCallback? onToggleSelected;
@@ -40,6 +43,7 @@ class TaskCard extends ConsumerStatefulWidget {
     required this.task,
     required this.onPlayMedia,
     this.referenceNow,
+    this.searchHit,
     this.selectionMode = false,
     this.selected = false,
     this.onToggleSelected,
@@ -94,6 +98,7 @@ class _TaskCardState extends ConsumerState<TaskCard> {
     final brightness = Theme.of(context).brightness;
     final isDark = brightness == Brightness.dark;
     final subTasks = task.subTasksView;
+    final extraFields = widget.searchHit?.extraFields;
     final details = task.details;
     final summary = task.taskSummary?.trim();
     final now = widget.referenceNow ?? DateTime.now();
@@ -115,7 +120,10 @@ class _TaskCardState extends ConsumerState<TaskCard> {
         task.eventTime != null &&
         task.triggerTime != null &&
         task.eventTime!.isAtSameMomentAs(task.triggerTime!);
-    final priorityColor = AppTheme.quadrantColor(brightness, task.quadrantLevel);
+    final priorityColor = AppTheme.quadrantColor(
+      brightness,
+      task.quadrantLevel,
+    );
     final metadata = _buildMetadataBadges(
       l10n: l10n,
       colors: colors,
@@ -257,160 +265,160 @@ class _TaskCardState extends ConsumerState<TaskCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Stack(
-                        alignment: AlignmentDirectional.centerEnd,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              if (widget.selectionMode)
-                                SizedBox(
-                                  width: 48,
-                                  height: 48,
-                                  child: Checkbox(
-                                    key: ValueKey('select-${task.id}'),
-                                    semanticLabel:
-                                        '${l10n.get('selectTask')}: ${task.taskTitle}',
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.padded,
-                                    value: widget.selected,
-                                    onChanged: _isBusy
-                                        ? null
-                                        : (_) {
-                                            HapticFeedback.selectionClick();
-                                            widget.onToggleSelected?.call();
-                                          },
-                                  ),
+                          if (widget.selectionMode)
+                            SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Checkbox(
+                                key: ValueKey('select-${task.id}'),
+                                semanticLabel:
+                                    '${l10n.get('selectTask')}: ${task.taskTitle}',
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6),
                                 ),
-                              Expanded(
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      width: 3.5,
-                                      height: 16,
-                                      margin: const EdgeInsets.only(
-                                        top: 2,
-                                        right: 9,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: task.isCompleted
-                                            ? colors.outlineVariant
-                                            : priorityColor,
-                                        borderRadius: BorderRadius.circular(2),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Text(
-                                        task.taskTitle,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          height: 1.35,
-                                          color: task.isCompleted
-                                              ? colors.onSurfaceVariant
-                                              : colors.onSurface,
-                                          decoration: task.isCompleted
-                                              ? TextDecoration.lineThrough
-                                              : null,
-                                        ),
-                                        maxLines: 3,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.padded,
+                                value: widget.selected,
+                                onChanged: _isBusy
+                                    ? null
+                                    : (_) {
+                                        HapticFeedback.selectionClick();
+                                        widget.onToggleSelected?.call();
+                                      },
                               ),
-                              if (!widget.selectionMode) ...[
-                                SizedBox(
-                                  width: 48,
-                                  height: 48,
-                                  child: Checkbox(
-                                    key: ValueKey('complete-${task.id}'),
-                                    semanticLabel:
-                                        '${l10n.get(task.isCompleted ? 'markUndone' : 'markDone')}: ${task.taskTitle}',
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.padded,
-                                    value: task.isCompleted,
-                                    onChanged: _isBusy
-                                        ? null
-                                        : (value) {
-                                            HapticFeedback.selectionClick();
-                                            if (value != null) {
-                                              _setCompleted(value);
-                                            }
-                                          },
+                            ),
+                          Expanded(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 3.5,
+                                  height: 16,
+                                  margin: const EdgeInsets.only(
+                                    top: 2,
+                                    right: 9,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: task.isCompleted
+                                        ? colors.outlineVariant
+                                        : priorityColor,
+                                    borderRadius: BorderRadius.circular(2),
                                   ),
                                 ),
-                                if (task.isCompleted)
-                                  IconButton(
-                                    key: ValueKey('delete-${task.id}'),
-                                    tooltip:
-                                        '${l10n.get('deleteTask')}: ${task.taskTitle}',
-                                    constraints: const BoxConstraints(
-                                      minWidth: 48,
-                                      minHeight: 48,
+                                Expanded(
+                                  child: _resultText(
+                                    task.taskTitle,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.35,
+                                      color: task.isCompleted
+                                          ? colors.onSurfaceVariant
+                                          : colors.onSurface,
+                                      decoration: task.isCompleted
+                                          ? TextDecoration.lineThrough
+                                          : null,
                                     ),
-                                    icon: Icon(
-                                      Icons.delete_outline_rounded,
-                                      size: 20,
-                                      color: colors.onSurfaceVariant,
-                                    ),
-                                    onPressed: _isBusy ? null : _deleteTask,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                PopupMenuButton<String>(
-                                  key: ValueKey('actions-${task.id}'),
-                                  tooltip: l10n.get('taskActions'),
-                                  enabled: !_isBusy,
-                                  constraints: const BoxConstraints(
-                                    minWidth: 200,
-                                    maxWidth: 320,
-                                  ),
-                                  color: colors.surfaceContainer,
-                                  surfaceTintColor: Colors.transparent,
-                                  icon: Icon(
-                                    Icons.more_horiz_rounded,
-                                    size: 20,
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                                  itemBuilder: (_) => _menuItems(l10n),
-                                  onSelected: _onAction,
                                 ),
                               ],
-                            ],
+                            ),
                           ),
                           if (allowHoverActions)
-                            _buildHoverActionsOverlay(
+                            _buildHoverActions(
                               l10n: l10n,
                               colors: colors,
                               task: task,
-                              cardSurfaceColor: cardSurfaceColor,
+                              expanded: cardConstraints.maxWidth >= 560,
                             ),
+                          if (!widget.selectionMode) ...[
+                            SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Checkbox(
+                                key: ValueKey('complete-${task.id}'),
+                                semanticLabel:
+                                    '${l10n.get(task.isCompleted ? 'markUndone' : 'markDone')}: ${task.taskTitle}',
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.padded,
+                                value: task.isCompleted,
+                                onChanged: _isBusy
+                                    ? null
+                                    : (value) {
+                                        HapticFeedback.selectionClick();
+                                        if (value != null) {
+                                          _setCompleted(value);
+                                        }
+                                      },
+                              ),
+                            ),
+                            if (task.isCompleted)
+                              IconButton(
+                                key: ValueKey('delete-${task.id}'),
+                                tooltip:
+                                    '${l10n.get('deleteTask')}: ${task.taskTitle}',
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                icon: Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 20,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                                onPressed: _isBusy ? null : _deleteTask,
+                              ),
+                            PopupMenuButton<String>(
+                              key: ValueKey('actions-${task.id}'),
+                              tooltip: l10n.get('taskActions'),
+                              enabled: !_isBusy,
+                              constraints: const BoxConstraints(
+                                minWidth: 200,
+                                maxWidth: 320,
+                              ),
+                              color: colors.surfaceContainer,
+                              surfaceTintColor: Colors.transparent,
+                              icon: Icon(
+                                Icons.more_horiz_rounded,
+                                size: 20,
+                                color: colors.onSurfaceVariant,
+                              ),
+                              itemBuilder: (_) => _menuItems(l10n),
+                              onSelected: _onAction,
+                            ),
+                          ],
                         ],
                       ),
                       if (showSummary)
                         Padding(
                           padding: const EdgeInsets.only(left: 12.5, top: 2),
-                          child: Text(
+                          child: _resultText(
                             task.taskSummary!,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               color: colors.onSurfaceVariant,
                               height: 1.4,
                             ),
                           ),
                         ),
+                      if (extraFields != null && extraFields.isNotEmpty)
+                        _matchHint(extraFields, l10n, colors),
                       if (metadata.isNotEmpty)
                         Padding(
-                          padding: const EdgeInsets.only(top: 8),
+                          padding: const EdgeInsetsDirectional.only(
+                            start: 12.5,
+                            top: 8,
+                          ),
                           child: Wrap(
                             spacing: 6,
                             runSpacing: 6,

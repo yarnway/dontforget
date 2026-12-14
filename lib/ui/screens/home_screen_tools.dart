@@ -277,9 +277,9 @@ extension _HomeScreenTools on _HomeScreenState {
       );
     } catch (_) {
       if (!mounted || !_runtimeActive) return;
-      InlineFeedback.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.get('dynamicScanFailed'))),
-      );
+      InlineFeedback.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.get('dynamicScanFailed'))));
     }
   }
 
@@ -570,13 +570,13 @@ extension _HomeScreenTools on _HomeScreenState {
 
   void _clearSearch() {
     _searchController.clear();
-    _updateSearch('');
     _searchFocus.requestFocus();
   }
 
   void _closeSearch() {
     if (!mounted || !_runtimeActive) return;
     _searchDebounce?.cancel();
+    _pendingSearch = null;
     _updateState(() {
       _isSearchOpen = false;
       _searchController.clear();
@@ -593,20 +593,36 @@ extension _HomeScreenTools on _HomeScreenState {
     });
   }
 
-  void _updateSearch(String query) {
-    if (!mounted || !_runtimeActive || isImeComposing(_searchController)) {
+  // A composition can end without a text change. TextField.onChanged misses
+  // that commit, whereas the controller also reports composing range changes.
+  void _onSearchEditingChanged() {
+    if (!mounted || !_runtimeActive || !_isSearchOpen) return;
+    if (isImeComposing(_searchController)) {
+      _searchDebounce?.cancel();
+      _pendingSearch = null;
       return;
     }
+    final query = _searchController.text.trim();
+    if (query == _pendingSearch) return;
     _searchDebounce?.cancel();
-    if (query.trim().isEmpty) {
-      _updateState(() => _searchQuery = '');
+    _pendingSearch = null;
+    if (query == _searchQuery) return;
+    if (query.isEmpty) return _commitSearch();
+    _pendingSearch = query;
+    _searchDebounce = Timer(const Duration(milliseconds: 150), _commitSearch);
+  }
+
+  void _commitSearch() {
+    _searchDebounce?.cancel();
+    _pendingSearch = null;
+    if (!mounted ||
+        !_runtimeActive ||
+        !_isSearchOpen ||
+        isImeComposing(_searchController)) {
       return;
     }
-    _searchDebounce = Timer(const Duration(milliseconds: 150), () {
-      if (mounted && _runtimeActive && !isImeComposing(_searchController)) {
-        _updateState(() => _searchQuery = query);
-      }
-    });
+    final query = _searchController.text.trim();
+    if (_searchQuery != query) _updateState(() => _searchQuery = query);
   }
 
   Widget _buildSearchBar(BuildContext context, AppLocalizations l10n) {
@@ -625,16 +641,17 @@ extension _HomeScreenTools on _HomeScreenState {
             focusNode: _searchFocus,
             autofocus: true,
             contextMenuBuilder: buildEditableTextMenu,
-            style: const TextStyle(fontSize: 14),
+            textInputAction: TextInputAction.search,
+            style: const TextStyle(fontSize: 15),
             textAlignVertical: TextAlignVertical.center,
             decoration: InputDecoration(
               hintText: l10n.get('searchHint'),
               hintStyle: TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 color: colors.onSurfaceVariant,
               ),
               filled: true,
-              fillColor: colors.surfaceContainer,
+              fillColor: colors.surfaceContainerLow,
               prefixIcon: IconButton(
                 icon: const Icon(Icons.arrow_back, size: 20),
                 tooltip: l10n.get('close'),
@@ -664,7 +681,7 @@ extension _HomeScreenTools on _HomeScreenState {
                 ),
               ),
             ),
-            onChanged: _updateSearch,
+            onSubmitted: (_) => _commitSearch(),
           ),
         ),
       ),

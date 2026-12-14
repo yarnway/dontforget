@@ -1,11 +1,13 @@
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_flutter_version
+import report_windows_skipped_tests as skips
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -43,9 +45,20 @@ class WindowsCIToolingTest(unittest.TestCase):
             encoding="utf-8",
             errors="replace",
         )
-        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("Current Flutter version", proc.stdout)
         self.assertIn("CI baseline Flutter ver : 3.44.9", proc.stdout)
+
+    def test_skip_summary_requires_a_completed_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / 'flutter.log'
+            log.write_text('00:01 +4 ~2: still running')
+            with self.assertRaises(ValueError):
+                skips.runtime_skip_count(log)
+            log.write_text('00:02 +4 ~7: All tests passed!')
+            self.assertEqual(skips.runtime_skip_count(log), 7)
+            log.write_text('00:02 +4: All tests passed!')
+            self.assertEqual(skips.runtime_skip_count(log), 0)
 
     def test_report_windows_skipped_tests_identifies_all_skips(self):
         script = ROOT_DIR / "scripts" / "report_windows_skipped_tests.py"
@@ -58,9 +71,11 @@ class WindowsCIToolingTest(unittest.TestCase):
             encoding="utf-8",
             errors="replace",
         )
-        self.assertEqual(proc.returncode, 0)
-        self.assertIn("Total Windows-skipped tests identified:", proc.stdout)
-        self.assertIn("All identified skips are verified", proc.stdout)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("Windows skip declarations:", proc.stdout)
+        self.assertIn("!Platform.isMacOS", proc.stdout)
+        self.assertIn("Local recurrence", proc.stdout)
+        self.assertNotIn("Skipped cases in Flutter run:", proc.stdout)
 
 
 if __name__ == "__main__":

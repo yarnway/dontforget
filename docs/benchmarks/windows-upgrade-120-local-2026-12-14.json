@@ -1,0 +1,108 @@
+{
+  "timestamp_utc": "2026-12-14T08:57:57.815249+00:00",
+  "version": "1.8.27+120",
+  "previous_version": "1.8.27+119",
+  "mode": "running-overlay",
+  "package_origin": "local Windows build 120 from working tree",
+  "running_at_install_pid": 22824,
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "before_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "installer_exit": 0,
+  "graceful_release_logged": true,
+  "previous_pid_exited": true,
+  "matching_files": 27,
+  "after_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "ordinary_start_menu_launch": true,
+  "new_window": {
+    "Id": 27300,
+    "SessionId": 1,
+    "Title": "DontForget"
+  },
+  "after_reopen": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "base_revision": "d26927036491a10d96cda1097db0cd9d093d386c",
+  "working_tree_lib_and_pubspec_sha256": "3bdd7e15691aa1e3d8061e066f0e65728830edbfa1ba4ee7badb76fc6830b657",
+  "pre_upgrade_backup_verified": true,
+  "previous_payload_matched": 27,
+  "artifacts": [
+    {
+      "file": "DontForget_Setup_v1.8.27.exe",
+      "bytes": 13522146,
+      "sha256": "ff6070cebe4b38480b41c10f9b5506ddec376660d494ae08cd2ab0d3cca53c0c"
+    },
+    {
+      "file": "DontForget_Windows_Portable_v1.8.27.zip",
+      "bytes": 15880863,
+      "sha256": "440ea6026744c4a107ee4d0240f00b13842ededf5528e39ab0f9cfa017bea346"
+    }
+  ],
+  "installed_product_version": "1.8.27+120",
+  "after_ui": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "ui_verification": {
+    "dark_theme": true,
+    "results_before_query": 13,
+    "matched": 5,
+    "today_filter_empty": true,
+    "restore_kept_query": true,
+    "escape_after_mouse_filter_and_restore": true,
+    "slash_opened_search": true,
+    "right_ctrl_f_opened_search_with_window_active": true,
+    "keyboard_limit": "Automated Ctrl+F and Control_L+F opened focus mode. The first Control_R+F after relaunch also opened focus mode. Control_R+F worked on retry with the window focused. Both modifiers passed widget tests. Physical keyboard pending."
+  }
+}

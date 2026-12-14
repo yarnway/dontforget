@@ -91,7 +91,8 @@ class AndroidVariantsTest(unittest.TestCase):
                 path.write_text(content)
             if target != path: path.rename(target)
         for path in list(files.glob('android-*')): path.unlink()
-        with patch.dict(os.environ, {'DONTFORGET_REQUIRE_RELEASE_SIGNING': '1', 'DONTFORGET_ANDROID_CERT_SHA256': fixtures.CERT}), \
+        # patch.dict clears the process environment on exit, losing empty Git values on Windows.
+        with patch.object(os, 'environ', {**os.environ, 'DONTFORGET_REQUIRE_RELEASE_SIGNING': '1', 'DONTFORGET_ANDROID_CERT_SHA256': fixtures.CERT}), \
                 patch('package_artifacts.verify_android_signatures', return_value=fixtures.CERT):
             manifest = package(self.root, 'android', fixtures.REV)
         import shutil
@@ -108,7 +109,7 @@ class AndroidVariantsTest(unittest.TestCase):
         with self.assertRaises(ValueError): fixtures.validate_files(files, fixtures.REV, '1.8.3', '72', fixtures.CERT)
 
     def test_new_version_requires_three_packages_and_rechecks_inventory(self):
-        with patch.dict(os.environ, {'DONTFORGET_REQUIRE_RELEASE_SIGNING': '0'}):
+        with patch.object(os, 'environ', {**os.environ, 'DONTFORGET_REQUIRE_RELEASE_SIGNING': '0'}):
             manifest = package(self.root, 'android', 'a' * 40)
         self.assertEqual(len(manifest['artifacts']), 3)
         self.assertEqual(verify(self.root / 'dist', '1.8.3', '72', 'a' * 40, 'android'), 3)

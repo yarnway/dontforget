@@ -1,0 +1,71 @@
+{
+  "date_local": "2026-12-14",
+  "device": "Pixel 8 Pro",
+  "application_id": "com.yarnway.dontforget",
+  "package_origin": "local Android release-key build from working tree",
+  "base_revision": "d26927036491a10d96cda1097db0cd9d093d386c",
+  "working_tree_lib_and_pubspec_sha256": "3bdd7e15691aa1e3d8061e066f0e65728830edbfa1ba4ee7badb76fc6830b657",
+  "before": {
+    "version": "1.8.27",
+    "build": 119,
+    "apk_sha256": "3be012ce7ea82ae204dfa6e908dc254bea0625c42d47b144bef99d31508cdc24"
+  },
+  "after": {
+    "version": "1.8.27",
+    "build": 120,
+    "apk_sha256": "83e43b0f484ab27e624302035821202964f7b589cb72e1ade6361e568b3738a7"
+  },
+  "apk_signer_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1",
+  "install_replace_success": true,
+  "installed_apk_hash_verified": true,
+  "normal_cold_reopen": true,
+  "secure_storage_status_before_and_after": true,
+  "credential_scope": "System secure storage status in Settings. Credential values were not exported or compared.",
+  "backup_before": {
+    "schema": 17,
+    "format": "DFBK2 AES-256-GCM",
+    "authenticated_and_transfer_verified": true,
+    "configured_keys_excluded": true,
+    "attachment_count": 8,
+    "counts": {
+      "reminders": 30,
+      "media_records": 8,
+      "settings": 1
+    }
+  },
+  "backup_after": {
+    "schema": 17,
+    "format": "DFBK2 AES-256-GCM",
+    "authenticated_and_transfer_verified": true,
+    "configured_keys_excluded": true,
+    "attachment_count": 8,
+    "counts": {
+      "reminders": 30,
+      "media_records": 8,
+      "settings": 1
+    },
+    "preserved": {
+      "reminders": true,
+      "media_records": true,
+      "settings": true,
+      "attachments": true
+    }
+  },
+  "settings_comparison_excludes": "Backup export history only",
+  "ui_verification": {
+    "numeric_query_and_clear": true,
+    "ime": "WeType, key events and candidate selection",
+    "preedit_deferred": true,
+    "chinese_candidate_committed": true,
+    "unchanged_pinyin_enter_commit": true,
+    "empty_result": true,
+    "overdue_filter": true,
+    "sort_due_first": true,
+    "reset_to_default_sort_and_empty_query": true,
+    "returned_home": true
+  },
+  "scope": "All 30 reminder records were in trash. No live active search matches were available.",
+  "cold_reopen_ms": 216,
+  "cold_reopen_notes": "First launch overlapped the system package update activity. Repeated after update with am force-stop and confirmed LaunchState COLD for MainActivity.",
+  "recent_pid_error_matches": 0
+}

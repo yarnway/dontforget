@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
-"""Scan test directory and report all tests skipped on Windows with their rationales.
+"""List Windows skip declarations. A parameterized declaration may skip multiple cases."""
 
-In Windows CI, tests relying on POSIX-only semantics (e.g. symlinks requiring
-SeCreateSymbolicLinkPrivilege, POSIX permissions, SIGKILL) are explicitly skipped.
-This script inventories them to ensure no tests are silently skipped.
-"""
-
-import os
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -17,54 +12,44 @@ TEST_DIR = ROOT_DIR / "test"
 
 def scan_windows_skipped_tests() -> list[dict]:
     skipped = []
-    if not TEST_DIR.exists():
-        print(f"Test directory not found at {TEST_DIR}", file=sys.stderr)
-        return skipped
+    if not TEST_DIR.is_dir():
+        raise FileNotFoundError(TEST_DIR)
 
-    # Pattern to find test(...) blocks containing skip: Platform.isWindows
-    # We scan line by line to extract file, line number, test name, and rationale.
-    for root, _, files in os.walk(TEST_DIR):
-        for file in sorted(files):
-            if not file.endswith("_test.dart"):
+    declarations = re.compile(
+        r"""^\s*(?:test(?:Widgets)?\(\s*['"](?P<name>[^'"]+)['"]"""
+        r"""|skip:\s*(?P<condition>Platform\.isWindows|!Platform\.isMacOS)\b"""
+        r"""(?:\s*\?\s*['"](?P<reason>[^'"]+)['"]\s*:\s*false)?\s*[,)])""",
+        re.MULTILINE,
+    )
+    for path in sorted(TEST_DIR.rglob("*_test.dart")):
+        content = path.read_text(encoding="utf-8")
+        current_test = "(test block)"
+        for match in declarations.finditer(content):
+            if match["name"]:
+                current_test = match["name"]
                 continue
-            file_path = Path(root) / file
-            rel_path = file_path.relative_to(ROOT_DIR).as_posix()
-            try:
-                content = file_path.read_text(encoding="utf-8")
-            except Exception as e:
-                print(f"Warning: could not read {file_path}: {e}", file=sys.stderr)
-                continue
-
-            lines = content.splitlines()
-            current_test = None
-            for idx, line in enumerate(lines, start=1):
-                # Simple heuristic for test('name' or test("name"
-                test_match = re.search(r"test\(\s*['\"]([^'\"]+)['\"]", line)
-                if test_match:
-                    current_test = test_match.group(1)
-
-                if "Platform.isWindows" in line and "skip:" in line:
-                    # Extract rationale string if ternary operator is used
-                    rationale_match = re.search(r"\?\s*['\"]([^'\"]+)['\"]", line)
-                    if not rationale_match and idx < len(lines):
-                        # Look at next line if wrapped
-                        rationale_match = re.search(r"['\"]([^'\"]+)['\"]", lines[idx])
-
-                    rationale = rationale_match.group(1) if rationale_match else "POSIX filesystem / symlink restriction"
-                    skipped.append({
-                        "file": rel_path,
-                        "line": idx,
-                        "test": current_test or "(test block)",
-                        "rationale": rationale,
-                    })
-
+            skipped.append({
+                "file": path.relative_to(ROOT_DIR).as_posix(),
+                "line": content.count("\n", 0, match.start("condition")) + 1,
+                "test": current_test,
+                "rationale": match["reason"] or match["condition"],
+            })
     return skipped
 
 
-def report() -> int:
+def runtime_skip_count(log: Path) -> int:
+    # Only a complete run gives a total. Intermediate progress can be misleading.
+    summary = log.read_text(encoding="utf-8-sig").rstrip().splitlines()
+    match = re.search(r"\+\d+(?: ~(\d+))?: All tests passed!$", summary[-1] if summary else "")
+    if match:
+        return int(match[1] or 0)
+    raise ValueError("No successful Flutter expanded summary found")
+
+
+def report(log: Path | None = None) -> int:
     items = scan_windows_skipped_tests()
     print("=" * 104)
-    print("                Windows CI Skipped Test Cases & POSIX Rationale Inventory")
+    print("                Windows CI Skip Declarations and Reasons")
     print("=" * 104)
     print(f"{'File':<42} {'Line':<6} {'Rationale':<30} {'Test Name'}")
     print("-" * 104)
@@ -79,10 +64,15 @@ def report() -> int:
         print(f"{file_display:<42} {item['line']:<6} {item['rationale'][:28]:<30} {test_display}")
 
     print("=" * 104)
-    print(f"Total Windows-skipped tests identified: {len(items)}.")
-    print("All identified skips are verified to have documented POSIX/host-privilege rationales.")
+    print(f"Windows skip declarations: {len(items)}.")
+    if log:
+        print(f"Skipped cases in Flutter run: {runtime_skip_count(log)}.")
+    else:
+        print("Parameterized tests may skip multiple cases. Use --log for the runtime count.")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(report())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--log", type=Path, help="Completed Flutter --reporter expanded log")
+    sys.exit(report(parser.parse_args().log))

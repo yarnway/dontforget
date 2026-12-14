@@ -12,6 +12,7 @@ import 'completed_tasks_toolbar.dart';
 import 'inline_feedback.dart';
 import 'task_board.dart';
 import 'task_card.dart';
+import 'task_filter_bar.dart';
 import 'workspace_frame.dart';
 
 /// Daily work and the existing priority board share the same persisted tasks.
@@ -397,108 +398,21 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                       12,
                       shortViewport ? 2 : 4,
                     ),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
+                    child: TaskFilterBar(
+                      singleRow: constraints.maxHeight < 300 * textScale,
+                      filters: [
                         for (final entry in choices.entries)
-                          Builder(
-                            builder: (context) {
-                              final selected = view == entry.key;
-                              final isMissed = entry.key == 'missed';
-                              final count = isMissed
-                                  ? missedCount
-                                  : (tabCounts[entry.key] ?? 0);
-                              final highlightMissed =
-                                  isMissed && missedCount > 0 && !selected;
-                              final chipTextStyle = TextStyle(
-                                fontSize: 13,
-                                fontWeight: selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: highlightMissed
-                                    ? colors.error
-                                    : selected
-                                    ? colors.onSecondaryContainer
-                                    : colors.onSurface,
-                              );
-                              return ChoiceChip(
-                                key: ValueKey('workspace-view-${entry.key}'),
-                                showCheckmark: false,
-                                visualDensity: VisualDensity(
-                                  horizontal: -2,
-                                  vertical: shortViewport ? -2 : -1,
-                                ),
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: shortViewport ? 4 : 6,
-                                ),
-                                labelPadding: const EdgeInsets.symmetric(
-                                  horizontal: 2,
-                                ),
-                                side: BorderSide(
-                                  color: highlightMissed
-                                      ? colors.error.withValues(alpha: 0.45)
-                                      : selected
-                                      ? colors.primary.withValues(alpha: 0.28)
-                                      : colors.outlineVariant.withValues(
-                                          alpha: 0.38,
-                                        ),
-                                ),
-                                label: count > 0
-                                    ? Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Flexible(
-                                            child: Text(
-                                              loc.get(entry.value),
-                                              overflow: TextOverflow.ellipsis,
-                                              style: chipTextStyle,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 5.5,
-                                              vertical: 1,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: selected
-                                                  ? colors.onSecondaryContainer
-                                                        .withValues(alpha: 0.14)
-                                                  : highlightMissed
-                                                  ? colors.errorContainer
-                                                  : colors
-                                                        .surfaceContainerHighest,
-                                              borderRadius:
-                                                  BorderRadius.circular(999),
-                                            ),
-                                            child: Text(
-                                              '$count',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                fontFeatures:
-                                                    AppTheme.tabularFigures,
-                                                color: selected
-                                                    ? colors
-                                                          .onSecondaryContainer
-                                                    : highlightMissed
-                                                    ? colors.onErrorContainer
-                                                    : colors.onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      )
-                                    : Text(
-                                        loc.get(entry.value),
-                                        style: chipTextStyle,
-                                      ),
-                                selected: selected,
-                                onSelected: (_) => _select(entry.key),
-                              );
+                          TaskFilterChip(
+                            key: ValueKey('workspace-view-${entry.key}'),
+                            label: loc.get(entry.value),
+                            selected: view == entry.key,
+                            count: switch (entry.key == 'missed'
+                                ? missedCount : tabCounts[entry.key]) {
+                              final int n when n > 0 => n,
+                              _ => null,
                             },
+                            attention: entry.key == 'missed' && missedCount > 0,
+                            onSelect: () => _select(entry.key),
                           ),
                       ],
                     ),
@@ -647,7 +561,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                     SliverPadding(
                                       padding: EdgeInsets.fromLTRB(
                                         12,
-                                        shortViewport ? 6 : 10,
+                                        shortViewport ? 2 : 4,
                                         12,
                                         shortViewport ? 8 : 12,
                                       ),
@@ -818,7 +732,10 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                     ),
                                                   ),
                                                   const SizedBox(width: 8),
-                                                  Flexible(
+                                                  ConstrainedBox(
+                                                    constraints: BoxConstraints(
+                                                      maxWidth: contentWidth * .55,
+                                                    ),
                                                     child: Text(
                                                       loc.get(row.key),
                                                       style: Theme.of(context)

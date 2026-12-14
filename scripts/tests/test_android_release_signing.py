@@ -98,7 +98,8 @@ class DistributionPackageTest(unittest.TestCase):
     def test_distribution_package_records_certificate_and_checks_both_binaries(self):
         self.write('build/app/outputs/flutter-apk/app-release.apk')
         self.write('build/app/outputs/bundle/release/app-release.aab')
-        with patch.dict(os.environ, {'DONTFORGET_REQUIRE_RELEASE_SIGNING': '1', 'DONTFORGET_ANDROID_CERT_SHA256': CERT}), \
+        # patch.dict clears the process environment on exit, losing empty Git values on Windows.
+        with patch.object(os, 'environ', {**os.environ, 'DONTFORGET_REQUIRE_RELEASE_SIGNING': '1', 'DONTFORGET_ANDROID_CERT_SHA256': CERT}), \
              patch('package_artifacts.verify_android_signatures', return_value=CERT) as checked:
             from package_artifacts import package
             manifest = package(self.root, 'android', self.revision)
@@ -110,7 +111,7 @@ class DistributionPackageTest(unittest.TestCase):
     def test_failed_signature_verification_produces_no_deliverables(self):
         self.write('build/app/outputs/flutter-apk/app-release.apk')
         self.write('build/app/outputs/bundle/release/app-release.aab')
-        with patch.dict(os.environ, {'DONTFORGET_REQUIRE_RELEASE_SIGNING': '1'}), \
+        with patch.object(os, 'environ', {**os.environ, 'DONTFORGET_REQUIRE_RELEASE_SIGNING': '1'}), \
              patch('package_artifacts.verify_android_signatures', side_effect=ValueError('synthetic mismatch')):
             from package_artifacts import package
             with self.assertRaises(ValueError): package(self.root, 'android', self.revision)
