@@ -1,0 +1,138 @@
+{
+  "source": "6a5be6dcd9ba3548498daac8afdb0c16d207dfda",
+  "version": "1.8.27+120",
+  "ci_run": 49253044013,
+  "run_attempt": 2,
+  "ci_url": "https://github.com/yarnway/dontforget/actions/runs/49253044013",
+  "jobs": [
+    {
+      "name": "Build ios candidate",
+      "conclusion": "success"
+    },
+    {
+      "name": "Analyze and test",
+      "conclusion": "success"
+    },
+    {
+      "name": "Build windows candidate",
+      "conclusion": "success"
+    },
+    {
+      "name": "Build linux candidate",
+      "conclusion": "success"
+    },
+    {
+      "name": "Build macos candidate",
+      "conclusion": "success"
+    },
+    {
+      "name": "Build android candidate",
+      "conclusion": "success"
+    },
+    {
+      "name": "Windows analyze and test",
+      "conclusion": "success"
+    },
+    {
+      "name": "Verify tag packages without publishing",
+      "conclusion": "skipped"
+    }
+  ],
+  "artifacts": [
+    {
+      "platform": "windows",
+      "run_id": 49253044013,
+      "archive_id": 16735992873,
+      "archive_digest": "sha256:d39a529d9b448036e8c6078db004c6debdd0ae73f24b86fd221df557e214ec94",
+      "verified_packages": 2,
+      "files": [
+        {
+          "file": "DontForget_Setup_v1.8.27.exe",
+          "bytes": 13497658,
+          "sha256": "e190965c9be5fa1b62baf8e9c2454ecf0c4da9beee21b5c40563ddbc5dbde036"
+        },
+        {
+          "file": "DontForget_Windows_Portable_v1.8.27.zip",
+          "bytes": 15871406,
+          "sha256": "d6188ee829ae738c00fa4cbaeb1e734640c5c2cde2441bc4bd2eaaa975b56c3e"
+        }
+      ]
+    },
+    {
+      "platform": "android",
+      "run_id": 49253044013,
+      "archive_id": 16735668181,
+      "archive_digest": "sha256:d88ea2a71dab189613ea97e90bb5dc712e1251907fe1b4673486cdf135e21419",
+      "verified_packages": 3,
+      "files": [
+        {
+          "file": "DontForget_Android_v1.8.27.apk",
+          "bytes": 29529742,
+          "sha256": "f13d031b5fdce3d9c7b9d2d6b4c9089edd953b37985da26cceb89ec2a1847c1d"
+        },
+        {
+          "file": "DontForget_Android_v1.8.27.aab",
+          "bytes": 63255132,
+          "sha256": "4811e7c3a4247f9863365acf3ba9c4bf8d173718155d7327fe5d8eb4f634d5c5"
+        },
+        {
+          "file": "DontForget_Android_arm64_v1.8.27.apk",
+          "bytes": 10661779,
+          "sha256": "0120683644807c0022b5a0977f9bb454fe468215bbae6c11a0e09a5f90111d19"
+        }
+      ]
+    },
+    {
+      "platform": "linux",
+      "run_id": 49253044013,
+      "archive_id": 16736616699,
+      "archive_digest": "sha256:3ff0d95fc0f6e87b3bc8567200530cda36039247360a932ec7904aeca1ddca71",
+      "verified_packages": 1,
+      "files": [
+        {
+          "file": "DontForget_Linux_x64_v1.8.27.tar.gz",
+          "bytes": 12791811,
+          "sha256": "7cedebbf2dfee200b333c845b8ff7baa1eb6b5d1abafeaf1f489ccb509e0131c"
+        }
+      ]
+    },
+    {
+      "platform": "ios",
+      "run_id": 49253044013,
+      "archive_id": 16736498396,
+      "archive_digest": "sha256:d9180da7eb1620fe850ef72cfe74fd15131ddb7209b9e771995bee6885006f76",
+      "verified_packages": 1,
+      "files": [
+        {
+          "file": "DontForget_iOS_unsigned_v1.8.27.ipa",
+          "bytes": 11018998,
+          "sha256": "0f20d81d66c8226a5517e1378a619549d3b4d01e972410cfe0412b4618439bf9"
+        }
+      ]
+    },
+    {
+      "platform": "macos",
+      "run_id": 49253044013,
+      "archive_id": 16736344819,
+      "archive_digest": "sha256:23e295231395e8ec5930aca9519ba8340b132be8286010c3802f23efebd2da91",
+      "verified_packages": 1,
+      "files": [
+        {
+          "file": "DontForget_macOS_unnotarized_v1.8.27.zip",
+          "bytes": 25630937,
+          "sha256": "3b0092b059e464b885bf62f419465740dea32bf8f7e42c5da00e7c021c9ba7df"
+        }
+      ]
+    }
+  ],
+  "desktop_reports": [
+    "windows-startup.json",
+    "linux-startup.json",
+    "windows-installation.json"
+  ],
+  "android_certificate_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1",
+  "android_signatures_verified": true,
+  "ios_unsigned_identity_verified": true,
+  "first_attempt_ios": "Cancelled before checkout due to hosted macOS runner capacity. Retried only the iOS job.",
+  "first_attempt_ios_job_id": 151537843125
+}

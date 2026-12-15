@@ -1,0 +1,144 @@
+{
+  "url": "https://github.com/yarnway/dontforget/releases/tag/v1.8.27",
+  "tag": "v1.8.27",
+  "revision": "6a5be6dcd9ba3548498daac8afdb0c16d207dfda",
+  "published": true,
+  "prerelease": false,
+  "body_verified": true,
+  "assets": [
+    {
+      "file": "android-manifest.json",
+      "bytes": 1302,
+      "sha256": "27f4fef392f2a72b40b32a0c62b46b9c887cb42be8be200849265013792be7c5"
+    },
+    {
+      "file": "android-SHA256SUMS.txt",
+      "bytes": 297,
+      "sha256": "8edec0a3b49233fc71cd613beb24fb1e4cd758009730cbbbb0ae1539c484628e"
+    },
+    {
+      "file": "DontForget_Android_arm64_v1.8.27.apk",
+      "bytes": 10661779,
+      "sha256": "0120683644807c0022b5a0977f9bb454fe468215bbae6c11a0e09a5f90111d19"
+    },
+    {
+      "file": "DontForget_Android_v1.8.27.aab",
+      "bytes": 63255132,
+      "sha256": "4811e7c3a4247f9863365acf3ba9c4bf8d173718155d7327fe5d8eb4f634d5c5"
+    },
+    {
+      "file": "DontForget_Android_v1.8.27.apk",
+      "bytes": 29529742,
+      "sha256": "f13d031b5fdce3d9c7b9d2d6b4c9089edd953b37985da26cceb89ec2a1847c1d"
+    },
+    {
+      "file": "DontForget_iOS_unsigned_v1.8.27.ipa",
+      "bytes": 11018998,
+      "sha256": "0f20d81d66c8226a5517e1378a619549d3b4d01e972410cfe0412b4618439bf9"
+    },
+    {
+      "file": "DontForget_Linux_x64_v1.8.27.tar.gz",
+      "bytes": 12791811,
+      "sha256": "7cedebbf2dfee200b333c845b8ff7baa1eb6b5d1abafeaf1f489ccb509e0131c"
+    },
+    {
+      "file": "DontForget_Setup_v1.8.27.exe",
+      "bytes": 13497658,
+      "sha256": "e190965c9be5fa1b62baf8e9c2454ecf0c4da9beee21b5c40563ddbc5dbde036"
+    },
+    {
+      "file": "DontForget_Windows_Portable_v1.8.27.zip",
+      "bytes": 15871406,
+      "sha256": "d6188ee829ae738c00fa4cbaeb1e734640c5c2cde2441bc4bd2eaaa975b56c3e"
+    },
+    {
+      "file": "ios-manifest.json",
+      "bytes": 765,
+      "sha256": "9c418d3f6f6a9e3da7a89d565c8b5ab1d5deb8408555967e6a91f5853d5eb441"
+    },
+    {
+      "file": "ios-SHA256SUMS.txt",
+      "bytes": 102,
+      "sha256": "581224383ef2baa03c6e27dba45ccb254827be45876170d569326c5f5025ab02"
+    },
+    {
+      "file": "linux-manifest.json",
+      "bytes": 404,
+      "sha256": "8d34f1732136dc2d29bf7beb42b3dc6db469eb087e9490c672d95a16b84000a0"
+    },
+    {
+      "file": "linux-SHA256SUMS.txt",
+      "bytes": 102,
+      "sha256": "bdf9cc1af455941bf2c11423d9b5d85c2e107f33e9fd203d38ab9c5fc1554f68"
+    },
+    {
+      "file": "linux-startup.json",
+      "bytes": 571,
+      "sha256": "5ea1a391d2a0902264922f7ba2f878bd56db47672d0ac870a9c91686a3e9f95a"
+    },
+    {
+      "file": "release-provenance.json",
+      "bytes": 4433,
+      "sha256": "0a1902ca9a533ae9d67a37e804412c6cac3e6a691ded868191b121b09861f774"
+    },
+    {
+      "file": "SHA256SUMS.txt",
+      "bytes": 1752,
+      "sha256": "4da84ad6a71d78c2617f53e3c08a7de87b861ebd0633f5adcc7c78cba2ab28a3"
+    },
+    {
+      "file": "windows-installation.json",
+      "bytes": 290,
+      "sha256": "1c7e5a96c5032d21f3403e8f67b06daed3dc3b7977a87e990eba89d4590d9a15"
+    },
+    {
+      "file": "windows-manifest.json",
+      "bytes": 661,
+      "sha256": "5af33d893a9f3057434ccf1ccc5c5f58685b8b30cf2bf4c3de104d69a23f2070"
+    },
+    {
+      "file": "windows-SHA256SUMS.txt",
+      "bytes": 203,
+      "sha256": "aff8977c9f7d7cbf78c4b6e4dae311c0ff0967c3e4daac41600159545d9ceb85"
+    },
+    {
+      "file": "windows-startup.json",
+      "bytes": 443,
+      "sha256": "372c313d023c5abb30e4092b42dcfd3e479aab8588ef05b45ca2517ffd288d8c"
+    }
+  ],
+  "release_id": 482565726,
+  "latest": true,
+  "ci_run": 49253044013,
+  "release_workflow": 49443432082,
+  "independently_downloaded_and_hashed": 20,
+  "release_provenance_verified": true,
+  "all_packages_match_ci": true,
+  "sha256sums_verified": true,
+  "app_update_checks": [
+    {
+      "installed": "1.8.26+112",
+      "comparison": "newer",
+      "release": "1.8.27",
+      "build": null,
+      "downloads": {
+        "windows": 2,
+        "linux": 1,
+        "android": 2,
+        "ios": 1
+      }
+    },
+    {
+      "installed": "1.8.27+120",
+      "comparison": "current",
+      "release": "1.8.27",
+      "build": 120,
+      "downloads": {
+        "windows": 2,
+        "linux": 1,
+        "android": 2,
+        "ios": 1
+      }
+    }
+  ]
+}

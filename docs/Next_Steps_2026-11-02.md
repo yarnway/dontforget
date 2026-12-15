@@ -1,8 +1,16 @@
 # 后续阶段与任务（2026-11-02）
 
-## 当前执行顺序（2026-12-14）
+## 当前执行顺序（2026-12-15）
 
-**当前正式版 · build 112。** [v1.8.26](https://github.com/yarnway/dontforget/releases/tag/v1.8.26) 已发布，来源 `23386ef`。Windows、Pixel 8 Pro 和 iPhone 已完成候选覆盖并通过空密钥提示实机验证。Windows 正式安装器已单独下载并完成运行中覆盖与普通重开，应用更新服务识别 build 112 为当前版本。[正式发布读回](benchmarks/github-release-v1.8.26-2026-12-01.json) · [Windows 正式包覆盖](benchmarks/windows-upgrade-112-release-2026-12-01.json)
+### 12 月 15 日 · 阶段 50 · [v1.8.27（build 120）](https://github.com/yarnway/dontforget/releases/tag/v1.8.27) 已正式发布并设为 Latest
+
+- **源码**　正式标签指向主线提交 [`6a5be6d`](https://github.com/yarnway/dontforget/commit/6a5be6dcd9ba3548498daac8afdb0c16d207dfda)。本版优化搜索、筛选与通知体验，修复输入法提交、桌面焦点和提醒时间解析。[发行说明](Release_Notes_v1.8.27.md)
+- **自动化**　[主线 CI](https://github.com/yarnway/dontforget/actions/runs/49253044013) 的 Windows、Linux 质量检查及五个平台构建均通过。iOS 首轮因 GitHub 托管机容量不足未获分配，单独重试成功。macOS 通用包仅作构建验证。[制品核验](benchmarks/github-candidate-120-2026-12-15.json)
+- **安装包**　[发布工作流](https://github.com/yarnway/dontforget/actions/runs/49443432082) 成功。Windows、Android、Linux 和 iOS 共 7 个包，含校验文件共 20 个附件，已逐个下载，核对标签、正文、来源、大小和 SHA-256。应用更新检查确认 build 112 可发现新版，build 120 识别为当前版本。Windows 安装器未签名，iOS IPA 需个人重签。[发布读回](benchmarks/github-release-v1.8.27-2026-12-15.json)
+- **实机**　Windows 本地候选 → [主线 CI 包](benchmarks/windows-upgrade-120-ci-2026-12-14.json) → [公开正式包](benchmarks/windows-upgrade-120-release-2026-12-15.json) 均为同一构建号。两次均在最新备份后从运行中覆盖，旧进程正常退出，重开后 27 个文件、34 条事项、10 条媒体、10 份录音、设置和凭据均核对一致。[Pixel 8 Pro](benchmarks/pixel-upgrade-120-ci-2026-12-14.json) 同签名覆盖主线 ARM64 包并冷重开，升级前后加密备份中的业务数据、附件及排除导出历史的设置一致。公开 ARM64 包与已装包摘要相同。
+- **后续阶段**　47／48 待复验 Windows 实体键盘及中文输入、有效与错误时间录入和通知送达、iPhone 同身份升级与数据保全。49 待复验系统分享草稿和跨设备继续处理。50 本次发行及读回完成。
+
+**上一正式版 · build 112。** [v1.8.26](https://github.com/yarnway/dontforget/releases/tag/v1.8.26) 已发布，来源 `23386ef`。Windows、Pixel 8 Pro 和 iPhone 已完成候选覆盖并通过空密钥提示实机验证。Windows 正式安装器已单独下载并完成运行中覆盖与普通重开，应用更新服务识别 build 112 为当前版本。[正式发布读回](benchmarks/github-release-v1.8.26-2026-12-01.json) · [Windows 正式包覆盖](benchmarks/windows-upgrade-112-release-2026-12-01.json)
 
 ### 12 月 14 日 · 阶段 47／48 · 本地候选 1.8.27+120
 
@@ -19,7 +27,7 @@
 - Windows 两次安装前均备份最新数据并核对版本与文件。118 → 119 → 120 均在旧版窗口可见时覆盖，安装器记录正常释放互斥锁，未强杀。各 27 个文件匹配，开始菜单重开及交互后复核 34 条事项、10 条媒体、10 份录音、设置、数据库完整性及 DPAPI 凭据均一致。120 实测搜索 13 → 5，筛选「今天」为 0，恢复 5 条后关键词仍在，按 Esc 返回首页。斜杠可用。自动化发送左 Ctrl+F 和重开后首次右 Ctrl+F 曾进入专注模式，窗口聚焦后右 Ctrl+F 通过，实体键盘仍待复测。[119 回执](benchmarks/windows-upgrade-119-local-2026-12-14.json) · [120 回执](benchmarks/windows-upgrade-120-local-2026-12-14.json)
 - Pixel 8 Pro 同签名覆盖 118 → 119 → 120，均核对已安装 APK 摘要并冷重开。升级前后 DFBK2 加密备份认证及附件摘要通过，30 条事项、8 条媒体、8 个附件、扣除备份导出历史的设置一致。系统安全存储状态正常，未读取凭据明文。120 使用微信输入法，拼音组合中不刷新，选择「项目」或回车原样提交拼音均触发搜索。已验数字查询、逾期筛选、提醒时间优先排序、重置与返回。该机事项均在回收站，有结果的搜索由桌面实机和合成数据覆盖。[119 回执](benchmarks/pixel-upgrade-119-local-2026-12-14.json) · [120 回执](benchmarks/pixel-upgrade-120-local-2026-12-14.json)
 
-**待执行**　阶段 47／48 需复验 Windows 实体键盘与中文输入、有效和错误提醒时间及通知，完成 Windows／Linux 全量门禁、五平台 CI 制品核验及 CI 包 Windows 运行中覆盖、Pixel 和 iPhone 同身份保全升级。iPhone 本轮未连接。阶段 49 复验系统分享草稿和跨设备继续处理。阶段 50 待验收完成后发布 `v1.8.27`，读回制品，复验 Windows 正式包运行中升级与更新检查。
+**12 月 14 日候选阶段待办（后续结果见上方正式发布记录）**　阶段 47／48 需复验 Windows 实体键盘与中文输入、有效和错误提醒时间及通知，完成 Windows／Linux 全量门禁、五平台 CI 制品核验及 CI 包 Windows 运行中覆盖、Pixel 和 iPhone 同身份保全升级。iPhone 本轮未连接。阶段 49 复验系统分享草稿和跨设备继续处理。阶段 50 待验收完成后发布 `v1.8.27`，读回制品，复验 Windows 正式包运行中升级与更新检查。
 
 ### 12 月 5 日 · 阶段 47 提醒时间解析复核
 
@@ -436,7 +444,7 @@
 | 局域网同步 | Windows 已实测默认端口冲突后换端口。11月21日已在 Pixel 8 Pro **正式版 `com.yarnway.dontforget`（`192.168.50.158`，`v1.8.18 (89)`）**与 Windows `v1.8.18+89` 隔离对端（`192.168.50.4:14697`，物理网卡优选，**零 USB 转发**）完成同一真实 Wi‑Fi 子网（`192.168.50.0/24`）4 次直连双向同步实机闭环：Windows 端实收正式版 PDF（`329 B`）与 PNG（`69 B`）原件 SHA‑256 逐字节一致，正式版实收 Windows 事项与附件 `win_formal89.txt`（`106 B`）并受内容管理保护；完成跨设备回收站移入差异采用（`移入本机回收站`）、恢复差异采用（`在本机恢复事项`）与第 4 次同步 0 差异收敛；此前亦已验证正式版服务端 `192.168.50.158:42888` 错误配对码 HTTP `401` 拒绝 | Windows／Pixel 的 Wi-Fi 同步已收口。iPhone 独立实机未验证，按用户要求结束本轮 |
 | 学习与排程 | 计划管理、词条档案、批量改期、七天预测等已有实现和验收 | 维护已有功能；身份迁移、更多练习与预测扩展移入可选需求池 |
 
-## 阶段 50：正式发布（build 112 已发布）
+## 阶段 50：正式发布（build 120 已发布）
 
 **目标：稳定后交付Windows／Linux／Android／iOS新版Release。**
 
@@ -444,7 +452,7 @@
 2. 核对四平台发行包版本、来源、摘要及平台签名／未签名状态；不移动旧标签或覆盖旧附件。
 3. 每个Windows新版本：最新数据备份→旧／新包与实际版本核对→本机运行中正常覆盖→安装后文件、全字段、实际凭据与普通重开验证。关闭失败保留证据，不强关或冒记通过。
 4. 可用手机分别最新保全、同身份升级及关键功能验收；设备不可用的范围明确列出。iPhone当前采用个人签名路径，安装与签名续期分别记录。
-5. 本版107（`v1.8.24`，来源 `0cedd94`）四平台七包、20附件已发布并独立读回（[v1.8.24](https://github.com/yarnway/dontforget/releases/tag/v1.8.24) · [发布读回回执](benchmarks/github-release-v1.8.24-2026-11-26.json)，[主线 CI 45785650633](https://github.com/yarnway/dontforget/actions/runs/45785650633)，[发布工作流 45841531776](https://github.com/yarnway/dontforget/actions/runs/45841531776)，旧版 `v1.8.23` 保留未改）；Windows 本机已通过公开正式安装包从托盘运行态优雅释放互斥锁并运行中覆盖（退出码 `0`、零强杀、`27/27` 载荷一致、`20/4/1` 与 4 份录音及 1 项 DPAPI 凭据及 `explorer.exe` 普通重开一致，[Windows 正式包回执](benchmarks/windows-upgrade-107-release-2026-11-26.json)）；Pixel 8 Pro 与 iPhone 同源码基线 build 107 覆盖保全与实机交互分别归档于 [Pixel 回执](benchmarks/pixel-upgrade-107-ci-2026-11-26.json) 与 [iPhone 回执](benchmarks/iphone-upgrade-107-2026-11-26.json)。后续版本按[发布策略](Release_Policy.md)发布并独立读回。macOS客户端、公证、商业签名及商店上架属于可选分发扩展，不附加为当前四平台发布的必做阶段。
+5. 历史版本 107（`v1.8.24`，来源 `0cedd94`）四平台七包、20附件已发布并独立读回（[v1.8.24](https://github.com/yarnway/dontforget/releases/tag/v1.8.24) · [发布读回回执](benchmarks/github-release-v1.8.24-2026-11-26.json)，[主线 CI 45785650633](https://github.com/yarnway/dontforget/actions/runs/45785650633)，[发布工作流 45841531776](https://github.com/yarnway/dontforget/actions/runs/45841531776)，旧版 `v1.8.23` 保留未改）；Windows 本机已通过公开正式安装包从托盘运行态优雅释放互斥锁并运行中覆盖（退出码 `0`、零强杀、`27/27` 载荷一致、`20/4/1` 与 4 份录音及 1 项 DPAPI 凭据及 `explorer.exe` 普通重开一致，[Windows 正式包回执](benchmarks/windows-upgrade-107-release-2026-11-26.json)）；Pixel 8 Pro 与 iPhone 同源码基线 build 107 覆盖保全与实机交互分别归档于 [Pixel 回执](benchmarks/pixel-upgrade-107-ci-2026-11-26.json) 与 [iPhone 回执](benchmarks/iphone-upgrade-107-2026-11-26.json)。后续版本按[发布策略](Release_Policy.md)发布并独立读回。macOS客户端、公证、商业签名及商店上架属于可选分发扩展，不附加为当前四平台发布的必做阶段。
 
 ## 本轮执行记录
 
