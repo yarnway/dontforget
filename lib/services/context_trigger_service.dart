@@ -128,7 +128,7 @@ class ContextTriggerService {
 
     _currentProfile = newProfile;
     _profileController.add(newProfile);
-    debugPrint('📍 [ContextEngine] 情境切换: $oldProfile -> $newProfile');
+    debugPrint('[ContextEngine] Profile switched: $oldProfile -> $newProfile');
 
     // 若从高压专注/办公环境退出到通用/家庭环境，自动生成事后摘要汇总
     if ((oldProfile == ContextProfile.deepWork ||
@@ -147,7 +147,7 @@ class ContextTriggerService {
     _suppressedReminders.clear();
     _suppressedUpdateController.add(const []);
     _catchUpDigestController.add(digestList);
-    debugPrint('📋 [ContextEngine] 生成情境摘要汇总，共 ${digestList.length} 项次要事务');
+    debugPrint('[ContextEngine] Catch-up digest generated: ${digestList.length} items');
   }
 
   /// 清空被拦截任务

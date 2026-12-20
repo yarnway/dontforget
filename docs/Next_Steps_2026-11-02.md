@@ -1,6 +1,22 @@
 # 后续阶段与任务（2026-11-02）
 
-## 当前执行顺序（2026-12-15）
+## 当前执行顺序（2026-12-20）
+
+### 12 月 20 日 · 阶段 47／48 · 本地候选 1.8.28+121（搜索增强、筛选稳定性、重复逻辑收敛与长驻内存卫生）
+
+- **源码**　基于 `27f9564` 迭代至 `1.8.28+121`（保持 SQLite schema 17、回滚日志 `[1, 1]`、`pubspec.lock` 与凭据格式不变）：
+  - **搜索能力与高亮精度：** [task_search_index.dart](../lib/services/task_search_index.dart) 新增 `#tag` 前缀标签直搜（独立 `#` 仍按字面量匹配，匹配提示精确归类至标签字段）与 `TaskSearchSort.priority` 优先级排序（未完成优先 → 象限 1–4 → 提醒时间 → 原始顺序），[app_localizations.dart](../lib/l10n/app_localizations.dart) 中／英／日三语同步补齐 `searchSortPriority`；[task_card_sections.dart](../lib/ui/widgets/task_card_sections.dart) 重写命中区间排序与合并（`start ASC, end DESC`），消除重叠关键词切分高亮碎片。
+  - **横向筛选条稳定性修复：** [task_filter_bar.dart](../lib/ui/widgets/task_filter_bar.dart) 仅在选中状态真正切换时触发自动居中（避免后台计数刷新打断用户横向浏览），并补齐 `renderObject.attached` 与 `hasContentDimensions` 空安全保护，消除 Force-unwrap 风险。
+  - **已完成批量操作重构去重：** 在 [completed_tasks_toolbar.dart](../lib/ui/widgets/completed_tasks_toolbar.dart) 抽离 `CompletedTaskSelectionMixin`，收敛 [task_workspace_overview.dart](../lib/ui/widgets/task_workspace_overview.dart) 与 [task_search_panel.dart](../lib/ui/widgets/task_search_panel.dart) 中约 180 行重复的多选、全选、批量删除、批量重开与忙态保护逻辑。
+  - **长驻内存与细节打磨：** [home_screen_notices.dart](../lib/ui/screens/home_screen_notices.dart) 按 15 分钟窗口裁剪 `_promptedReminderIds`，防止桌面托盘长时运行集合持续膨胀；[task_reader_screen.dart](../lib/ui/screens/task_reader_screen.dart) 复制事项内容时一并包含微习惯步骤并改用 `InlineFeedback.maybeOf`；[context_trigger_service.dart](../lib/services/context_trigger_service.dart) 清除残留 Emoji 调试日志。
+- **自动化**　固定 Flutter `3.44.9` 下 `check_flutter_version.py --strict` 通过，`flutter analyze --no-pub` **0 问题**；Python 门禁（Python 3.10 + `tzdata`）**195 项运行，189 通过、6 跳过、0 失败**（含无障碍静态检查与包体守卫）；新增 4 项单元／组件测试（`#tag` 搜索、优先级排序、重叠高亮合并、筛选条滚动保持），Windows 全量 Flutter 回归 **`2,804` 通过、`20` 跳过、`0` 失败**。
+- **安装包**　本地已构建 Windows `1.8.28+121` 安装器（`DontForget_Setup_v1.8.28.exe`，`13,522,799 B`，SHA-256 `75a1dbe8af9730507f2eec5ee5362be208f4bd5a7478d6163095a450a3e3ae04`，未签名）与便携包（`DontForget_Windows_Portable_v1.8.28.zip`，`15,904,062 B`，SHA-256 `63fb4c171ef1d5df92afac5eeb89d424e5fd3b91087a9a1ab6138ef0ee165703`），`MaterialIcons-Regular.otf` 裁剪至 `32,856 B`（-98.0%）。Android、Linux、iOS、macOS 远端 CI 制品尚未构建。
+- **实机（Windows 本地运行中覆盖已通过，移动端未执行）**　升级前在 `%LOCALAPPDATA%\DontForgetRecovery` 建立受限 ACL 备份并校验一致性。在可见运行态 `1.8.27+120`（`PID 28956`）上执行静默安装（严禁强杀），Inno 日志确认 `DontForget released single-instance mutex gracefully.`、退出码 `0`、`27/27` 载荷逐字节一致、产品版本 `1.8.28+121`；经开始菜单普通重开（`PID 21124`，窗口标题 `DontForget`）。安装前、安装后及重开后核对 `schema 17`、回滚日志头 `[1, 1]`、`integrity_check: ok`、`34` 条事项、`10` 条媒体、`1` 条设置、`10` 份外置录音及 `1` 份 DPAPI 凭据 100% 一致。[Windows 121 本地覆盖回执](benchmarks/windows-upgrade-121-local-2026-12-20.json)
+- **剩余待执行阶段（未执行）**　① 阶段 47／48：推送 `main` 触发五平台 CI 质量检查与制品构建、核验远端候选包并执行 Windows CI 包运行中覆盖；复验 Windows 实体键盘快捷键与中文输入法、有效／错误提醒时间录入与通知送达；在 Pixel 8 Pro 和 iPhone 上完成 `1.8.28+121` 同身份保全升级与交互实测（`#tag` 搜索、优先级排序、复制含微习惯事项、筛选条横滑）。② 阶段 49：复验系统分享草稿与跨设备局域网同步。③ 阶段 50：验收完成后发布 `v1.8.28`，独立读回附件并复验公开 Windows 正式包运行中升级与更新检查。
+
+---
+
+## 前序执行记录（2026-12-15）
 
 ### 12 月 15 日 · 阶段 50 · [v1.8.27（build 120）](https://github.com/yarnway/dontforget/releases/tag/v1.8.27) 已正式发布并设为 Latest
 

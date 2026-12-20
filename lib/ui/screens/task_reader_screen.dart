@@ -61,6 +61,7 @@ class _TaskReaderState extends ConsumerState<TaskDetailScreen> {
     final loc = AppLocalizations.of(context);
     final summary = task.taskSummary?.trim();
     final checklist = task.details.checklist;
+    final subTasks = task.subTasksView;
     final buffer = StringBuffer(task.taskTitle.trim());
     if (summary != null && summary.isNotEmpty && summary != task.taskTitle.trim()) {
       buffer
@@ -75,10 +76,18 @@ class _TaskReaderState extends ConsumerState<TaskDetailScreen> {
           ..write(item.label);
       }
     }
+    if (subTasks.isNotEmpty) {
+      for (final subTask in subTasks) {
+        buffer
+          ..writeln()
+          ..write('- ')
+          ..write(subTask);
+      }
+    }
     try {
       await Clipboard.setData(ClipboardData(text: buffer.toString()));
       if (!mounted) return;
-      final inline = context.findAncestorStateOfType<InlineFeedbackState>();
+      final inline = InlineFeedback.maybeOf(context);
       if (inline != null) {
         inline.showSnackBar(
           SnackBar(content: Text(loc.get('taskContentCopied'))),

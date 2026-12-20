@@ -59,7 +59,7 @@ class _TaskFilterChipState extends State<TaskFilterChip> {
   @override
   void didUpdateWidget(TaskFilterChip oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!oldWidget.selected || oldWidget.count != widget.count) {
+    if (widget.selected && !oldWidget.selected) {
       _revealSelection();
     }
   }
@@ -70,7 +70,13 @@ class _TaskFilterChipState extends State<TaskFilterChip> {
     if (scroll == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !widget.selected || !scroll.mounted) return;
-      scroll.position.ensureVisible(context.findRenderObject()!, alignment: .5);
+      final renderObject = context.findRenderObject();
+      if (renderObject == null ||
+          !renderObject.attached ||
+          !scroll.position.hasContentDimensions) {
+        return;
+      }
+      scroll.position.ensureVisible(renderObject, alignment: .5);
     });
   }
 

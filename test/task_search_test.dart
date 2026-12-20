@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:dont_forget/models/reminder.dart';
+import 'package:dont_forget/models/task_details.dart';
 import 'package:dont_forget/services/task_search_index.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -168,17 +169,69 @@ void main() {
     ]);
     expect(data.first.id, 'none');
   });
+
+  test('hash-prefixed tag queries match tag fields without leaking bare hash', () {
+    final index = TaskSearchIndex([
+      Reminder(
+        id: 'tagged',
+        taskTitle: 'Quarterly report',
+        quadrantLevel: 2,
+        detailsJson: const TaskDetails(tags: ['Finance', 'Q4']).encode(),
+      ),
+      Reminder(
+        id: 'hash-title',
+        taskTitle: 'Issue #42 followup',
+        quadrantLevel: 2,
+      ),
+      Reminder(
+        id: 'plain',
+        taskTitle: 'Unrelated task',
+        quadrantLevel: 3,
+      ),
+    ]);
+    final tagMatches = index.search('#finance');
+    expect(tagMatches.map((r) => r.id), ['tagged']);
+    expect(
+      index.hitFor('tagged', TaskSearchIndex.termsFor('#finance'))?.extraFields,
+      {TaskSearchField.tag},
+    );
+    expect(index.search('#').map((r) => r.id), ['hash-title']);
+    expect(index.search('#42').map((r) => r.id), ['hash-title']);
+    expect(
+      index.hitFor('hash-title', TaskSearchIndex.termsFor('#42'))?.extraFields,
+      isEmpty,
+    );
+  });
+
+  test('priority sort puts incomplete urgent tasks first then due time', () {
+    final base = DateTime(2026, 12, 20, 9);
+    final index = TaskSearchIndex([
+      _task('done-q1', quadrant: 1, due: base, completed: true),
+      _task('q3', quadrant: 3, due: base),
+      _task('q1-later', quadrant: 1, due: base.add(const Duration(hours: 2))),
+      _task('q2-none', quadrant: 2),
+      _task('q1-soon', quadrant: 1, due: base),
+      _task('q2-soon', quadrant: 2, due: base.add(const Duration(hours: 1))),
+    ]);
+    expect(
+      index
+          .search('', includeAllWhenEmpty: true, sort: TaskSearchSort.priority)
+          .map((r) => r.id),
+      ['q1-soon', 'q1-later', 'q2-soon', 'q2-none', 'q3', 'done-q1'],
+    );
+  });
 }
 
 Reminder _task(
   String id, {
+  int quadrant = 1,
   DateTime? due,
   DateTime? created,
   bool completed = false,
 }) => Reminder(
   id: id,
   taskTitle: id,
-  quadrantLevel: 1,
+  quadrantLevel: quadrant,
   triggerTime: due,
   createdAt: created,
   isCompleted: completed,

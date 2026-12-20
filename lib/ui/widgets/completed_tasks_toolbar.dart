@@ -213,6 +213,94 @@ Future<bool> reopenTasksBatch(
   }
 }
 
+/// Shared multi-select and batch-action state for completed-task views.
+mixin CompletedTaskSelectionMixin<T extends ConsumerStatefulWidget>
+    on ConsumerState<T> {
+  bool _selectingCompleted = false;
+  final Set<String> _selectedCompletedIds = {};
+  bool _batchBusy = false;
+
+  bool get selectingCompleted => _selectingCompleted;
+  Set<String> get selectedCompletedIds => _selectedCompletedIds;
+  bool get batchBusy => _batchBusy;
+
+  void enterCompletedSelection() {
+    setState(() {
+      _selectingCompleted = true;
+      _selectedCompletedIds.clear();
+    });
+  }
+
+  void exitCompletedSelection() {
+    setState(() {
+      _selectingCompleted = false;
+      _selectedCompletedIds.clear();
+    });
+  }
+
+  void resetCompletedSelection() {
+    _selectingCompleted = false;
+    _selectedCompletedIds.clear();
+  }
+
+  void toggleCompletedSelection(String id) {
+    setState(() {
+      if (!_selectedCompletedIds.remove(id)) {
+        _selectedCompletedIds.add(id);
+      }
+    });
+  }
+
+  void toggleSelectAllCompleted(List<Reminder> completed) {
+    final ids = completed.map((t) => t.id).toSet();
+    final allSelected =
+        ids.isNotEmpty && ids.every(_selectedCompletedIds.contains);
+    setState(() {
+      if (allSelected) {
+        _selectedCompletedIds.removeAll(ids);
+      } else {
+        _selectedCompletedIds
+          ..clear()
+          ..addAll(ids);
+      }
+    });
+  }
+
+  Future<void> _runCompletedBatch(
+    Future<bool> Function() action,
+  ) async {
+    if (_batchBusy) return;
+    setState(() => _batchBusy = true);
+    try {
+      final ok = await action();
+      if (ok && mounted) {
+        setState(resetCompletedSelection);
+      }
+    } finally {
+      if (mounted) setState(() => _batchBusy = false);
+    }
+  }
+
+  Future<void> deleteSelectedCompleted(List<Reminder> completed) {
+    final targets = completed
+        .where((t) => _selectedCompletedIds.contains(t.id))
+        .toList();
+    if (targets.isEmpty) return Future<void>.value();
+    return _runCompletedBatch(() => trashTasksWithUndo(context, ref, targets));
+  }
+
+  Future<void> reopenSelectedCompleted(List<Reminder> completed) {
+    final targets = completed
+        .where((t) => _selectedCompletedIds.contains(t.id))
+        .toList();
+    if (targets.isEmpty) return Future<void>.value();
+    return _runCompletedBatch(() => reopenTasksBatch(context, ref, targets));
+  }
+
+  Future<void> clearCompletedBatch(List<Reminder> completed) =>
+      _runCompletedBatch(() => confirmAndClearCompletedTasks(context, ref, completed));
+}
+
 /// Responsive toolbar for completed-task views supporting both 1-tap Clear All
 /// and multi-select Batch Delete / Batch Reopen.
 class CompletedTasksToolbar extends ConsumerWidget {

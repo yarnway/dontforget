@@ -24,6 +24,8 @@ extension _HomeScreenNotices on _HomeScreenState {
     final reminders = ref.read(remindersProvider);
     final now = DateTime.now();
 
+    final cutoff = now.subtract(const Duration(minutes: 15));
+    final activePromptKeys = _promptedReminderIds.isEmpty ? null : <String>{};
     for (final r in reminders) {
       if (r.canNotify &&
           r.triggerTime != null &&
@@ -34,21 +36,26 @@ extension _HomeScreenNotices on _HomeScreenState {
           continue;
         }
         // If due and within the last 15 minutes and not yet prompted
-        if (r.triggerTime!.isBefore(now) &&
-            r.triggerTime!.isAfter(now.subtract(const Duration(minutes: 15))) &&
-            !_promptedReminderIds.contains(reminderOccurrenceKey(r))) {
-          _promptedReminderIds.add(reminderOccurrenceKey(r));
-          unawaited(
-            database
-                .runOperation(generation, () async {
-                  await ref
-                      .read(notificationServiceProvider)
-                      .fireReminderNow(r);
-                })
-                .catchError((Object _) {}),
-          );
+        if (r.triggerTime!.isBefore(now) && r.triggerTime!.isAfter(cutoff)) {
+          final key = reminderOccurrenceKey(r);
+          activePromptKeys?.add(key);
+          if (!_promptedReminderIds.contains(key)) {
+            _promptedReminderIds.add(key);
+            unawaited(
+              database
+                  .runOperation(generation, () async {
+                    await ref
+                        .read(notificationServiceProvider)
+                        .fireReminderNow(r);
+                  })
+                  .catchError((Object _) {}),
+            );
+          }
         }
       }
+    }
+    if (activePromptKeys != null) {
+      _promptedReminderIds.retainAll(activePromptKeys);
     }
 
     // 情境感知触发器检测：先检查当前场景模式触发器，再按需嗅探未暂停且本轮未触发的 Wi-Fi 触发器

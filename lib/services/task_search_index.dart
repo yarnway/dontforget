@@ -2,7 +2,7 @@ import '../models/reminder.dart';
 
 enum TaskSearchFilter { all, pending, today, overdue, completed }
 
-enum TaskSearchSort { source, dueSoonest, newest }
+enum TaskSearchSort { source, dueSoonest, newest, priority }
 
 enum TaskSearchField {
   title,
@@ -91,6 +91,16 @@ class TaskSearchIndex {
     return normalized.isEmpty ? const [] : normalized.split(_whitespace);
   }
 
+  static bool _fieldMatchesTerm(_Field field, String term) {
+    if (field.text.contains(term)) return true;
+    if (field.kind == TaskSearchField.tag &&
+        term.length > 1 &&
+        term.startsWith('#')) {
+      return field.text.contains(term.substring(1));
+    }
+    return false;
+  }
+
   /// Explain a visible result without copying original notes into the list.
   /// Title and summary come first, so a term visible there needs no extra hint.
   TaskSearchHit? hitFor(String id, List<String> terms) {
@@ -100,7 +110,7 @@ class TaskSearchIndex {
     final extra = <TaskSearchField>{};
     for (final term in terms) {
       for (final field in entry.fields) {
-        if (!field.text.contains(term)) continue;
+        if (!_fieldMatchesTerm(field, term)) continue;
         if (field.kind != TaskSearchField.title &&
             field.kind != TaskSearchField.summary) {
           extra.add(field.kind);
@@ -168,7 +178,8 @@ class TaskSearchIndex {
     for (final entry in _entries) {
       if (terms.isNotEmpty &&
           !terms.every(
-            (term) => entry.fields.any((field) => field.text.contains(term)),
+            (term) =>
+                entry.fields.any((field) => _fieldMatchesTerm(field, term)),
           )) {
         continue;
       }
@@ -204,6 +215,7 @@ class TaskSearchIndex {
             b.task.createdAt,
             descending: true,
           ),
+          TaskSearchSort.priority => _comparePriority(a.task, b.task),
           TaskSearchSort.source => 0,
         };
         return comparison == 0 ? a.position.compareTo(b.position) : comparison;
@@ -234,6 +246,13 @@ class TaskSearchIndex {
     includeAllWhenEmpty: includeAllWhenEmpty,
     now: now,
   ).results;
+
+  static int _comparePriority(Reminder a, Reminder b) {
+    if (a.isCompleted != b.isCompleted) return a.isCompleted ? 1 : -1;
+    final quadrant = a.quadrantLevel.compareTo(b.quadrantLevel);
+    if (quadrant != 0) return quadrant;
+    return _compareDates(a.triggerTime, b.triggerTime);
+  }
 
   static int _compareDates(
     DateTime? a,

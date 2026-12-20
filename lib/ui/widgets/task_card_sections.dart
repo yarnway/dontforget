@@ -42,14 +42,23 @@ extension _TaskCardSections on _TaskCardState {
           ranges.add((start, start + term.length));
         }
       }
-      ranges.sort((a, b) => a.$1.compareTo(b.$1));
-      for (final (start, end) in ranges) {
-        if (end <= cursor) continue;
+      ranges.sort((a, b) {
+        final cmp = a.$1.compareTo(b.$1);
+        return cmp != 0 ? cmp : b.$2.compareTo(a.$2);
+      });
+      final merged = <(int, int)>[];
+      for (final range in ranges) {
+        if (merged.isEmpty || range.$1 > merged.last.$2) {
+          merged.add(range);
+        } else if (range.$2 > merged.last.$2) {
+          merged[merged.length - 1] = (merged.last.$1, range.$2);
+        }
+      }
+      for (final (start, end) in merged) {
         if (start > cursor) {
           spans.add(TextSpan(text: text.substring(cursor, start)));
-          cursor = start;
         }
-        spans.add(TextSpan(text: text.substring(cursor, end), style: accent));
+        spans.add(TextSpan(text: text.substring(start, end), style: accent));
         cursor = end;
       }
     }

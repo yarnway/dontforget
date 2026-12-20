@@ -39,13 +39,12 @@ class TaskWorkspaceOverview extends ConsumerStatefulWidget {
 }
 
 class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
-    with WidgetsBindingObserver {
+    with
+        WidgetsBindingObserver,
+        CompletedTaskSelectionMixin<TaskWorkspaceOverview> {
   Timer? _timer;
   String? _selected;
   bool _showCompleted = false;
-  bool _selectingCompleted = false;
-  final Set<String> _selectedCompletedIds = {};
-  bool _batchBusy = false;
   int _refreshRevision = 0;
   List<Reminder>? _cachedReminders;
   List<Reminder>? _cachedMissedProp;
@@ -202,8 +201,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
   void _select(String value) {
     setState(() {
       _selected = value;
-      _selectingCompleted = false;
-      _selectedCompletedIds.clear();
+      resetCompletedSelection();
     });
     widget.onViewChanged?.call(value);
     unawaited(
@@ -225,71 +223,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
     );
   }
 
-  void _toggleCompletedSelection(String id) {
-    setState(() {
-      if (!_selectedCompletedIds.remove(id)) {
-        _selectedCompletedIds.add(id);
-      }
-    });
-  }
-
-  void _toggleSelectAllCompleted(List<Reminder> completed) {
-    final ids = completed.map((t) => t.id).toSet();
-    final allSelected =
-        ids.isNotEmpty && ids.every(_selectedCompletedIds.contains);
-    setState(() {
-      if (allSelected) {
-        _selectedCompletedIds.removeAll(ids);
-      } else {
-        _selectedCompletedIds
-          ..clear()
-          ..addAll(ids);
-      }
-    });
-  }
-
-  Future<void> _deleteSelectedCompleted(List<Reminder> completed) async {
-    if (_batchBusy) return;
-    final targets = completed
-        .where((t) => _selectedCompletedIds.contains(t.id))
-        .toList();
-    if (targets.isEmpty) return;
-    setState(() => _batchBusy = true);
-    try {
-      final ok = await trashTasksWithUndo(context, ref, targets);
-      if (ok && mounted) {
-        setState(() {
-          _selectedCompletedIds.clear();
-          _selectingCompleted = false;
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _batchBusy = false);
-    }
-  }
-
-  Future<void> _reopenSelectedCompleted(List<Reminder> completed) async {
-    if (_batchBusy) return;
-    final targets = completed
-        .where((t) => _selectedCompletedIds.contains(t.id))
-        .toList();
-    if (targets.isEmpty) return;
-    setState(() => _batchBusy = true);
-    try {
-      final ok = await reopenTasksBatch(context, ref, targets);
-      if (ok && mounted) {
-        setState(() {
-          _selectedCompletedIds.clear();
-          _selectingCompleted = false;
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _batchBusy = false);
-    }
-  }
-
-  Future<void> _clearAllCompleted() async {
-    if (_batchBusy) return;
+  Future<void> _clearAllCompleted() {
     final eligible = widget.reminders
         .where(
           (r) =>
@@ -298,18 +232,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
               r.details.data['learning_archive'] != true,
         )
         .toList();
-    setState(() => _batchBusy = true);
-    try {
-      final ok = await confirmAndClearCompletedTasks(context, ref, eligible);
-      if (ok && mounted) {
-        setState(() {
-          _selectedCompletedIds.clear();
-          _selectingCompleted = false;
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _batchBusy = false);
-    }
+    return clearCompletedBatch(eligible);
   }
 
   @override
@@ -875,27 +798,23 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                         child: CompletedTasksToolbar(
                                           scopeKey: 'workspace-completed',
                                           tasks: completed,
-                                          selectionMode: _selectingCompleted,
-                                          selectedIds: _selectedCompletedIds,
-                                          busy: _batchBusy,
-                                          onEnterSelection: () => setState(() {
-                                            _selectingCompleted = true;
-                                            _selectedCompletedIds.clear();
-                                          }),
-                                          onExitSelection: () => setState(() {
-                                            _selectingCompleted = false;
-                                            _selectedCompletedIds.clear();
-                                          }),
+                                          selectionMode: selectingCompleted,
+                                          selectedIds: selectedCompletedIds,
+                                          busy: batchBusy,
+                                          onEnterSelection:
+                                              enterCompletedSelection,
+                                          onExitSelection:
+                                              exitCompletedSelection,
                                           onToggleSelectAll: () =>
-                                              _toggleSelectAllCompleted(
+                                              toggleSelectAllCompleted(
                                                 completed,
                                               ),
                                           onDeleteSelected: () =>
-                                              _deleteSelectedCompleted(
+                                              deleteSelectedCompleted(
                                                 completed,
                                               ),
                                           onReopenSelected: () =>
-                                              _reopenSelectedCompleted(
+                                              reopenSelectedCompleted(
                                                 completed,
                                               ),
                                           onClearAll: _clearAllCompleted,
@@ -926,34 +845,24 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                     'workspace-all-completed',
                                                 tasks: completed,
                                                 selectionMode:
-                                                    _selectingCompleted,
+                                                    selectingCompleted,
                                                 selectedIds:
-                                                    _selectedCompletedIds,
-                                                busy: _batchBusy,
-                                                onEnterSelection: () =>
-                                                    setState(() {
-                                                      _selectingCompleted =
-                                                          true;
-                                                      _selectedCompletedIds
-                                                          .clear();
-                                                    }),
-                                                onExitSelection: () =>
-                                                    setState(() {
-                                                      _selectingCompleted =
-                                                          false;
-                                                      _selectedCompletedIds
-                                                          .clear();
-                                                    }),
+                                                    selectedCompletedIds,
+                                                busy: batchBusy,
+                                                onEnterSelection:
+                                                    enterCompletedSelection,
+                                                onExitSelection:
+                                                    exitCompletedSelection,
                                                 onToggleSelectAll: () =>
-                                                    _toggleSelectAllCompleted(
+                                                    toggleSelectAllCompleted(
                                                       completed,
                                                     ),
                                                 onDeleteSelected: () =>
-                                                    _deleteSelectedCompleted(
+                                                    deleteSelectedCompleted(
                                                       completed,
                                                     ),
                                                 onReopenSelected: () =>
-                                                    _reopenSelectedCompleted(
+                                                    reopenSelectedCompleted(
                                                       completed,
                                                     ),
                                                 onClearAll: _clearAllCompleted,
@@ -965,10 +874,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                     _showCompleted =
                                                         !_showCompleted;
                                                     if (!_showCompleted) {
-                                                      _selectingCompleted =
-                                                          false;
-                                                      _selectedCompletedIds
-                                                          .clear();
+                                                      resetCompletedSelection();
                                                     }
                                                   }),
                                                   icon: Icon(
@@ -1024,7 +930,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                       foregroundColor:
                                                           colors.error,
                                                     ),
-                                                    onPressed: _batchBusy
+                                                    onPressed: batchBusy
                                                         ? null
                                                         : _clearAllCompleted,
                                                     icon: const Icon(
@@ -1062,11 +968,11 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                               task: task,
                                               referenceNow: now,
                                               selectionMode:
-                                                  _selectingCompleted,
-                                              selected: _selectedCompletedIds
+                                                  selectingCompleted,
+                                              selected: selectedCompletedIds
                                                   .contains(task.id),
                                               onToggleSelected: () =>
-                                                  _toggleCompletedSelection(
+                                                  toggleCompletedSelection(
                                                     task.id,
                                                   ),
                                               onPlayMedia: () {
