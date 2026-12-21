@@ -46,3 +46,32 @@ String formatReminderTimeRemaining(
   }
   return l10n.get('remainingLessThanMinute');
 }
+
+/// Format an overdue interval with the same compact unit ladder as countdowns.
+String formatReminderOverdueDuration(
+  AppLocalizations l10n,
+  DateTime due,
+  DateTime now,
+) {
+  final elapsed = now.difference(due);
+  if (elapsed < const Duration(minutes: 1)) {
+    return l10n.get('overdue');
+  }
+  final String duration;
+  if (elapsed.inDays > 0) {
+    duration = l10n
+        .get('remainingDaysHours')
+        .replaceAll('{days}', '${elapsed.inDays}')
+        .replaceAll('{hours}', '${elapsed.inHours % 24}');
+  } else if (elapsed.inHours > 0) {
+    duration = l10n
+        .get('remainingHoursMinutes')
+        .replaceAll('{hours}', '${elapsed.inHours}')
+        .replaceAll('{minutes}', '${elapsed.inMinutes % 60}');
+  } else {
+    duration = l10n
+        .get('remainingMinutes')
+        .replaceAll('{minutes}', '${elapsed.inMinutes}');
+  }
+  return l10n.get('overdueBy').replaceAll('{duration}', duration);
+}

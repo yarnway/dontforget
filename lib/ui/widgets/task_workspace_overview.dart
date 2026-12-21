@@ -5,8 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/reminder.dart';
 import '../../providers/global_capture_provider.dart';
+import '../../providers/providers.dart';
 import '../../providers/workspace_drafts_provider.dart';
+import '../../services/quick_reminder_parser.dart';
 import '../../services/task_workspace_projection.dart';
+import '../formatters/local_date_time.dart';
 import '../theme/app_theme.dart';
 import 'completed_tasks_toolbar.dart';
 import 'inline_feedback.dart';
@@ -25,6 +28,7 @@ class TaskWorkspaceOverview extends ConsumerStatefulWidget {
     this.activeView,
     this.onViewChanged,
     this.missedReminders,
+    this.onTagTap,
   });
   final List<Reminder> reminders;
   final ValueChanged<String> onPlayMedia;
@@ -33,6 +37,7 @@ class TaskWorkspaceOverview extends ConsumerStatefulWidget {
   final ValueChanged<String>? onViewChanged;
   // Home supplies the same selection used by its missed-reminder banner.
   final List<Reminder>? missedReminders;
+  final ValueChanged<String>? onTagTap;
   @override
   ConsumerState<TaskWorkspaceOverview> createState() =>
       _TaskWorkspaceOverviewState();
@@ -221,6 +226,153 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
             }
           }),
     );
+  }
+
+  bool _bulkPostponing = false;
+
+  List<Reminder> _eligibleOverdueInSection(List<Object> rows, DateTime now) {
+    final result = <Reminder>[];
+    var inSection = false;
+    for (final row in rows) {
+      if (row is ({String key, int count})) {
+        if (row.key == 'todayOverdue') {
+          inSection = true;
+          continue;
+        }
+        if (inSection) break;
+      } else if (inSection && row is Reminder) {
+        final canPostpone =
+            !row.isCompleted &&
+            !row.details.paused &&
+            row.triggerTime != null &&
+            row.triggerTime!.isBefore(now) &&
+            row.details.kind != 'medication' &&
+            !(row.details.kind == 'departure' && row.details.planId != null);
+        if (canPostpone) result.add(row);
+      }
+    }
+    return result;
+  }
+
+  Future<void> _bulkPostponeOverdue(List<Reminder> overdueTasks) async {
+    if (_bulkPostponing || overdueTasks.length < 2) return;
+    final l10n = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final previewNow = DateTime.now();
+    final options = <(String key, String labelKey, IconData icon, DateTime at)>[
+      (
+        'in1h',
+        'quickIn1h',
+        Icons.hourglass_bottom_rounded,
+        previewNow.add(const Duration(hours: 1)),
+      ),
+      (
+        'evening',
+        'quickEvening',
+        Icons.nightlight_outlined,
+        QuickReminderParser.tonight(previewNow),
+      ),
+      (
+        'morning',
+        'quickMorning',
+        Icons.wb_sunny_outlined,
+        QuickReminderParser.tomorrowMorning(previewNow),
+      ),
+      (
+        'nextMonday',
+        'quickNextMonday',
+        Icons.date_range_outlined,
+        QuickReminderParser.nextMondayMorning(previewNow),
+      ),
+    ];
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        key: const ValueKey('overdue-bulk-postpone-dialog'),
+        title: Text(l10n.get('bulkPostpone')),
+        children: [
+          for (final opt in options)
+            SimpleDialogOption(
+              key: ValueKey('bulk-postpone-${opt.$1}'),
+              onPressed: () => Navigator.pop(dialogContext, opt.$1),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Icon(opt.$3, size: 18, color: colors.primary),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(l10n.get(opt.$2))),
+                    const SizedBox(width: 10),
+                    Text(
+                      formatLocalDateTime(opt.$4),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.onSurfaceVariant,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    final now = DateTime.now();
+    final target = switch (choice) {
+      'in1h' => now.add(const Duration(hours: 1)),
+      'evening' => QuickReminderParser.tonight(now),
+      'morning' => QuickReminderParser.tomorrowMorning(now),
+      'nextMonday' => QuickReminderParser.nextMondayMorning(now),
+      _ => null,
+    };
+    if (target == null || !target.isAfter(now)) return;
+    setState(() => _bulkPostponing = true);
+    var succeeded = 0;
+    var failed = 0;
+    try {
+      final notifier = ref.read(remindersProvider.notifier);
+      for (final task in overdueTasks) {
+        try {
+          final data = Map<String, dynamic>.from(task.details.data)
+            ..remove('reminder_lead_minutes');
+          final updated = task.copyWith(
+            triggerTime: target,
+            timeOrigin: ReminderTimeOrigin.manual,
+            noticeRevision: task.noticeRevision + 1,
+            noticeAcknowledgedAt: null,
+            upcomingDismissedAt: null,
+            snoozedAt: now,
+            detailsJson: task.details.data.containsKey('reminder_lead_minutes')
+                ? task.details.patch({'data': data}).encode()
+                : task.detailsJson,
+          );
+          final result = await notifier.updateReminder(updated, baseline: task);
+          if (result.disposition == ReminderActionDisposition.applied &&
+              !result.nativeSyncFailed) {
+            succeeded++;
+          } else {
+            failed++;
+          }
+        } catch (_) {
+          failed++;
+        }
+      }
+      if (!mounted) return;
+      final message = failed == 0
+          ? l10n.get('bulkPostponeDone').replaceAll('{count}', '$succeeded')
+          : l10n
+                .get('bulkPostponePartial')
+                .replaceAll('{done}', '$succeeded')
+                .replaceAll('{failed}', '$failed');
+      InlineFeedback.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+        tone: failed == 0 ? FeedbackTone.success : FeedbackTone.warning,
+      );
+    } finally {
+      if (mounted) setState(() => _bulkPostponing = false);
+    }
   }
 
   Future<void> _clearAllCompleted() {
@@ -629,78 +781,88 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                     colors.primary,
                                                   ),
                                                 };
-                                            return Padding(
-                                              padding: const EdgeInsets.only(
-                                                top: 12,
-                                                bottom: 8,
-                                              ),
-                                              child: Row(
-                                                children: [
-                                                  Container(
-                                                    width: 24,
-                                                    height: 24,
-                                                    decoration: BoxDecoration(
-                                                      color: accent.withValues(
-                                                        alpha: 0.12,
-                                                      ),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            7,
-                                                          ),
+                                            final eligibleOverdue =
+                                                row.key == 'todayOverdue' &&
+                                                    !_bulkPostponing
+                                                ? _eligibleOverdueInSection(
+                                                    rows,
+                                                    now,
+                                                  )
+                                                : const <Reminder>[];
+                                            final showBulkPostpone =
+                                                eligibleOverdue.length >= 2;
+                                            final headerTitle = Row(
+                                              mainAxisSize: showBulkPostpone
+                                                  ? MainAxisSize.min
+                                                  : MainAxisSize.max,
+                                              children: [
+                                                Container(
+                                                  width: 24,
+                                                  height: 24,
+                                                  decoration: BoxDecoration(
+                                                    color: accent.withValues(
+                                                      alpha: 0.12,
                                                     ),
-                                                    child: Icon(
-                                                      icon,
-                                                      size: 14,
-                                                      color: accent,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 8),
-                                                  ConstrainedBox(
-                                                    constraints: BoxConstraints(
-                                                      maxWidth: contentWidth * .55,
-                                                    ),
-                                                    child: Text(
-                                                      loc.get(row.key),
-                                                      style: Theme.of(context)
-                                                          .textTheme
-                                                          .titleSmall
-                                                          ?.copyWith(
-                                                            fontWeight:
-                                                                FontWeight.w700,
-                                                            letterSpacing: 0.2,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 8),
-                                                  Container(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 7.5,
-                                                          vertical: 1.5,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          7,
                                                         ),
-                                                    decoration: BoxDecoration(
-                                                      color: colors
-                                                          .surfaceContainer,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            999,
-                                                          ),
-                                                    ),
-                                                    child: Text(
-                                                      '${row.count}',
-                                                      style: Theme.of(context)
-                                                          .textTheme
-                                                          .labelSmall
-                                                          ?.copyWith(
-                                                            color: colors
-                                                                .onSurfaceVariant,
-                                                            fontWeight:
-                                                                FontWeight.w700,
-                                                            fontFeatures: AppTheme
-                                                                .tabularFigures,
-                                                          ),
-                                                    ),
                                                   ),
+                                                  child: Icon(
+                                                    icon,
+                                                    size: 14,
+                                                    color: accent,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                ConstrainedBox(
+                                                  constraints: BoxConstraints(
+                                                    maxWidth:
+                                                        contentWidth * .55,
+                                                  ),
+                                                  child: Text(
+                                                    loc.get(row.key),
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .titleSmall
+                                                        ?.copyWith(
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          letterSpacing: 0.2,
+                                                        ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 7.5,
+                                                        vertical: 1.5,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: colors
+                                                        .surfaceContainer,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          999,
+                                                        ),
+                                                  ),
+                                                  child: Text(
+                                                    '${row.count}',
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .labelSmall
+                                                        ?.copyWith(
+                                                          color: colors
+                                                              .onSurfaceVariant,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          fontFeatures: AppTheme
+                                                              .tabularFigures,
+                                                        ),
+                                                  ),
+                                                ),
+                                                if (!showBulkPostpone) ...[
                                                   const SizedBox(width: 10),
                                                   Expanded(
                                                     child: Divider(
@@ -714,7 +876,68 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                     ),
                                                   ),
                                                 ],
+                                              ],
+                                            );
+                                            return Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 12,
+                                                bottom: 8,
                                               ),
+                                              child: showBulkPostpone
+                                                  ? SizedBox(
+                                                      width: double.infinity,
+                                                      child: Wrap(
+                                                        spacing: 8,
+                                                        runSpacing: 4,
+                                                        alignment: WrapAlignment
+                                                            .spaceBetween,
+                                                        crossAxisAlignment:
+                                                            WrapCrossAlignment
+                                                                .center,
+                                                        children: [
+                                                          headerTitle,
+                                                          TextButton.icon(
+                                                            key: const ValueKey(
+                                                              'overdue-bulk-postpone',
+                                                            ),
+                                                            style: TextButton.styleFrom(
+                                                              visualDensity:
+                                                                  VisualDensity
+                                                                      .compact,
+                                                              padding:
+                                                                  const EdgeInsets.symmetric(
+                                                                    horizontal:
+                                                                        8,
+                                                                    vertical: 4,
+                                                                  ),
+                                                              minimumSize:
+                                                                  const Size(
+                                                                    0,
+                                                                    32,
+                                                                  ),
+                                                              tapTargetSize:
+                                                                  MaterialTapTargetSize
+                                                                      .shrinkWrap,
+                                                            ),
+                                                            onPressed: () =>
+                                                                _bulkPostponeOverdue(
+                                                                  eligibleOverdue,
+                                                                ),
+                                                            icon: const Icon(
+                                                              Icons
+                                                                  .snooze_outlined,
+                                                              size: 16,
+                                                            ),
+                                                            label: Text(
+                                                              loc.get(
+                                                                'bulkPostpone',
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    )
+                                                  : headerTitle,
                                             );
                                           }
                                           if (row
@@ -745,6 +968,8 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                             task:
                                                                 row.tasks[col],
                                                             referenceNow: now,
+                                                            onTagTap:
+                                                                widget.onTagTap,
                                                             onPlayMedia: () {
                                                               final id = row
                                                                   .tasks[col]
@@ -768,6 +993,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                             key: ValueKey(task.id),
                                             task: task,
                                             referenceNow: now,
+                                            onTagTap: widget.onTagTap,
                                             onPlayMedia: () {
                                               if (task.recordId != null) {
                                                 widget.onPlayMedia(

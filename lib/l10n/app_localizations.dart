@@ -53,8 +53,11 @@ class AppLocalizations {
       'notificationRepairHint':
           "Your task is saved. Check permission and scheduling status below, then retry pending notifications. Submission does not prove delivery.",
       'chooseFutureTime': 'Choose a future reminder time, or save a memo.',
+      'quickIn30m': "In 30 minutes",
+      'quickIn1h': "In 1 hour",
       'quickEvening': "Evening 20:00",
       'quickMorning': "Tomorrow 09:00",
+      'quickNextMonday': "Next Mon 09:00",
       'quickChoose': "Choose time",
       'memoOnly': "Memo only",
       'memoNoAlarm': "Saved locally without AI or an alarm.",
@@ -727,6 +730,11 @@ class AppLocalizations {
       'remainingMinutes': '{minutes}m',
       'remainingLessThanMinute': 'Less than a minute',
       'overdue': 'Reminder time passed',
+      'overdueBy': 'Overdue {duration}',
+      'bulkPostpone': 'Reschedule all',
+      'bulkPostponeDone': 'Rescheduled {count} tasks',
+      'bulkPostponePartial': 'Rescheduled {done}, {failed} skipped or failed',
+      'filterByTagHint': 'Filter by #{tag}',
       // Privacy & Onboarding
       'privacyShieldTitle': 'Local storage · You choose the AI provider',
       'privacyShieldDesc':
@@ -1049,8 +1057,11 @@ class AppLocalizations {
       'repairNotifications': "修复提醒",
       'notificationRepairHint': "事项已经保存。请检查下方权限与排程状态，再重试待处理通知。已提交不等于实际送达。",
       'chooseFutureTime': '请选择未来的提醒时间，或选择仅备忘。',
+      'quickIn30m': "30分钟后",
+      'quickIn1h': "1小时后",
       'quickEvening': "晚间20:00",
       'quickMorning': "明早09:00",
+      'quickNextMonday': "下周一09:00",
       'quickChoose': "自选时间",
       'memoOnly': "仅备忘",
       'memoNoAlarm': "仅本地保存，不调用 AI、不设置提醒。",
@@ -1616,6 +1627,11 @@ class AppLocalizations {
       'remainingMinutes': '{minutes}分钟',
       'remainingLessThanMinute': '不足1分钟',
       'overdue': '提醒时间已过',
+      'overdueBy': '逾期 {duration}',
+      'bulkPostpone': '批量顺延',
+      'bulkPostponeDone': '已顺延 {count} 项任务',
+      'bulkPostponePartial': '已顺延 {done} 项，{failed} 项未变更',
+      'filterByTagHint': '按 #{tag} 筛选',
       // 隐私与配置引导
       'privacyShieldTitle': '本地存储 · 自主选择 AI 服务商',
       'privacyShieldDesc':
@@ -1903,8 +1919,11 @@ class AppLocalizations {
       'notificationRepairHint':
           "項目は保存済みです。権限と予定状況を確認し、保留中の通知を再試行してください。送信済みは到達の証明ではありません。",
       'chooseFutureTime': '未来の通知日時を選ぶか、メモのみで保存してください。',
+      'quickIn30m': "30分後",
+      'quickIn1h': "1時間後",
       'quickEvening': "夜20:00",
       'quickMorning': "明日09:00",
+      'quickNextMonday': "来週月曜09:00",
       'quickChoose': "日時を選ぶ",
       'memoOnly': "メモのみ",
       'memoNoAlarm': "AIや通知を使わず端末に保存します。",
@@ -2497,6 +2516,11 @@ class AppLocalizations {
       'remainingMinutes': '{minutes}分',
       'remainingLessThanMinute': '1分未満',
       'overdue': '通知時刻を経過',
+      'overdueBy': '超過 {duration}',
+      'bulkPostpone': 'まとめて延期',
+      'bulkPostponeDone': '{count} 件を延期しました',
+      'bulkPostponePartial': '{done} 件を延期、{failed} 件は未変更',
+      'filterByTagHint': '#{tag} で絞り込み',
       // プライバシーとガイド
       'privacyShieldTitle': 'ローカル保存 · AIプロバイダーを選択',
       'privacyShieldDesc':

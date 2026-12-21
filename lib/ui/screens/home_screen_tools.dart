@@ -568,6 +568,29 @@ extension _HomeScreenTools on _HomeScreenState {
     return true;
   }
 
+  bool _openSearchWithQuery(String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return _openSearch();
+    if (!mounted ||
+        !_runtimeActive ||
+        _toolBlocked ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return false;
+    }
+    _searchDebounce?.cancel();
+    _pendingSearch = null;
+    _searchController.value = TextEditingValue(
+      text: trimmed,
+      selection: TextSelection.collapsed(offset: trimmed.length),
+    );
+    _updateState(() {
+      _activeTool = null;
+      _isSearchOpen = true;
+      _searchQuery = trimmed;
+    });
+    return true;
+  }
+
   void _clearSearch() {
     _searchController.clear();
     _searchFocus.requestFocus();

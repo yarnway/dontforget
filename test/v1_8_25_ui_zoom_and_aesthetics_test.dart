@@ -260,9 +260,10 @@ void main() {
         expect(innerDeco.color, Colors.transparent);
         expect(innerDeco.border, isNull);
 
-        // Overdue card deduplicates 'deadlinePassed' when 'overdue' is already shown.
+        // Overdue card deduplicates 'deadlinePassed' when overdue badge is already shown.
         final l10n = AppLocalizations(const Locale('zh'));
-        expect(find.text(l10n.get('overdue')), findsOneWidget);
+        final overduePrefix = l10n.get('overdueBy').split('{duration}').first;
+        expect(find.textContaining(overduePrefix), findsOneWidget);
         expect(find.text(l10n.get('deadlinePassed')), findsNothing);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());

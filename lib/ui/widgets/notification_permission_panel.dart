@@ -344,6 +344,7 @@ class _NotificationPermissionPanelState
                 ),
                 if (widget.onToggleEnabled != null)
                   Semantics(
+                    container: true,
                     label: notificationPromptText(context, 'masterTitle'),
                     child: Switch.adaptive(
                       key: const ValueKey('notification-master-toggle'),

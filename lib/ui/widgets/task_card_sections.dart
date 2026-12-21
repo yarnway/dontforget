@@ -115,9 +115,11 @@ extension _TaskCardSections on _TaskCardState {
     IconData icon,
     Color color, {
     bool tabular = false,
+    VoidCallback? onTap,
+    String? tooltip,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
+    final body = Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: isDark ? 0.14 : 0.085),
@@ -140,6 +142,23 @@ extension _TaskCardSections on _TaskCardState {
             ),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return body;
+    return Semantics(
+      button: true,
+      label: tooltip ?? label,
+      child: Tooltip(
+        message: tooltip ?? label,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: onTap,
+            child: body,
+          ),
+        ),
       ),
     );
   }
@@ -171,7 +190,15 @@ extension _TaskCardSections on _TaskCardState {
       if (details.project.isNotEmpty)
         _badge(details.project, Icons.folder_outlined, colors.onSurfaceVariant),
       for (final tag in details.tags.take(3))
-        _badge(tag, Icons.tag, colors.onSurfaceVariant),
+        _badge(
+          tag,
+          Icons.tag,
+          widget.onTagTap != null ? colors.primary : colors.onSurfaceVariant,
+          onTap: widget.onTagTap == null ? null : () => widget.onTagTap!(tag),
+          tooltip: widget.onTagTap == null
+              ? null
+              : l10n.get('filterByTagHint').replaceAll('{tag}', tag),
+        ),
       if (details.tags.length > 3)
         _badge(
           '+${details.tags.length - 3}',
@@ -227,7 +254,19 @@ extension _TaskCardSections on _TaskCardState {
           colors.primary,
         ),
       if (isOverdue)
-        _badge(l10n.get('overdue'), Icons.schedule_rounded, colors.error),
+        _badge(
+          formatReminderOverdueDuration(l10n, task.triggerTime!, now),
+          Icons.schedule_rounded,
+          colors.error,
+          tabular: true,
+        ),
+      if (isDueSoon && !isOverdue && task.triggerTime != null)
+        _badge(
+          formatReminderTimeRemaining(l10n, task.triggerTime!, now),
+          Icons.hourglass_bottom_rounded,
+          colors.primary,
+          tabular: true,
+        ),
       if (!task.isCompleted &&
           !sharedTime &&
           !isOverdue &&

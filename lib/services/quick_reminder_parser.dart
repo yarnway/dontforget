@@ -457,4 +457,43 @@ class QuickReminderParser {
     final local = now.toLocal();
     return DateTime(local.year, local.month, local.day + 1, 9);
   }
+
+  static DateTime nextMondayMorning(DateTime now) {
+    final local = now.toLocal();
+    final daysUntilMonday = (DateTime.monday - local.weekday + 7) % 7;
+    final offset = daysUntilMonday == 0 ? 7 : daysUntilMonday;
+    return DateTime(local.year, local.month, local.day + offset, 9);
+  }
+
+  static final _inlineTagPattern = RegExp(
+    r'(?:^|\s)#([\p{L}\p{N}_\-]{1,24})',
+    unicode: true,
+  );
+  static final _digitsOnlyPattern = RegExp(r'^\d+$');
+
+  /// Extracts up to [maxTags] deduplicated inline `#tag` tokens preceded by
+  /// start-of-string or whitespace. Skips pure numeric markers (e.g. `#123`)
+  /// and URL fragments without touching the original text.
+  static List<String> extractTags(String text, {int maxTags = 5}) {
+    if (text.isEmpty || !text.contains('#') || maxTags <= 0) {
+      return const [];
+    }
+    final seen = <String>{};
+    final tags = <String>[];
+    final sample = text.length > maxParseLength
+        ? text.substring(0, maxParseLength)
+        : text;
+    for (final match in _inlineTagPattern.allMatches(sample)) {
+      final raw = match.group(1);
+      if (raw == null) continue;
+      final cleaned = raw.replaceAll(RegExp(r'^[-_]+|[-_]+$'), '');
+      if (cleaned.isEmpty || _digitsOnlyPattern.hasMatch(cleaned)) continue;
+      final lower = cleaned.toLowerCase();
+      if (seen.add(lower)) {
+        tags.add(cleaned);
+        if (tags.length >= maxTags) break;
+      }
+    }
+    return tags;
+  }
 }

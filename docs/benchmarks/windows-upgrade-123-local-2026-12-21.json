@@ -1,0 +1,93 @@
+{
+  "timestamp_utc": "2026-12-21T06:10:35.670656+00:00",
+  "version": "1.8.30+123",
+  "previous_version": "1.8.29+122",
+  "mode": "running-overlay",
+  "package_origin": "local Windows build 123 from working tree",
+  "launched_previous_for_test": false,
+  "running_at_install_pid": 25260,
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "pre_upgrade_backup_verified": true,
+  "before_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "journal_header": [
+      1,
+      1
+    ],
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "installer_exit": 0,
+  "graceful_release_logged": true,
+  "previous_pid_exited": true,
+  "matching_files": 27,
+  "installed_product_version": "1.8.30+123",
+  "after_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "journal_header": [
+      1,
+      1
+    ],
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "ordinary_start_menu_launch": true,
+  "new_window": {
+    "Id": 4556,
+    "SessionId": 1,
+    "Title": "DontForget"
+  },
+  "after_reopen": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "journal_header": [
+      1,
+      1
+    ],
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "base_revision": "2a1bc170e8584b50713dc08223665f26d890c14b",
+  "artifacts": [
+    {
+      "file": "DontForget_Setup_v1.8.30.exe",
+      "bytes": 13528414,
+      "sha256": "41561da5a8e180c9951bfd7312b4b5eee37a815e627fab0cf7fc71b5340c3553"
+    },
+    {
+      "file": "DontForget_Windows_Portable_v1.8.30.zip",
+      "bytes": 15907475,
+      "sha256": "288afaf9806bf787da7fd3f3b8b5080cb2fe5dc50ba11efd70f74a4009c19515"
+    }
+  ]
+}

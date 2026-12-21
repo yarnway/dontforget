@@ -549,6 +549,18 @@ class HomeController extends _HomeControllerBase
         ? null
         : _ref.read(remindersByIdProvider)[captureId];
     if (existing != null) return existing.sourceText == text;
+    final extractedTags = QuickReminderParser.extractTags(trimmed);
+    final baseDetails = extractedTags.isEmpty
+        ? const TaskDetails()
+        : TaskDetails(tags: extractedTags);
+    final detailsJson = reminderTime == null && time != null
+        ? ScheduledTaskReminder.withLead(
+            baseDetails,
+            ScheduledTaskReminder.defaultLeadMinutes,
+          ).encode()
+        : extractedTags.isNotEmpty
+        ? baseDetails.encode()
+        : null;
     final local = Reminder(
       id: captureId ?? const Uuid().v4(),
       createdAt: now,
@@ -561,12 +573,7 @@ class HomeController extends _HomeControllerBase
           ? ReminderTimeOrigin.unknown
           : ReminderTimeOrigin.manual,
       eventTime: event,
-      detailsJson: reminderTime == null && time != null
-          ? ScheduledTaskReminder.withLead(
-              const TaskDetails(),
-              ScheduledTaskReminder.defaultLeadMinutes,
-            ).encode()
-          : null,
+      detailsJson: detailsJson,
       capturePending: settings.hasConfiguredExtraction && !memoOnly,
       isRecurring: localRule != null && parsed != null,
       recurrenceRule: parsed == null ? 'none' : localRule ?? 'none',

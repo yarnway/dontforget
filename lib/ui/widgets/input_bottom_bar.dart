@@ -248,6 +248,9 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
     final displayedTime = _memoOnly
         ? null
         : (_quickTime ?? _cachedParsedTime(_textController.text));
+    final detectedTags = _textController.text.contains('#')
+        ? QuickReminderParser.extractTags(_textController.text)
+        : const <String>[];
     final idleVoiceTarget =
         (voiceMode || (_textController.text.isEmpty && !_focusNode.hasFocus)) &&
         !_isTranscribing;
@@ -327,7 +330,8 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
             textScaler: MediaQuery.textScalerOf(context),
             direction: Directionality.of(context),
             locale: Localizations.maybeLocaleOf(context),
-            showSummary: displayedTime != null || _memoOnly,
+            showSummary:
+                displayedTime != null || _memoOnly || detectedTags.isNotEmpty,
           )
         : null;
     final inputHint = l10n.get(
@@ -359,11 +363,18 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
             : null,
       ),
       onSelected: (value) {
+        final now = DateTime.now();
         switch (value) {
+          case 'in30m':
+            _selectTime(now.add(const Duration(minutes: 30)));
+          case 'in1h':
+            _selectTime(now.add(const Duration(hours: 1)));
           case 'evening':
-            _selectTime(QuickReminderParser.tonight(DateTime.now()));
+            _selectTime(QuickReminderParser.tonight(now));
           case 'morning':
-            _selectTime(QuickReminderParser.tomorrowMorning(DateTime.now()));
+            _selectTime(QuickReminderParser.tomorrowMorning(now));
+          case 'nextMonday':
+            _selectTime(QuickReminderParser.nextMondayMorning(now));
           case 'custom':
             _pickQuickTime();
           case 'memo':
@@ -374,8 +385,11 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
       },
       itemBuilder: (_) => [
         for (final entry in const {
+          'in30m': 'quickIn30m',
+          'in1h': 'quickIn1h',
           'evening': 'quickEvening',
           'morning': 'quickMorning',
+          'nextMonday': 'quickNextMonday',
           'custom': 'quickChoose',
           'memo': 'memoOnly',
           'reset': 'quickReset',
@@ -917,6 +931,23 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
                         ),
                       ),
                     ),
+                  if (detectedTags.isNotEmpty)
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: Text(
+                          detectedTags.map((t) => '#$t').join(' '),
+                          key: const ValueKey('composer-tag-preview'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                color: colors.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -1011,11 +1042,15 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      _memoOnly
-                          ? l10n.get('memoOnly')
-                          : displayedTime != null
-                          ? '${l10n.get('reminderTimeShort')}: ${formatLocalDateTime(displayedTime)}'
-                          : l10n.get('captureNoTime'),
+                      [
+                        _memoOnly
+                            ? l10n.get('memoOnly')
+                            : displayedTime != null
+                            ? '${l10n.get('reminderTimeShort')}: ${formatLocalDateTime(displayedTime)}'
+                            : l10n.get('captureNoTime'),
+                        if (detectedTags.isNotEmpty)
+                          detectedTags.map((t) => '#$t').join(' '),
+                      ].join(' · '),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: colors.onSurfaceVariant,
