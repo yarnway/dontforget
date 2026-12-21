@@ -2,7 +2,17 @@
 
 ## 当前执行顺序（2026-12-21）
 
-### 12 月 21 日 · 阶段 47／48 · 本地候选 1.8.29+122（通知总开关、移除通知自检与提示文案精简）
+### 12 月 21 日 · 阶段 50 · [v1.8.29（build 122）](https://github.com/yarnway/dontforget/releases/tag/v1.8.29) 已正式发布并设为 Latest
+
+- **源码**　主线提交 `18385e3`。[发行说明](Release_Notes_v1.8.29.md) · 已刷新 [README.md](../README.md) 下载链接。完成系统通知总开关（默认开启、一键开关、持久化至 `device-notification-policy.json` `'off'`/`'always'`）、移除「通知与提醒」页「通知自检」面板、折叠「更多状态」及精简中／英／日三语文案。
+- **自动化**　[主线 CI 50721844724](https://github.com/yarnway/dontforget/actions/runs/50721844724) 7/7 全部一次通过（Ubuntu/Windows 质量检查 + 五平台构建）；[制品核验](benchmarks/github-candidate-122-2026-12-21.json)。`aapt2` 确认两份 Android APK 均保留 `drawable/ic_stat_dontforget`（`0x7f06001e`）。
+- **安装包**　[发布工作流 50725484013](https://github.com/yarnway/dontforget/actions/runs/50725484013) 成功。全部 20 个附件（四平台七包 + 清单／报告／`SHA256SUMS.txt`／`release-provenance.json`）已独立下载核对标签、正文、来源、大小与 SHA-256。[发布读回](benchmarks/github-release-v1.8.29-2026-12-21.json)
+- **实机（仅 Windows 与 Android，iPhone／macOS 按用户要求不做实机测试）**
+  - **Windows**：本地 `121 → 122`（`PID 28844 → 29112`，[本地覆盖](benchmarks/windows-upgrade-122-local-2026-12-21.json)）、可见运行态 `122 → CI 122`（`PID 29112 → 12992`，[CI 覆盖](benchmarks/windows-upgrade-122-ci-2026-12-21.json)）及可见运行态 `CI 122 → 公开正式包 122`（`PID 12992 → 25260`，[正式包覆盖](benchmarks/windows-upgrade-122-release-2026-12-21.json)）均零强杀优雅退出并校验 `27/27` 载荷、`schema 17`、`[1, 1]`、`34/10/1` 业务记录、10 份外置录音及 1 份 DPAPI 凭据 100% 一致。
+  - **Pixel 8 Pro**：同签名覆盖 `1.8.28 (121) → CI 1.8.29 (122)`（APK 摘要 `9cf48cb8...`，冷重开 `273 ms`，0 运行报错）。真机确认「通知自检」已移除、「更多状态」默认折叠、关于页显示 `当前版本 1.8.29 (122)`、开关一键关闭后显示「已关闭」与简洁静音提示且设置列表切为「已关闭」、再次点击开关滑块 `(868, 356)` 恢复「已允许 / 已开启，按时推送提醒」且设置列表切回「已开启」。前后已导出 `DFBK2` 加密备份（头信息与附件数 `8` 一致；注：辅助脚本笔误导致首次编译未通过且 `finally` 已自动销毁临时口令，前后明文逐行比对未执行，已在回执如实标注）。[Pixel 122 回执](benchmarks/pixel-upgrade-122-ci-2026-12-21.json)
+- **后续可选打磨（非阻塞）**　① 关闭态下 Android TalkBack 将外层说明文字并入了 `Switch` 语义节点（可在后续版本给 `Switch.adaptive` 的 `Semantics` 增补 `container: true` 拆分独立焦点）。② 阶段 49：按需在 Windows 与 Pixel 8 Pro 间复验系统分享草稿与局域网同步；如有需要可补做一次带保留口令的 Pixel `DFBK2` 前后明文逐行比对。
+
+### 12 月 21 日 · 前序记录 · 本地候选 1.8.29+122（通知总开关、移除通知自检与提示文案精简）
 
 - **源码**　基于 `05484b7` 迭代至 `1.8.29+122`（保持 SQLite schema 17、回滚日志 `[1, 1]`、`pubspec.lock` 与凭据格式不变）：
   - **一键开启／关闭系统通知（默认开启）：** [device_window_preferences_store.dart](../lib/services/device_window_preferences_store.dart) 兼容扩展 `device-notification-policy.json` 支持 `'off'`；[notification_service.dart](../lib/services/notification_service.dart) 新增 `NotificationDeliveryScope.off`（关闭时取消后台原生调度并静音 Windows 桌面弹窗）；[notification_permission_policy_provider.dart](../lib/providers/notification_permission_policy_provider.dart) 新增 `userEnabled`（默认 `true`）与 `setEnabled(bool)`（开启时自动请求系统权限并在需要时跳转系统设置，关闭时零打扰且持久化至本地策略文件）。
