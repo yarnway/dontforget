@@ -1,0 +1,136 @@
+{
+  "source": "8848cd9af7f0039cf9632d47394e026f979ee1e8",
+  "version": "1.8.30+123",
+  "ci_run": 50740872728,
+  "run_attempt": 1,
+  "ci_url": "https://github.com/yarnway/dontforget/actions/runs/50740872728",
+  "jobs": [
+    {
+      "name": "Windows analyze and test",
+      "conclusion": "success"
+    },
+    {
+      "name": "Analyze and test",
+      "conclusion": "success"
+    },
+    {
+      "name": "Build windows candidate",
+      "conclusion": "success"
+    },
+    {
+      "name": "Build android candidate",
+      "conclusion": "success"
+    },
+    {
+      "name": "Build ios candidate",
+      "conclusion": "success"
+    },
+    {
+      "name": "Build macos candidate",
+      "conclusion": "success"
+    },
+    {
+      "name": "Build linux candidate",
+      "conclusion": "success"
+    },
+    {
+      "name": "Verify tag packages without publishing",
+      "conclusion": "skipped"
+    }
+  ],
+  "artifacts": [
+    {
+      "platform": "windows",
+      "run_id": 50740872728,
+      "archive_id": 17413980592,
+      "archive_digest": "sha256:eeedc1aef0414736c39dc79f9d6c7e82b1949dd65d4d3011b59b3d7cbf34ca0b",
+      "verified_packages": 2,
+      "files": [
+        {
+          "file": "DontForget_Setup_v1.8.30.exe",
+          "bytes": 13500593,
+          "sha256": "f9213b07448c47cf442e91407a4a144030de7b288ee213d478a477d2bbdd7c1a"
+        },
+        {
+          "file": "DontForget_Windows_Portable_v1.8.30.zip",
+          "bytes": 15875556,
+          "sha256": "04a11945733c2eada24f0c292e821c6d4ea23796516a6f4887694895e09638ce"
+        }
+      ]
+    },
+    {
+      "platform": "android",
+      "run_id": 50740872728,
+      "archive_id": 17413991172,
+      "archive_digest": "sha256:a489b04b112cc955b8f95694a70eee19ab8135450612da177f1975fae3d2f0fb",
+      "verified_packages": 3,
+      "files": [
+        {
+          "file": "DontForget_Android_v1.8.30.apk",
+          "bytes": 29541374,
+          "sha256": "846a796e731269a8270c314643aabf2789c4f0524edbbdfcef8b348d269c0a51"
+        },
+        {
+          "file": "DontForget_Android_v1.8.30.aab",
+          "bytes": 63278643,
+          "sha256": "a15245d35b29efc4cd1d9618b96ee70515638bab211e47cf6876e279fccb0de8"
+        },
+        {
+          "file": "DontForget_Android_arm64_v1.8.30.apk",
+          "bytes": 10664015,
+          "sha256": "ecf934f8647dc22bfa9a07773b97845560bb41140604edcd2e71402fdb51d661"
+        }
+      ]
+    },
+    {
+      "platform": "linux",
+      "run_id": 50740872728,
+      "archive_id": 17413691495,
+      "archive_digest": "sha256:234d1e2e6faae7008760aed6682a2f86e57723e13dc9c50459b202bd1668ceb4",
+      "verified_packages": 1,
+      "files": [
+        {
+          "file": "DontForget_Linux_x64_v1.8.30.tar.gz",
+          "bytes": 12796824,
+          "sha256": "5fd186105738c789559fcc2be941c332604dbc503da27ea013e22a2c2a64f308"
+        }
+      ]
+    },
+    {
+      "platform": "ios",
+      "run_id": 50740872728,
+      "archive_id": 17413710963,
+      "archive_digest": "sha256:4341cf7158fd7973debb37430221e339a8fc4a2a1b243acdba3006b043b8d116",
+      "verified_packages": 1,
+      "files": [
+        {
+          "file": "DontForget_iOS_unsigned_v1.8.30.ipa",
+          "bytes": 11025806,
+          "sha256": "55e585a3981d4dd705b0cf9f16e5c3e9467b8ccc88f832bfc551f3aa0ced2069"
+        }
+      ]
+    },
+    {
+      "platform": "macos",
+      "run_id": 50740872728,
+      "archive_id": 17413449484,
+      "archive_digest": "sha256:73e310120f0bc11cde8e8f17286020de067a8814a3ca1fea4eafe988abe6bcdd",
+      "verified_packages": 1,
+      "files": [
+        {
+          "file": "DontForget_macOS_unnotarized_v1.8.30.zip",
+          "bytes": 25640091,
+          "sha256": "bdeb8df83a4ca91a4be95118e951434b195798fc8c3baa3eaeac75946086f88b"
+        }
+      ]
+    }
+  ],
+  "desktop_reports": [
+    "windows-startup.json",
+    "linux-startup.json",
+    "windows-installation.json"
+  ],
+  "android_certificate_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1",
+  "android_signatures_verified": true,
+  "ios_unsigned_identity_verified": true
+}

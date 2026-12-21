@@ -2,6 +2,16 @@
 
 ## 当前执行顺序（2026-12-21）
 
+### 12 月 21 日 · 阶段 51 · [v1.8.30（build 123）](https://github.com/yarnway/dontforget/releases/tag/v1.8.30) 已正式发布并设为 Latest
+
+- **源码**　主线提交 `8848cd9`（含先前文档提交 `2a1bc17`）。[发行说明](Release_Notes_v1.8.30.md) · 已刷新 [README.md](../README.md) 下载链接。完成：① 智能 `#标签` 离线提取与实时预览（`QuickReminderParser.extractTags` + `HomeController.processText` 写入 `TaskDetails.tags`、不改动 `sourceText`）；② 任务卡片 `#标签` 一键点击直达 `#标签` 搜索视图；③ 快捷时间菜单新增「30分钟后」「1小时后」「下周一09:00」；④ 今日「已逾期」分组（≥2 项可顺延事项）新增「批量顺延」弹窗（自动跳过用药／出发计划／暂停任务，`Wrap` 适配窄屏大字）；⑤ 逾期与 24h 内到期事项展示动态相对时长／倒计时徽标（`tabularFigures` 防抖）；⑥ 为「系统通知」总开关 `Semantics` 增加 `container: true`，彻底修复 Android TalkBack 节点合并问题。保持 SQLite `schema 17`、回滚日志 `[1, 1]`、`pubspec.lock`、凭据格式不变，中／英／日三语对齐。
+- **自动化**　固定 Flutter `3.44.9` 下 `check_flutter_version.py --strict` 通过，`flutter analyze --no-pub` **0 问题**；Python 门禁（`C:\Python310\python.exe` + `tzdata`）**195 项运行，189 通过、6 跳过、0 失败**；全量 Flutter 回归 **`2,813` 既有 + `9` 新增 = `2,822` 通过、`20` 跳过、`0` 失败**。[主线 CI 50740872728](https://github.com/yarnway/dontforget/actions/runs/50740872728) 7/7 全部一次通过（Ubuntu/Windows 质量检查 + 五平台构建）；[制品核验](benchmarks/github-candidate-123-2026-12-21.json)。`aapt2` 确认两份 Android APK 均保留 `drawable/ic_stat_dontforget`（`0x7f06001e`）。
+- **安装包**　[发布工作流 50745353047](https://github.com/yarnway/dontforget/actions/runs/50745353047) 成功。全部 20 个附件（四平台七包 + 清单／报告／`SHA256SUMS.txt`／`release-provenance.json`）已独立下载核对标签、正文、来源、大小与 SHA-256。[发布读回](benchmarks/github-release-v1.8.30-2026-12-21.json)
+- **实机（仅 Windows 与 Android，iPhone／macOS 按用户要求不做实机测试）**
+  - **Windows**：本地 `122 → 123`（`PID 25260 → 4556`，[本地覆盖](benchmarks/windows-upgrade-123-local-2026-12-21.json)）、可见运行态 `123 → CI 123`（`PID 4556 → 12068`，[CI 覆盖](benchmarks/windows-upgrade-123-ci-2026-12-21.json)）及可见运行态 `CI 123 → 公开正式包 123`（`PID 12068 → 9488`，[正式包覆盖](benchmarks/windows-upgrade-123-release-2026-12-21.json)）均零强杀优雅退出并校验 `27/27` 载荷、`schema 17`、`[1, 1]`、`34/10/1` 业务记录、10 份外置录音及 1 份 DPAPI 凭据 100% 一致。
+  - **Pixel 8 Pro**：同签名覆盖 `1.8.29 (122) → CI 1.8.30 (123)`（APK 摘要 `ecf934f8...`，`logcat` 0 错误）。真机 UI 树确认：关于页显示 `当前版本 1.8.30 (123)`；**系统通知总开关已独立为干净的语义节点**（`Switch [801,302][936,410] '系统通知'`），直接点击该节点完成关闭并恢复开启（`'已允许'` / `'已开启，按时推送提醒'`）；快捷时间菜单 8 项预设全部就绪（含 `30分钟后`、`1小时后`、`下周一09:00`）。**升级前后 `DFBK2` 加密备份已成功解密并完成明文逐行比对**：`schema 17`、30 条提醒、8 条媒体记录、1 条设置、8 份附件二进制摘要全部一致，敏感密钥已排除，临时口令已删除。[Pixel 123 回执](benchmarks/pixel-upgrade-123-ci-2026-12-21.json)
+- **剩余待执行／可选后续事项**　① 阶段 49：按需在 Windows 与 Pixel 8 Pro 间复验系统分享草稿与局域网双向同步。② 可选产品迭代：`v1.8.31` 可评估「今日紧急」与「错过提醒」页的批量顺延入口、移动端输入框 `#tag` 预览独立展示（键盘弹出时亦可感知），以及任务详情页内标签快捷编辑／跳转。③ iPhone 与 macOS 按用户要求不执行实机验收。
+
 ### 12 月 21 日 · 阶段 50 · [v1.8.29（build 122）](https://github.com/yarnway/dontforget/releases/tag/v1.8.29) 已正式发布并设为 Latest
 
 - **源码**　主线提交 `18385e3`。[发行说明](Release_Notes_v1.8.29.md) · 已刷新 [README.md](../README.md) 下载链接。完成系统通知总开关（默认开启、一键开关、持久化至 `device-notification-policy.json` `'off'`/`'always'`）、移除「通知与提醒」页「通知自检」面板、折叠「更多状态」及精简中／英／日三语文案。

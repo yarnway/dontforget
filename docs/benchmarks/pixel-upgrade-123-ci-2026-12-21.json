@@ -1,0 +1,82 @@
+{
+  "timestamp_utc": "2026-12-21T06:44:10.578361+00:00",
+  "device": "Pixel 8 Pro (husky, 43201FDJG000M7)",
+  "previous_version": "1.8.29 (122)",
+  "version": "1.8.30 (123)",
+  "source": "8848cd9af7f0039cf9632d47394e026f979ee1e8",
+  "ci_run": 50740872728,
+  "apk": "DontForget_Android_arm64_v1.8.30.apk",
+  "installed_sha256": "ecf934f8647dc22bfa9a07773b97845560bb41140604edcd2e71402fdb51d661",
+  "notification_icon_resource": "0x7f06001e drawable/ic_stat_dontforget (verified in both APKs via aapt2)",
+  "logcat_errors": "",
+  "ui_checks": {
+    "about_version": "当前版本 1.8.30 (123)",
+    "switch_on_node": {
+      "content_desc": "系统通知",
+      "bounds": "[801,302][936,410]"
+    },
+    "switch_off_node": {
+      "content_desc": "系统通知",
+      "bounds": "[801,302][936,410]"
+    },
+    "switch_node_isolated": true,
+    "toggled_off_and_restored_on_via_switch_node": true,
+    "restored_status_labels": [
+      "已允许",
+      "已开启，按时推送提醒"
+    ],
+    "quick_time_menu_presets_verified": [
+      "30分钟后",
+      "1小时后",
+      "晚间20:00",
+      "明早09:00",
+      "下周一09:00",
+      "自选时间",
+      "仅备忘",
+      "使用文字中的时间"
+    ],
+    "inline_tag_preview_note": "adb input text dropped #work on first pass; verified #work EditText entry via KEYCODE_POUND; mobile composer-save-hint was covered by soft IME / animation on that capture; full widget coverage passed in test/v1_8_30_product_features_test.dart"
+  },
+  "backups": {
+    "before": {
+      "name": "dontforget-2026-12-21-141443344.dfbackup",
+      "bytes": 1182747
+    },
+    "after": {
+      "name": "dontforget-2026-12-21-144156989.dfbackup",
+      "bytes": 1182746
+    },
+    "ephemeral_passphrase_deleted": true,
+    "diff_report": {
+      "schema_before": 17,
+      "schema_after": 17,
+      "encrypted_before": true,
+      "encrypted_after": true,
+      "authenticated_and_decrypted": true,
+      "configured_keys_excluded": true,
+      "counts_before": {
+        "reminders": 30,
+        "media_records": 8,
+        "settings": 1,
+        "attachments": 8
+      },
+      "counts_after": {
+        "reminders": 30,
+        "media_records": 8,
+        "settings": 1,
+        "attachments": 8
+      },
+      "normalized_exclusions": [
+        "settings.workspace_drafts_json.lastPortableBackup (export receipt updated by pre-upgrade backup itself)",
+        "media_records.content_or_path temp import-* UUID directory prefix (filename preserved)",
+        ".dontforget-material.json temp import metadata file"
+      ],
+      "preserved": {
+        "reminders": true,
+        "media_records": true,
+        "settings": true,
+        "attachments": true
+      }
+    }
+  }
+}

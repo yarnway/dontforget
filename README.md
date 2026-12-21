@@ -4,7 +4,7 @@
 
 本地优先的备忘与任务应用。随时记下想法、待办和关键细节，需要跟进的事设个提醒。
 
-[![最新版本](https://img.shields.io/badge/release-v1.8.29-007F83)](https://github.com/yarnway/dontforget/releases/latest)
+[![最新版本](https://img.shields.io/badge/release-v1.8.30-007F83)](https://github.com/yarnway/dontforget/releases/latest)
 [![Build](https://github.com/yarnway/dontforget/actions/workflows/build_and_release.yml/badge.svg?branch=main)](https://github.com/yarnway/dontforget/actions/workflows/build_and_release.yml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.9-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 
@@ -27,16 +27,16 @@
 
 ## 下载
 
-当前稳定版为 **v1.8.29（build 122）**。[发行说明与校验文件](https://github.com/yarnway/dontforget/releases/tag/v1.8.29)
+当前稳定版为 **v1.8.30（build 123）**。[发行说明与校验文件](https://github.com/yarnway/dontforget/releases/tag/v1.8.30)
 
 | 平台 | 下载 | 运行基线 |
 | :--- | :--- | :--- |
-| Windows x64 | [安装版 EXE](https://github.com/yarnway/dontforget/releases/download/v1.8.29/DontForget_Setup_v1.8.29.exe) · [便携版 ZIP](https://github.com/yarnway/dontforget/releases/download/v1.8.29/DontForget_Windows_Portable_v1.8.29.zip) | Windows 10 / 11 |
-| Android | [ARM64 APK（推荐）](https://github.com/yarnway/dontforget/releases/download/v1.8.29/DontForget_Android_arm64_v1.8.29.apk) · [通用 APK](https://github.com/yarnway/dontforget/releases/download/v1.8.29/DontForget_Android_v1.8.29.apk) | Android 7.0 / API 24 起 |
-| Linux x64 | [TAR.GZ](https://github.com/yarnway/dontforget/releases/download/v1.8.29/DontForget_Linux_x64_v1.8.29.tar.gz) | Ubuntu 24.04 基线 |
-| iOS | [未签名 IPA](https://github.com/yarnway/dontforget/releases/download/v1.8.29/DontForget_iOS_unsigned_v1.8.29.ipa) · [个人重签安装说明](docs/iOS_Sideload_Windows.md) | iOS 15+，需 AltStore 个人重签 |
+| Windows x64 | [安装版 EXE](https://github.com/yarnway/dontforget/releases/download/v1.8.30/DontForget_Setup_v1.8.30.exe) · [便携版 ZIP](https://github.com/yarnway/dontforget/releases/download/v1.8.30/DontForget_Windows_Portable_v1.8.30.zip) | Windows 10 / 11 |
+| Android | [ARM64 APK（推荐）](https://github.com/yarnway/dontforget/releases/download/v1.8.30/DontForget_Android_arm64_v1.8.30.apk) · [通用 APK](https://github.com/yarnway/dontforget/releases/download/v1.8.30/DontForget_Android_v1.8.30.apk) | Android 7.0 / API 24 起 |
+| Linux x64 | [TAR.GZ](https://github.com/yarnway/dontforget/releases/download/v1.8.30/DontForget_Linux_x64_v1.8.30.tar.gz) | Ubuntu 24.04 基线 |
+| iOS | [未签名 IPA](https://github.com/yarnway/dontforget/releases/download/v1.8.30/DontForget_iOS_unsigned_v1.8.30.ipa) · [个人重签安装说明](docs/iOS_Sideload_Windows.md) | iOS 15+，需 AltStore 个人重签 |
 
-大多数 64 位 Android 手机可选 ARM64 APK。其他架构可选通用 APK。Android [AAB](https://github.com/yarnway/dontforget/releases/download/v1.8.29/DontForget_Android_v1.8.29.aab) 用于应用分发。Windows 安装器未做 Authenticode 签名，便携版的数据同样保存在系统应用目录。更换设备时可使用应用内备份迁移。[打包与安装说明](docs/Packaging_and_Deployment.md)
+大多数 64 位 Android 手机可选 ARM64 APK。其他架构可选通用 APK。Android [AAB](https://github.com/yarnway/dontforget/releases/download/v1.8.30/DontForget_Android_v1.8.30.aab) 用于应用分发。Windows 安装器未做 Authenticode 签名，便携版的数据同样保存在系统应用目录。更换设备时可使用应用内备份迁移。[打包与安装说明](docs/Packaging_and_Deployment.md)
 
 ## 功能
 
@@ -93,5 +93,5 @@ python -m unittest discover -s scripts/tests -v
 | 使用 | 开发 | 版本与进度 |
 | :--- | :--- | :--- |
 | [用户指南](docs/User_Guide.md) | [开发指南](docs/Developer_Guide.md) | [变更日志](docs/Changelog.md) |
-| [功能实现索引](docs/Planning_Implementation.md) | [架构设计](docs/Architecture_Design.md) | [v1.8.29 更新说明](docs/Release_Notes_v1.8.29.md) |
+| [功能实现索引](docs/Planning_Implementation.md) | [架构设计](docs/Architecture_Design.md) | [v1.8.30 更新说明](docs/Release_Notes_v1.8.30.md) |
 | [记录与提醒设计](docs/Recording_Reminders_Phases.md) | [打包与部署](docs/Packaging_and_Deployment.md) | [阶段台账](docs/Next_Steps_2026-11-02.md) · [发布策略](docs/Release_Policy.md) |
