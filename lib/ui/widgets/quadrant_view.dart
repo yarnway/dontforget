@@ -20,6 +20,8 @@ class QuadrantView extends ConsumerStatefulWidget {
   final DateTime? referenceNow;
   final TaskSectionData? sections;
   final void Function(String recordId) onPlayMedia;
+  final ValueChanged<String>? onTagTap;
+  final ValueChanged<String>? onProjectTap;
 
   const QuadrantView({
     super.key,
@@ -32,6 +34,8 @@ class QuadrantView extends ConsumerStatefulWidget {
     this.referenceNow,
     this.sections,
     required this.onPlayMedia,
+    this.onTagTap,
+    this.onProjectTap,
   });
 
   @override
@@ -109,6 +113,8 @@ class _QuadrantViewState extends ConsumerState<QuadrantView> {
       referenceNow: widget.referenceNow,
       embeddedInGroup: true,
       showBottomDivider: showBottomDivider,
+      onTagTap: widget.onTagTap,
+      onProjectTap: widget.onProjectTap,
       onPlayMedia: () => _playTaskMedia(task),
     );
     if (!widget.draggable) return card;

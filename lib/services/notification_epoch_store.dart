@@ -5,13 +5,18 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../models/notification_payload.dart';
+import 'storage_directory_lease.dart';
 
 /// Local notification identity, deliberately outside business backup data.
 /// The caller must own the database directory's process lock for every call.
 /// A shared instance serializes callers, including reads racing with rotation.
 final class NotificationEpochStore {
   NotificationEpochStore(Directory directory, {String Function()? newEpoch})
-    : directory = Directory(p.normalize(p.absolute(directory.path))),
+    : directory = Directory(
+        p.normalize(
+          p.absolute(StorageDirectoryLease.normalizeResolvedPath(directory.path)),
+        ),
+      ),
       _newEpoch = newEpoch ?? const Uuid().v4;
 
   static const fileName = 'notification-epoch.json';
@@ -56,9 +61,7 @@ final class NotificationEpochStore {
   File get _file => File(p.join(directory.path, fileName));
 
   Future<void> _requireDirectory() async {
-    if (await FileSystemEntity.type(directory.path, followLinks: false) !=
-            FileSystemEntityType.directory ||
-        await directory.resolveSymbolicLinks() != directory.path) {
+    if (!await StorageDirectoryLease.isCanonicalDirectory(directory)) {
       throw const FormatException('Notification epoch directory is unsafe.');
     }
   }

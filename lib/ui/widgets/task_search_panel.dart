@@ -19,11 +19,17 @@ class TaskSearchPanel extends ConsumerStatefulWidget {
     required this.query,
     required this.onClearQuery,
     required this.onPlayMedia,
+    this.onSelectQuery,
+    this.requestedFilter,
+    this.filterRequestRevision = 0,
   });
 
   final String query;
   final VoidCallback onClearQuery;
   final ValueChanged<String> onPlayMedia;
+  final ValueChanged<String>? onSelectQuery;
+  final TaskSearchFilter? requestedFilter;
+  final int filterRequestRevision;
 
   @override
   ConsumerState<TaskSearchPanel> createState() => _TaskSearchPanelState();
@@ -47,6 +53,9 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
   @override
   void initState() {
     super.initState();
+    if (widget.requestedFilter != null) {
+      _filter = widget.requestedFilter!;
+    }
     WidgetsBinding.instance.addObserver(this);
     if (WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
@@ -57,6 +66,13 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
   @override
   void didUpdateWidget(TaskSearchPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.filterRequestRevision != oldWidget.filterRequestRevision &&
+        widget.requestedFilter != null) {
+      _filter = widget.requestedFilter!;
+      resetCompletedSelection();
+      _scrollToTop();
+      return;
+    }
     if (oldWidget.query != widget.query) {
       resetCompletedSelection();
       _scrollToTop();
@@ -327,6 +343,12 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
                             onToggleSelected: inCompletedMode
                                 ? () => toggleCompletedSelection(task.id)
                                 : null,
+                            onTagTap: widget.onSelectQuery == null
+                                ? null
+                                : (tag) => widget.onSelectQuery!('#$tag'),
+                            onProjectTap: widget.onSelectQuery == null
+                                ? null
+                                : (proj) => widget.onSelectQuery!('@$proj'),
                             onPlayMedia: () {
                               if (task.recordId != null) {
                                 widget.onPlayMedia(task.recordId!);

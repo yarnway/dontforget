@@ -16,11 +16,15 @@ class TaskMetadataEditor extends StatefulWidget {
     required this.onChanged,
     this.enabled = true,
     required this.onValidityChanged,
+    this.suggestedTags = const <String>[],
+    this.suggestedProjects = const <String>[],
   });
   final TaskDetails details;
   final ValueChanged<TaskDetails> onChanged;
   final bool enabled;
   final ValueChanged<bool> onValidityChanged;
+  final List<String> suggestedTags;
+  final List<String> suggestedProjects;
 
   @override
   State<TaskMetadataEditor> createState() => _TaskMetadataEditorState();
@@ -104,6 +108,21 @@ class _TaskMetadataEditorState extends State<TaskMetadataEditor> {
     final colors = theme.colorScheme;
     final checklist = widget.details.checklist;
     final doneCount = checklist.where((e) => e.done).length;
+    final existingTagsLower = {
+      for (final tag in widget.details.tags) tag.toLowerCase(),
+    };
+    final availableTags = [
+      for (final tag in widget.suggestedTags)
+        if (tag.trim().isNotEmpty &&
+            !existingTagsLower.contains(tag.toLowerCase()))
+          tag,
+    ];
+    final currentProjectLower = widget.details.project.trim().toLowerCase();
+    final availableProjects = [
+      for (final proj in widget.suggestedProjects)
+        if (proj.trim().isNotEmpty && proj.toLowerCase() != currentProjectLower)
+          proj,
+    ];
     return Column(
       key: const ValueKey('detail-task-metadata'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -117,6 +136,40 @@ class _TaskMetadataEditorState extends State<TaskMetadataEditor> {
           decoration: InputDecoration(labelText: l10n.get('taskProject')),
           onChanged: (value) => _patch({'project': value}),
         ),
+        if (widget.enabled && availableProjects.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                '${l10n.get('frequentProjectsHint')}:',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              for (final proj in availableProjects.take(5))
+                ActionChip(
+                  key: ValueKey('suggest-project-$proj'),
+                  visualDensity: VisualDensity.compact,
+                  avatar: Icon(
+                    Icons.folder_outlined,
+                    size: 14,
+                    color: colors.primary,
+                  ),
+                  label: Text(proj, style: const TextStyle(fontSize: 12)),
+                  onPressed: () {
+                    _project.value = TextEditingValue(
+                      text: proj,
+                      selection: TextSelection.collapsed(offset: proj.length),
+                    );
+                    _patch({'project': proj});
+                  },
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: 12),
         Text(
           l10n.get('taskTags'),
@@ -164,6 +217,37 @@ class _TaskMetadataEditorState extends State<TaskMetadataEditor> {
             ),
           ),
         ),
+        if (widget.enabled &&
+            widget.details.tags.length < 16 &&
+            availableTags.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                '${l10n.get('frequentTagsHint')}:',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              for (final tag in availableTags.take(8))
+                ActionChip(
+                  key: ValueKey('suggest-tag-$tag'),
+                  visualDensity: VisualDensity.compact,
+                  avatar: Icon(Icons.add, size: 14, color: colors.primary),
+                  label: Text('#$tag', style: const TextStyle(fontSize: 12)),
+                  onPressed: () {
+                    if (widget.details.tags.length >= 16) return;
+                    _patch({
+                      'tags': [...widget.details.tags, tag],
+                    });
+                  },
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: 12),
         Row(
           children: [

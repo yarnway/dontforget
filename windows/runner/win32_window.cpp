@@ -15,6 +15,9 @@ namespace {
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
+#ifndef DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1
+#define DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 19
+#endif
 
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 
@@ -283,7 +286,14 @@ void Win32Window::UpdateTheme(HWND const window) {
 
   if (result == ERROR_SUCCESS) {
     BOOL enable_dark_mode = light_mode == 0;
-    DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE,
-                          &enable_dark_mode, sizeof(enable_dark_mode));
+    HRESULT hr = DwmSetWindowAttribute(
+        window, DWMWA_USE_IMMERSIVE_DARK_MODE,
+        &enable_dark_mode, sizeof(enable_dark_mode));
+    if (FAILED(hr)) {
+      // Windows 10 1809-1909 used attribute 19 prior to 20H1 (build 18985).
+      DwmSetWindowAttribute(
+          window, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1,
+          &enable_dark_mode, sizeof(enable_dark_mode));
+    }
   }
 }

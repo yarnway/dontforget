@@ -280,9 +280,7 @@ class NotificationJournal {
   }
 
   Future<void> _checkDirectory() async {
-    if (await FileSystemEntity.type(directory.path, followLinks: false) !=
-            FileSystemEntityType.directory ||
-        await directory.resolveSymbolicLinks() != directory.path) {
+    if (!await StorageDirectoryLease.isCanonicalDirectory(directory)) {
       throw const FormatException('Unsafe notification journal directory.');
     }
   }

@@ -53,6 +53,7 @@ import '../widgets/agent_goal_panel.dart';
 import '../widgets/study_plan_panel.dart';
 import '../../services/context_trigger_service.dart';
 import '../../services/spaced_repetition_service.dart';
+import '../../services/task_search_index.dart';
 import 'knowledge_graph_screen.dart';
 import 'task_detail_screen.dart';
 import '../../l10n/app_localizations.dart';
@@ -129,6 +130,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final command = ref.read(workspaceToolsCommandProvider);
     if (identical(command.open, _nativeToolsHandler)) command.open = null;
     if (identical(command.search, _nativeSearchHandler)) command.search = null;
+    if (identical(command.searchWithQuery, _nativeSearchQueryHandler)) {
+      command.searchWithQuery = null;
+    }
     if (identical(command.playMedia, _nativeMediaHandler)) {
       command.playMedia = null;
     }
@@ -178,6 +182,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   WorkspaceToolsCommand? _toolsCommand;
   late final bool Function() _nativeToolsHandler = _openNativeTools;
   late final bool Function() _nativeSearchHandler = _openNativeSearch;
+  late final bool Function(String, {String? filterName})
+  _nativeSearchQueryHandler = _openSearchWithQuery;
   late final void Function(String) _nativeMediaHandler = _playMedia;
   bool _openNativeTools() => !_hasComposingText && _openCommandPalette();
   bool _openNativeSearch() => !_hasComposingText && _openSearch();
@@ -267,6 +273,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   String _searchQuery = '';
   String? _pendingSearch;
   Timer? _searchDebounce;
+  TaskSearchFilter? _requestedSearchFilter;
+  int _searchFilterRevision = 0;
   final _noticeClock = ValueNotifier(DateTime.now());
   final _reviewQueue = ReviewQueueCache();
   String? _preferredReviewId;
@@ -288,6 +296,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _toolsCommand = ref.read(workspaceToolsCommandProvider);
     _toolsCommand!.open = _nativeToolsHandler;
     _toolsCommand!.search = _nativeSearchHandler;
+    _toolsCommand!.searchWithQuery = _nativeSearchQueryHandler;
     _toolsCommand!.playMedia = _nativeMediaHandler;
     _runtime.register(this, _quiesce);
     WidgetsBinding.instance.addObserver(this);
@@ -437,6 +446,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
     if (identical(_toolsCommand?.search, _nativeSearchHandler)) {
       _toolsCommand?.search = null;
+    }
+    if (identical(_toolsCommand?.searchWithQuery, _nativeSearchQueryHandler)) {
+      _toolsCommand?.searchWithQuery = null;
     }
     if (identical(_toolsCommand?.playMedia, _nativeMediaHandler)) {
       _toolsCommand?.playMedia = null;
@@ -1139,6 +1151,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   query: _searchQuery,
                                   onClearQuery: _clearSearch,
                                   onPlayMedia: _playMedia,
+                                  onSelectQuery: _openSearchWithQuery,
+                                  requestedFilter: _requestedSearchFilter,
+                                  filterRequestRevision: _searchFilterRevision,
                                 )
                               : _buildWorkspaceOverview(reminders),
                         ),

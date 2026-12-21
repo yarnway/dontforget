@@ -550,15 +550,22 @@ class HomeController extends _HomeControllerBase
         : _ref.read(remindersByIdProvider)[captureId];
     if (existing != null) return existing.sourceText == text;
     final extractedTags = QuickReminderParser.extractTags(trimmed);
-    final baseDetails = extractedTags.isEmpty
-        ? const TaskDetails()
-        : TaskDetails(tags: extractedTags);
+    final extractedProject = QuickReminderParser.extractProject(trimmed);
+    final extractedPriority = QuickReminderParser.extractPriority(trimmed);
+    final hasInlineMetadata =
+        extractedTags.isNotEmpty || extractedProject != null;
+    final baseDetails = hasInlineMetadata
+        ? TaskDetails(
+            project: extractedProject ?? '',
+            tags: extractedTags,
+          )
+        : const TaskDetails();
     final detailsJson = reminderTime == null && time != null
         ? ScheduledTaskReminder.withLead(
             baseDetails,
             ScheduledTaskReminder.defaultLeadMinutes,
           ).encode()
-        : extractedTags.isNotEmpty
+        : hasInlineMetadata
         ? baseDetails.encode()
         : null;
     final local = Reminder(
@@ -567,7 +574,7 @@ class HomeController extends _HomeControllerBase
       taskTitle: String.fromCharCodes(trimmed.runes.take(80)),
       taskSummary: text,
       sourceText: text,
-      quadrantLevel: 2,
+      quadrantLevel: extractedPriority ?? 2,
       triggerTime: time,
       timeOrigin: time == null
           ? ReminderTimeOrigin.unknown

@@ -8,6 +8,7 @@ import '../../services/quick_reminder_parser.dart';
 import '../../services/llm_service.dart';
 import '../../services/local_speech_service.dart';
 import '../formatters/local_date_time.dart';
+import '../theme/app_theme.dart';
 import '../../providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
@@ -248,9 +249,17 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
     final displayedTime = _memoOnly
         ? null
         : (_quickTime ?? _cachedParsedTime(_textController.text));
-    final detectedTags = _textController.text.contains('#')
-        ? QuickReminderParser.extractTags(_textController.text)
+    final rawInputText = _textController.text;
+    final detectedTags = rawInputText.contains('#')
+        ? QuickReminderParser.extractTags(rawInputText)
         : const <String>[];
+    final detectedProject = rawInputText.contains('@')
+        ? QuickReminderParser.extractProject(rawInputText)
+        : null;
+    final detectedPriority =
+        (rawInputText.contains('!') || rawInputText.contains('！'))
+        ? QuickReminderParser.extractPriority(rawInputText)
+        : null;
     final idleVoiceTarget =
         (voiceMode || (_textController.text.isEmpty && !_focusNode.hasFocus)) &&
         !_isTranscribing;
@@ -331,7 +340,11 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
             direction: Directionality.of(context),
             locale: Localizations.maybeLocaleOf(context),
             showSummary:
-                displayedTime != null || _memoOnly || detectedTags.isNotEmpty,
+                displayedTime != null ||
+                _memoOnly ||
+                detectedTags.isNotEmpty ||
+                detectedProject != null ||
+                detectedPriority != null,
           )
         : null;
     final inputHint = l10n.get(
@@ -931,18 +944,31 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
                         ),
                       ),
                     ),
-                  if (detectedTags.isNotEmpty)
+                  if (detectedPriority != null ||
+                      detectedProject != null ||
+                      detectedTags.isNotEmpty)
                     Flexible(
                       child: Padding(
                         padding: const EdgeInsets.only(left: 6),
                         child: Text(
-                          detectedTags.map((t) => '#$t').join(' '),
+                          [
+                            if (detectedPriority != null)
+                              l10n.get('priorityShort$detectedPriority'),
+                            if (detectedProject != null) '@$detectedProject',
+                            if (detectedTags.isNotEmpty)
+                              detectedTags.map((t) => '#$t').join(' '),
+                          ].join(' · '),
                           key: const ValueKey('composer-tag-preview'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(
-                                color: colors.primary,
+                                color: detectedPriority != null
+                                    ? AppTheme.quadrantColor(
+                                        Theme.of(context).brightness,
+                                        detectedPriority,
+                                      )
+                                    : colors.primary,
                                 fontWeight: FontWeight.w600,
                               ),
                         ),
@@ -965,6 +991,13 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final shortViewport = MediaQuery.sizeOf(context).height < 520;
+    final mobileAvailableHeight =
+        MediaQuery.sizeOf(context).height -
+        math.max(
+          MediaQuery.viewInsetsOf(context).bottom,
+          View.of(context).viewInsets.bottom /
+              View.of(context).devicePixelRatio,
+        );
     final composer = SafeArea(
       top: false,
       child: Container(
@@ -1022,8 +1055,9 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
             if (isMobile &&
                 !isRecording &&
                 !voiceMode &&
-                !keyboardVisible &&
-                MediaQuery.sizeOf(context).height >= 600 &&
+                ((!keyboardVisible &&
+                        MediaQuery.sizeOf(context).height >= 600) ||
+                    (keyboardVisible && mobileAvailableHeight >= 340)) &&
                 _textController.text.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -1048,6 +1082,9 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
                             : displayedTime != null
                             ? '${l10n.get('reminderTimeShort')}: ${formatLocalDateTime(displayedTime)}'
                             : l10n.get('captureNoTime'),
+                        if (detectedPriority != null)
+                          l10n.get('priorityShort$detectedPriority'),
+                        if (detectedProject != null) '@$detectedProject',
                         if (detectedTags.isNotEmpty)
                           detectedTags.map((t) => '#$t').join(' '),
                       ].join(' · '),

@@ -568,9 +568,17 @@ extension _HomeScreenTools on _HomeScreenState {
     return true;
   }
 
-  bool _openSearchWithQuery(String query) {
+  bool _openSearchWithQuery(String query, {String? filterName}) {
     final trimmed = query.trim();
-    if (trimmed.isEmpty) return _openSearch();
+    final filter = switch (filterName) {
+      'overdue' => TaskSearchFilter.overdue,
+      'today' => TaskSearchFilter.today,
+      'pending' => TaskSearchFilter.pending,
+      'completed' => TaskSearchFilter.completed,
+      'all' => TaskSearchFilter.all,
+      _ => null,
+    };
+    if (trimmed.isEmpty && filter == null) return _openSearch();
     if (!mounted ||
         !_runtimeActive ||
         _toolBlocked ||
@@ -587,6 +595,8 @@ extension _HomeScreenTools on _HomeScreenState {
       _activeTool = null;
       _isSearchOpen = true;
       _searchQuery = trimmed;
+      _requestedSearchFilter = filter ?? TaskSearchFilter.all;
+      _searchFilterRevision++;
     });
     return true;
   }

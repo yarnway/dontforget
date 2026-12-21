@@ -29,6 +29,7 @@ class TaskWorkspaceOverview extends ConsumerStatefulWidget {
     this.onViewChanged,
     this.missedReminders,
     this.onTagTap,
+    this.onProjectTap,
   });
   final List<Reminder> reminders;
   final ValueChanged<String> onPlayMedia;
@@ -38,6 +39,7 @@ class TaskWorkspaceOverview extends ConsumerStatefulWidget {
   // Home supplies the same selection used by its missed-reminder banner.
   final List<Reminder>? missedReminders;
   final ValueChanged<String>? onTagTap;
+  final ValueChanged<String>? onProjectTap;
   @override
   ConsumerState<TaskWorkspaceOverview> createState() =>
       _TaskWorkspaceOverviewState();
@@ -230,28 +232,65 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
 
   bool _bulkPostponing = false;
 
-  List<Reminder> _eligibleOverdueInSection(List<Object> rows, DateTime now) {
+  static bool _isEligibleOverdueTask(Reminder row, DateTime now) =>
+      !row.isCompleted &&
+      !row.details.paused &&
+      row.triggerTime != null &&
+      row.triggerTime!.isBefore(now) &&
+      row.details.kind != 'medication' &&
+      !(row.details.kind == 'departure' && row.details.planId != null);
+
+  List<Reminder> _eligibleOverdueInList(
+    Iterable<Reminder> items,
+    DateTime now,
+  ) => [
+    for (final row in items)
+      if (_isEligibleOverdueTask(row, now)) row,
+  ];
+
+  List<Reminder> _eligibleOverdueInSection(
+    List<Object> rows,
+    String sectionKey,
+    DateTime now,
+  ) {
     final result = <Reminder>[];
     var inSection = false;
     for (final row in rows) {
       if (row is ({String key, int count})) {
-        if (row.key == 'todayOverdue') {
+        if (row.key == sectionKey) {
           inSection = true;
           continue;
         }
         if (inSection) break;
       } else if (inSection && row is Reminder) {
-        final canPostpone =
-            !row.isCompleted &&
-            !row.details.paused &&
-            row.triggerTime != null &&
-            row.triggerTime!.isBefore(now) &&
-            row.details.kind != 'medication' &&
-            !(row.details.kind == 'departure' && row.details.planId != null);
-        if (canPostpone) result.add(row);
+        if (_isEligibleOverdueTask(row, now)) result.add(row);
       }
     }
     return result;
+  }
+
+  Future<DateTime?> _pickCustomBulkPostponeTime() async {
+    final now = DateTime.now();
+    final initial = QuickReminderParser.tomorrowMorning(now);
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 5, 12, 31),
+    );
+    if (!mounted || pickedDate == null) return null;
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (!mounted || pickedTime == null) return null;
+    return DateTime(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+      pickedTime.hour,
+      pickedTime.minute,
+    );
   }
 
   Future<void> _bulkPostponeOverdue(List<Reminder> overdueTasks) async {
@@ -259,7 +298,13 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final previewNow = DateTime.now();
-    final options = <(String key, String labelKey, IconData icon, DateTime at)>[
+    final options = <(String key, String labelKey, IconData icon, DateTime? at)>[
+      (
+        'in30m',
+        'quickIn30m',
+        Icons.timelapse_rounded,
+        previewNow.add(const Duration(minutes: 30)),
+      ),
       (
         'in1h',
         'quickIn1h',
@@ -284,6 +329,12 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
         Icons.date_range_outlined,
         QuickReminderParser.nextMondayMorning(previewNow),
       ),
+      (
+        'custom',
+        'quickChoose',
+        Icons.edit_calendar_outlined,
+        null,
+      ),
     ];
     final choice = await showDialog<String>(
       context: context,
@@ -298,17 +349,31 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(opt.$3, size: 18, color: colors.primary),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(opt.$3, size: 18, color: colors.primary),
+                    ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(l10n.get(opt.$2))),
-                    const SizedBox(width: 10),
-                    Text(
-                      formatLocalDateTime(opt.$4),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colors.onSurfaceVariant,
-                        fontFeatures: AppTheme.tabularFigures,
+                    Expanded(
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 2,
+                        children: [
+                          Text(l10n.get(opt.$2)),
+                          if (opt.$4 != null)
+                            Text(
+                              formatLocalDateTime(opt.$4!),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.onSurfaceVariant,
+                                fontFeatures: AppTheme.tabularFigures,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
@@ -319,15 +384,32 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
       ),
     );
     if (!mounted || choice == null) return;
-    final now = DateTime.now();
-    final target = switch (choice) {
-      'in1h' => now.add(const Duration(hours: 1)),
-      'evening' => QuickReminderParser.tonight(now),
-      'morning' => QuickReminderParser.tomorrowMorning(now),
-      'nextMonday' => QuickReminderParser.nextMondayMorning(now),
-      _ => null,
-    };
-    if (target == null || !target.isAfter(now)) return;
+    DateTime? target;
+    if (choice == 'custom') {
+      target = await _pickCustomBulkPostponeTime();
+      if (!mounted || target == null) return;
+    } else {
+      final now = DateTime.now();
+      target = switch (choice) {
+        'in30m' => now.add(const Duration(minutes: 30)),
+        'in1h' => now.add(const Duration(hours: 1)),
+        'evening' => QuickReminderParser.tonight(now),
+        'morning' => QuickReminderParser.tomorrowMorning(now),
+        'nextMonday' => QuickReminderParser.nextMondayMorning(now),
+        _ => null,
+      };
+    }
+    final commitNow = DateTime.now();
+    if (target == null || !target.isAfter(commitNow)) {
+      if (choice == 'custom' && mounted) {
+        InlineFeedback.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.get('chooseFutureTime'))),
+          tone: FeedbackTone.warning,
+        );
+      }
+      return;
+    }
+    final now = commitNow;
     setState(() => _bulkPostponing = true);
     var succeeded = 0;
     var failed = 0;
@@ -500,6 +582,8 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                   ? TaskBoard(
                       reminders: widget.reminders,
                       onPlayMedia: widget.onPlayMedia,
+                      onTagTap: widget.onTagTap,
+                      onProjectTap: widget.onProjectTap,
                     )
                   : Align(
                       alignment: Alignment.topCenter,
@@ -632,6 +716,88 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                 : CustomScrollView(
                                 key: PageStorageKey<String>('workspace-$view'),
                                 slivers: [
+                                  if (view == 'missed' &&
+                                      !_bulkPostponing &&
+                                      _eligibleOverdueInList(
+                                            missedTasks,
+                                            now,
+                                          ).length >=
+                                          2)
+                                    SliverToBoxAdapter(
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          12,
+                                          8,
+                                          12,
+                                          2,
+                                        ),
+                                        child: Wrap(
+                                          spacing: 8,
+                                          runSpacing: 4,
+                                          alignment: WrapAlignment.spaceBetween,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: [
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons
+                                                      .history_toggle_off_rounded,
+                                                  size: 16,
+                                                  color: colors.error,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  '${loc.get('viewMissed')} · $missedCount',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .titleSmall
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        fontFeatures: AppTheme
+                                                            .tabularFigures,
+                                                      ),
+                                                ),
+                                              ],
+                                            ),
+                                            TextButton.icon(
+                                              key: const ValueKey(
+                                                'missed-bulk-postpone',
+                                              ),
+                                              style: TextButton.styleFrom(
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 4,
+                                                    ),
+                                                minimumSize: const Size(0, 32),
+                                                tapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
+                                              ),
+                                              onPressed: () =>
+                                                  _bulkPostponeOverdue(
+                                                    _eligibleOverdueInList(
+                                                      missedTasks,
+                                                      now,
+                                                    ),
+                                                  ),
+                                              icon: const Icon(
+                                                Icons.snooze_outlined,
+                                                size: 16,
+                                              ),
+                                              label: Text(
+                                                loc.get('bulkPostpone'),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   if (view != 'completed' && rows.isNotEmpty)
                                     SliverPadding(
                                       padding: EdgeInsets.fromLTRB(
@@ -781,16 +947,33 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                     colors.primary,
                                                   ),
                                                 };
+                                            final supportsBulkPostpone =
+                                                row.key == 'todayOverdue' ||
+                                                row.key == 'todayUrgent' ||
+                                                row.key == 'todayPinned';
                                             final eligibleOverdue =
-                                                row.key == 'todayOverdue' &&
+                                                supportsBulkPostpone &&
                                                     !_bulkPostponing
                                                 ? _eligibleOverdueInSection(
                                                     rows,
+                                                    row.key,
                                                     now,
                                                   )
                                                 : const <Reminder>[];
                                             final showBulkPostpone =
                                                 eligibleOverdue.length >= 2;
+                                            final bulkButtonKey = switch (row
+                                                .key) {
+                                              'todayUrgent' => const ValueKey(
+                                                'urgent-bulk-postpone',
+                                              ),
+                                              'todayPinned' => const ValueKey(
+                                                'pinned-bulk-postpone',
+                                              ),
+                                              _ => const ValueKey(
+                                                'overdue-bulk-postpone',
+                                              ),
+                                            };
                                             final headerTitle = Row(
                                               mainAxisSize: showBulkPostpone
                                                   ? MainAxisSize.min
@@ -897,9 +1080,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                         children: [
                                                           headerTitle,
                                                           TextButton.icon(
-                                                            key: const ValueKey(
-                                                              'overdue-bulk-postpone',
-                                                            ),
+                                                            key: bulkButtonKey,
                                                             style: TextButton.styleFrom(
                                                               visualDensity:
                                                                   VisualDensity
@@ -970,6 +1151,8 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                             referenceNow: now,
                                                             onTagTap:
                                                                 widget.onTagTap,
+                                                            onProjectTap: widget
+                                                                .onProjectTap,
                                                             onPlayMedia: () {
                                                               final id = row
                                                                   .tasks[col]
@@ -994,6 +1177,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                             task: task,
                                             referenceNow: now,
                                             onTagTap: widget.onTagTap,
+                                            onProjectTap: widget.onProjectTap,
                                             onPlayMedia: () {
                                               if (task.recordId != null) {
                                                 widget.onPlayMedia(
@@ -1193,6 +1377,8 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                               key: ValueKey(task.id),
                                               task: task,
                                               referenceNow: now,
+                                              onTagTap: widget.onTagTap,
+                                              onProjectTap: widget.onProjectTap,
                                               selectionMode:
                                                   selectingCompleted,
                                               selected: selectedCompletedIds

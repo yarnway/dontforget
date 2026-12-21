@@ -91,7 +91,25 @@ class TaskSearchIndex {
     return normalized.isEmpty ? const [] : normalized.split(_whitespace);
   }
 
+  static int? _priorityQuadrantForTerm(String term) {
+    if (term.length == 2 && (term[0] == '!' || term[0] == '！')) {
+      final level = term.codeUnitAt(1) - 0x30;
+      if (level >= 1 && level <= 4) return level;
+    }
+    return null;
+  }
+
   static bool _fieldMatchesTerm(_Field field, String term) {
+    if (term.length > 1 && term.startsWith('@')) {
+      if (field.kind == TaskSearchField.project) {
+        return field.text.contains(term.substring(1));
+      }
+      final idx = field.text.indexOf(term);
+      if (idx == -1) return false;
+      if (idx == 0) return true;
+      final prev = field.text[idx - 1];
+      return _whitespace.hasMatch(prev);
+    }
     if (field.text.contains(term)) return true;
     if (field.kind == TaskSearchField.tag &&
         term.length > 1 &&
@@ -99,6 +117,12 @@ class TaskSearchIndex {
       return field.text.contains(term.substring(1));
     }
     return false;
+  }
+
+  static bool _entryMatchesTerm(_Entry entry, String term) {
+    final priority = _priorityQuadrantForTerm(term);
+    if (priority != null) return entry.task.quadrantLevel == priority;
+    return entry.fields.any((field) => _fieldMatchesTerm(field, term));
   }
 
   /// Explain a visible result without copying original notes into the list.
@@ -109,6 +133,7 @@ class TaskSearchIndex {
     if (entry == null) return null;
     final extra = <TaskSearchField>{};
     for (final term in terms) {
+      if (_priorityQuadrantForTerm(term) != null) continue;
       for (final field in entry.fields) {
         if (!_fieldMatchesTerm(field, term)) continue;
         if (field.kind != TaskSearchField.title &&
@@ -177,10 +202,7 @@ class TaskSearchIndex {
     var completedCount = 0;
     for (final entry in _entries) {
       if (terms.isNotEmpty &&
-          !terms.every(
-            (term) =>
-                entry.fields.any((field) => _fieldMatchesTerm(field, term)),
-          )) {
+          !terms.every((term) => _entryMatchesTerm(entry, term))) {
         continue;
       }
       final task = entry.task;

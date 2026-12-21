@@ -245,6 +245,7 @@ extension _HomeScreenNotices on _HomeScreenState {
             onPlayMedia: _playMedia,
             onOpenLearning: () => _selectTool(_WorkspaceTool.learning),
             onTagTap: (tag) => _openSearchWithQuery('#$tag'),
+            onProjectTap: (proj) => _openSearchWithQuery('@$proj'),
           );
         }
         return overview!;

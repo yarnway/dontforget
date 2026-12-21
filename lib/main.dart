@@ -7,7 +7,9 @@ import 'package:window_manager/window_manager.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 import 'data/database_helper.dart';
+import 'data/database_location_migrator.dart';
 import 'models/reminder.dart';
+import 'services/recovery/database_recovery.dart';
 import 'services/recovery/storage_bootstrap.dart';
 import 'ui/screens/storage_unavailable_screen.dart';
 import 'app.dart';
@@ -16,41 +18,117 @@ import 'services/desktop_window_service.dart';
 import 'services/text_bounds.dart';
 import 'services/windows_protocol_service.dart';
 
+/// Maps a startup storage failure to a stable, non-sensitive diagnostic code
+/// that never exposes file paths, SQL statements, task content, or credentials.
+@visibleForTesting
+String classifyStorageBootstrapError(Object error) {
+  if (error is DatabaseAccessException) {
+    if (error.code == DatabaseAccessError.ownedByAnotherProcess) {
+      return 'OWNED_BY_ANOTHER_PROCESS';
+    }
+    if (error is DatabaseRecoveryRequiredException ||
+        error.code == DatabaseAccessError.recoveryRequired) {
+      return 'RECOVERY_REQUIRED';
+    }
+    return 'DB_ACCESS_${error.code.name.toUpperCase()}';
+  }
+  if (error is DatabaseRecoveryException) {
+    return 'RECOVERY_${error.outcome.name.toUpperCase()}';
+  }
+  if (error is DatabaseLocationMigrationException) {
+    return 'LOCATION_MIGRATION_BLOCKED';
+  }
+  if (error is FileSystemException) {
+    final osCode = error.osError?.errorCode;
+    return osCode != null ? 'FILESYSTEM_OS_$osCode' : 'FILESYSTEM_IO';
+  }
+  if (error is ArgumentError) {
+    final msg = '${error.message}'.toLowerCase();
+    if (msg.contains('sqlite3') ||
+        msg.contains('native') ||
+        msg.contains('symbol') ||
+        msg.contains('library')) {
+      return 'SQLITE_FFI_LOAD_ERROR';
+    }
+    return 'INVALID_ARGUMENT';
+  }
+  if (error is FormatException) {
+    return 'STORAGE_FORMAT_ERROR';
+  }
+  if (error is StateError) {
+    return 'SCHEMA_STATE_ERROR';
+  }
+  return 'BOOTSTRAP_FAILURE';
+}
+
+void _writeSanitizedBootstrapFailureLog(
+  String diagnosticCode,
+  Object error,
+  StackTrace? stack,
+) {
+  final osCode = error is FileSystemException ? error.osError?.errorCode : null;
+  final summary =
+      'StorageBootstrap failed: code=$diagnosticCode type=${error.runtimeType}'
+      '${osCode != null ? ' osError=$osCode' : ''}';
+  // Record only the sanitized classification and top call frames (never raw
+  // exception messages, file paths, or row contents).
+  final safeFrames = stack == null
+      ? null
+      : StackTrace.fromString(
+          stack.toString().split('\n').take(10).join('\n'),
+        );
+  _writeCrashLog(summary, safeFrames);
+}
+
 void _writeCrashLog(dynamic error, StackTrace? stack) {
   try {
     debugPrint('DontForget Error: $error\n$stack');
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      String logDir;
+      final candidateDirs = <String>[];
       if (Platform.isWindows) {
         final localAppData =
             Platform.environment['LOCALAPPDATA'] ??
             Platform.environment['APPDATA'] ??
-            Platform.environment['USERPROFILE'] ??
-            '.';
-        logDir = p.join(localAppData, 'DontForget', 'logs');
+            Platform.environment['USERPROFILE'];
+        if (localAppData != null && localAppData.isNotEmpty) {
+          candidateDirs.add(p.join(localAppData, 'DontForget', 'logs'));
+        }
+        try {
+          final exe = Platform.resolvedExecutable;
+          if (exe.isNotEmpty) {
+            candidateDirs.add(
+              p.join(p.dirname(exe), 'portable_data', 'logs'),
+            );
+          }
+        } catch (_) {}
       } else {
-        logDir = p.join(
-          Platform.environment['HOME'] ?? '.',
-          '.dontforget',
-          'logs',
+        candidateDirs.add(
+          p.join(Platform.environment['HOME'] ?? '.', '.dontforget', 'logs'),
         );
       }
-      final dir = Directory(logDir);
-      if (!dir.existsSync()) {
-        dir.createSync(recursive: true);
+      for (final logDir in candidateDirs) {
+        try {
+          final dir = Directory(logDir);
+          if (!dir.existsSync()) {
+            dir.createSync(recursive: true);
+          }
+          final logFile = File(p.join(logDir, 'error_log.txt'));
+          const maxLogBytes = 1024 * 1024;
+          if (logFile.existsSync() && logFile.lengthSync() >= maxLogBytes) {
+            final prev = File(p.join(logDir, 'error_log.txt.prev'));
+            if (prev.existsSync()) prev.deleteSync();
+            logFile.renameSync(prev.path);
+          }
+          final timestamp = DateTime.now().toIso8601String();
+          logFile.writeAsStringSync(
+            '[$timestamp] Error: $error\nStack: $stack\n\n',
+            mode: FileMode.append,
+          );
+          break;
+        } catch (_) {
+          continue;
+        }
       }
-      final logFile = File(p.join(logDir, 'error_log.txt'));
-      const maxLogBytes = 1024 * 1024;
-      if (logFile.existsSync() && logFile.lengthSync() >= maxLogBytes) {
-        final prev = File(p.join(logDir, 'error_log.txt.prev'));
-        if (prev.existsSync()) prev.deleteSync();
-        logFile.renameSync(prev.path);
-      }
-      final timestamp = DateTime.now().toIso8601String();
-      logFile.writeAsStringSync(
-        '[$timestamp] Error: $error\nStack: $stack\n\n',
-        mode: FileMode.append,
-      );
     }
   } catch (_) {}
 }
@@ -216,14 +294,11 @@ void main(List<String> args) async {
       } catch (error, stack) {
         await windowReady;
         StartupTrace.fail('storage');
-        if (kDebugMode) {
-          // Keep record contents and credentials out of startup diagnostics.
-          debugPrint('Storage bootstrap failed: ${error.runtimeType}');
-          if (error is FileSystemException) {
-            debugPrint('Storage filesystem code: ${error.osError?.errorCode}');
-          }
-          debugPrintStack(stackTrace: stack, maxFrames: 12);
-        }
+        final busy =
+            error is DatabaseAccessException &&
+            error.code == DatabaseAccessError.ownedByAnotherProcess;
+        final diagnosticCode = classifyStorageBootstrapError(error);
+        _writeSanitizedBootstrapFailureLog(diagnosticCode, error, stack);
         if (isDesktop) {
           try {
             await DesktopWindowService.showDefaultFallbackWindow();
@@ -231,12 +306,35 @@ void main(List<String> args) async {
             _writeCrashLog('showDefaultFallbackWindow error: $e', st);
           }
         }
+        final helper = DatabaseHelper.instance;
+        final canSwitchPortable =
+            !busy && helper.canOfferWindowsPortableFallback();
         runApp(
           StorageUnavailableScreen(
-            busy:
-                error is DatabaseAccessException &&
-                error.code == DatabaseAccessError.ownedByAnotherProcess,
+            busy: busy,
+            diagnosticCode: diagnosticCode,
             onExit: () => exit(1),
+            onUsePortableDirectory: canSwitchPortable
+                ? () async {
+                    await helper.activateWindowsPortableDirectory();
+                    await StorageBootstrap(helper).prepare();
+                    if (isDesktop) {
+                      try {
+                        await DesktopWindowService.restoreWindow(helper);
+                      } catch (e, st) {
+                        _writeCrashLog('restoreWindow error: $e', st);
+                      }
+                    }
+                    final initialRoute = Platform.isWindows
+                        ? WindowsProtocolService.extractRouteFromArgs(args)
+                        : null;
+                    runApp(
+                      ProviderScope(
+                        child: MyApp(initialProtocolRoute: initialRoute),
+                      ),
+                    );
+                  }
+                : null,
           ),
         );
         return;

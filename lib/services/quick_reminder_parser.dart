@@ -469,6 +469,13 @@ class QuickReminderParser {
     r'(?:^|\s)#([\p{L}\p{N}_\-]{1,24})',
     unicode: true,
   );
+  static final _inlineProjectPattern = RegExp(
+    r'(?:^|\s)@([\p{L}\p{N}_\-]{1,24})',
+    unicode: true,
+  );
+  static final _inlinePriorityPattern = RegExp(
+    r'(?:^|\s)[!！]([1-4])(?=\s|$)',
+  );
   static final _digitsOnlyPattern = RegExp(r'^\d+$');
 
   /// Extracts up to [maxTags] deduplicated inline `#tag` tokens preceded by
@@ -495,5 +502,37 @@ class QuickReminderParser {
       }
     }
     return tags;
+  }
+
+  /// Extracts the first inline `@project` token preceded by start-of-string or
+  /// whitespace. Safely ignores email addresses (`user@domain`) and pure
+  /// numeric tokens (`@123`).
+  static String? extractProject(String text) {
+    if (text.isEmpty || !text.contains('@')) return null;
+    final sample = text.length > maxParseLength
+        ? text.substring(0, maxParseLength)
+        : text;
+    for (final match in _inlineProjectPattern.allMatches(sample)) {
+      final raw = match.group(1);
+      if (raw == null) continue;
+      final cleaned = raw.replaceAll(RegExp(r'^[-_]+|[-_]+$'), '');
+      if (cleaned.isEmpty || _digitsOnlyPattern.hasMatch(cleaned)) continue;
+      return cleaned;
+    }
+    return null;
+  }
+
+  /// Extracts an explicit quadrant priority (`1`–`4`) from standalone `!1`..`!4`
+  /// (or full-width `！1`..`！4`) tokens bounded by whitespace or string ends.
+  static int? extractPriority(String text) {
+    if (text.isEmpty || (!text.contains('!') && !text.contains('！'))) {
+      return null;
+    }
+    final sample = text.length > maxParseLength
+        ? text.substring(0, maxParseLength)
+        : text;
+    final match = _inlinePriorityPattern.firstMatch(sample);
+    if (match == null) return null;
+    return int.tryParse(match.group(1)!);
   }
 }

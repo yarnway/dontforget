@@ -176,6 +176,21 @@ class _TaskReaderState extends ConsumerState<TaskDetailScreen> {
     );
 
     final rule = ContextTriggerRule.tryParse(task.contextTrigger);
+    final searchWithQuery = ref
+        .read(workspaceToolsCommandProvider)
+        .searchWithQuery;
+    final canJumpToSearch =
+        searchWithQuery != null && (Navigator.maybeOf(context)?.canPop() ?? false);
+    void jumpToWorkspaceSearch(String query) {
+      final callback = searchWithQuery;
+      if (callback == null) return;
+      final navigator = Navigator.maybeOf(context);
+      if (navigator == null || !navigator.canPop()) return;
+      navigator.popUntil((route) => route.isFirst);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        callback(query);
+      });
+    }
     final now = DateTime.now();
     final isOverdue =
         !task.isCompleted &&
@@ -466,13 +481,28 @@ class _TaskReaderState extends ConsumerState<TaskDetailScreen> {
                           children: [
                             if (details.project.isNotEmpty)
                               ListTile(
+                                key: const ValueKey('reader-project-tile'),
                                 contentPadding: EdgeInsets.zero,
                                 leading: Icon(
                                   Icons.folder_outlined,
                                   color: colors.primary,
                                 ),
                                 title: Text(loc.get('taskProject')),
-                                subtitle: SelectableText(details.project),
+                                subtitle: canJumpToSearch
+                                    ? Text(details.project)
+                                    : SelectableText(details.project),
+                                trailing: canJumpToSearch
+                                    ? Icon(
+                                        Icons.search_rounded,
+                                        size: 18,
+                                        color: colors.primary,
+                                      )
+                                    : null,
+                                onTap: canJumpToSearch
+                                    ? () => jumpToWorkspaceSearch(
+                                        '@${details.project}',
+                                      )
+                                    : null,
                               ),
                             if (details.tags.isNotEmpty) ...[
                               Text(
@@ -488,7 +518,30 @@ class _TaskReaderState extends ConsumerState<TaskDetailScreen> {
                                 runSpacing: 8,
                                 children: [
                                   for (final tag in details.tags)
-                                    Chip(label: Text(tag)),
+                                    if (canJumpToSearch)
+                                      Semantics(
+                                        button: true,
+                                        label: loc
+                                            .get('filterByTagHint')
+                                            .replaceAll('{tag}', tag),
+                                        child: Tooltip(
+                                          message: loc
+                                              .get('filterByTagHint')
+                                              .replaceAll('{tag}', tag),
+                                          child: InkWell(
+                                            key: ValueKey('reader-tag-$tag'),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                            onTap: () => jumpToWorkspaceSearch(
+                                              '#$tag',
+                                            ),
+                                            child: Chip(label: Text(tag)),
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      Chip(label: Text(tag)),
                                 ],
                               ),
                               if (checklist.isNotEmpty)

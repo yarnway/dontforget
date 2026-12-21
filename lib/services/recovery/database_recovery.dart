@@ -12,6 +12,7 @@ import '../../models/legacy_credentials.dart';
 import '../../models/reminder.dart';
 import '../notification_epoch_store.dart';
 import '../notification_service.dart';
+import '../storage_directory_lease.dart';
 import 'backup_inspector.dart';
 
 enum RecoveryCheckpoint {
@@ -244,7 +245,7 @@ class DatabaseRecovery {
       }
       await operation.create();
       await _requireDirectory(operation);
-      if (await operation.resolveSymbolicLinks() != operation.path) {
+      if (!await StorageDirectoryLease.isCanonicalDirectory(operation)) {
         throw const FormatException();
       }
       final input = File(p.join(operation.path, 'source.backup'));

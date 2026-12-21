@@ -9,11 +9,72 @@
 
 #include <cwchar>
 #include <iostream>
+#include <string>
 
 #include "flutter_window.h"
 #include "utils.h"
 
 namespace {
+
+// Resolves the full executable path without truncating on >260-char folders.
+std::wstring GetExecutablePath() {
+  std::wstring buffer(MAX_PATH, L'\0');
+  while (buffer.size() <= 32768) {
+    ::SetLastError(ERROR_SUCCESS);
+    const DWORD length = ::GetModuleFileNameW(
+        nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+    if (length == 0) {
+      return std::wstring();
+    }
+    if (length < buffer.size() &&
+        ::GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
+      buffer.resize(length);
+      return buffer;
+    }
+    buffer.resize(buffer.size() * 2, L'\0');
+  }
+  return std::wstring();
+}
+
+// Pins the bundle directory and preloads the shipped 64-bit sqlite3.dll by
+// full path before any Win32 window, COM server, or third-party Windows 10 IME
+// hook can inject an incompatible sqlite3.dll under the same module base name.
+void PinBundledNativeLibraries() {
+  const std::wstring exe_path = GetExecutablePath();
+  if (exe_path.empty()) {
+    return;
+  }
+  const size_t slash = exe_path.find_last_of(L"\\/");
+  if (slash == std::wstring::npos) {
+    return;
+  }
+  const std::wstring exe_dir = exe_path.substr(0, slash);
+  ::SetDllDirectoryW(exe_dir.c_str());
+  const std::wstring sqlite_path = exe_dir + L"\\sqlite3.dll";
+  if (::GetFileAttributesW(sqlite_path.c_str()) != INVALID_FILE_ATTRIBUTES) {
+    HMODULE loaded = ::LoadLibraryExW(
+        sqlite_path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+    if (loaded == nullptr) {
+      (void)::LoadLibraryW(sqlite_path.c_str());
+    }
+  }
+}
+
+void SetExplicitAppUserModelIdIfAvailable(const wchar_t* app_id) {
+  using SetAppUserModelIdFn = HRESULT(WINAPI*)(PCWSTR);
+  HMODULE shell32 = ::GetModuleHandleW(L"shell32.dll");
+  if (shell32 == nullptr) {
+    shell32 = ::LoadLibraryW(L"shell32.dll");
+  }
+  if (shell32 == nullptr) {
+    return;
+  }
+  auto fn = reinterpret_cast<SetAppUserModelIdFn>(
+      ::GetProcAddress(shell32, "SetCurrentProcessExplicitAppUserModelID"));
+  if (fn != nullptr) {
+    (void)fn(app_id);
+  }
+}
 
 bool HasValidStdHandle(DWORD std_handle_id) {
   HANDLE handle = ::GetStdHandle(std_handle_id);
@@ -158,10 +219,8 @@ void ActivateExistingWindow(const wchar_t *command_line) {
 // Registers the `dontforget://` custom protocol scheme in HKCU so that toast
 // notification clicks and external links can activate the application.
 void RegisterProtocolHandler() {
-  wchar_t exe_path[MAX_PATH];
-  const DWORD path_len = ::GetModuleFileNameW(nullptr, exe_path, MAX_PATH);
-  if (path_len == 0 || path_len >= MAX_PATH ||
-      ::GetLastError() == ERROR_INSUFFICIENT_BUFFER) {
+  const std::wstring exe_path = GetExecutablePath();
+  if (exe_path.empty()) {
     return;
   }
 
@@ -187,12 +246,11 @@ void RegisterProtocolHandler() {
       hKey, L"shell\\open\\command", 0, nullptr,
       REG_OPTION_NON_VOLATILE, KEY_WRITE, nullptr, &hCmdKey, nullptr);
   if (status == ERROR_SUCCESS) {
-    wchar_t cmd_value[MAX_PATH + 16];
-    swprintf_s(cmd_value, L"\"%s\" \"%%1\"", exe_path);
+    const std::wstring cmd_value = L"\"" + exe_path + L"\" \"%1\"";
     ::RegSetValueExW(
         hCmdKey, nullptr, 0, REG_SZ,
-        reinterpret_cast<const BYTE*>(cmd_value),
-        static_cast<DWORD>((wcslen(cmd_value) + 1) * sizeof(wchar_t)));
+        reinterpret_cast<const BYTE*>(cmd_value.c_str()),
+        static_cast<DWORD>((cmd_value.size() + 1) * sizeof(wchar_t)));
     ::RegCloseKey(hCmdKey);
   }
   ::RegCloseKey(hKey);
@@ -202,6 +260,7 @@ void RegisterProtocolHandler() {
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  PinBundledNativeLibraries();
   ConfigureStandardStreams();
 
   // Initialize COM, so that it is available for use in the library and/or
@@ -211,7 +270,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Give the process the same AppUserModelID the installer writes on its
   // shortcuts, so toasts raised through the Windows toast API are attributed to
   // DontForget instead of being dropped for an unknown application identity.
-  ::SetCurrentProcessExplicitAppUserModelID(L"DontForget");
+  SetExplicitAppUserModelIdIfAvailable(L"DontForget");
 
   const bool is_cli = IsCliInvocation();
   // Ensure protocol handler is registered in HKCU for toast activation & custom URL scheme.

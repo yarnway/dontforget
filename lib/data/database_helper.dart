@@ -84,6 +84,7 @@ class DatabaseHelper {
   static final Map<String, DatabaseHelper> _directoryOwners = {};
   static final Object _operationZoneKey = Object();
   final String? _directory;
+  String? _portableOverrideDirectory;
   final DatabaseFactory? _factory;
   final bool migrateNotificationJournal;
   final CredentialStore credentialStore;
@@ -107,10 +108,112 @@ class DatabaseHelper {
 
   /// Background intent storage is outside business data. Isolated helpers keep
   /// every operational sidecar in their temp directory, never user support.
-  Future<Directory> get notificationActionQueueDirectory async =>
-      _directory == null
-      ? await getApplicationSupportDirectory()
-      : Directory(_directory);
+  Future<Directory> get notificationActionQueueDirectory async {
+    if (_directory != null) return Directory(_directory);
+    final portableRoot = _activeWindowsPortableRoot();
+    if (portableRoot != null) {
+      await portableRoot.create(recursive: true);
+      return portableRoot;
+    }
+    return await getApplicationSupportDirectory();
+  }
+
+  /// True when running on Windows outside protected system/installer folders
+  /// and `<exe_dir>` is writable for an explicit user-selected `portable_data`
+  /// storage directory without modifying `%APPDATA%`.
+  bool canOfferWindowsPortableFallback() {
+    if (!Platform.isWindows || _directory != null) return false;
+    if (_activeWindowsPortableRoot() != null) return false;
+    final exeDir = _windowsExecutableDirectory();
+    if (exeDir == null) return false;
+    final normalized = canonicalize(exeDir);
+    for (final envKey in [
+      'ProgramFiles',
+      'ProgramFiles(x86)',
+      'ProgramW6432',
+      'SystemRoot',
+      'WINDIR',
+    ]) {
+      final value = Platform.environment[envKey];
+      if (value != null && value.isNotEmpty) {
+        final root = canonicalize(value);
+        if (normalized == root || isWithin(root, normalized)) return false;
+      }
+    }
+    final localAppData = Platform.environment['LOCALAPPDATA'];
+    if (localAppData != null && localAppData.isNotEmpty) {
+      final installedRoot = canonicalize(join(localAppData, 'Programs'));
+      if (normalized == installedRoot || isWithin(installedRoot, normalized)) {
+        return false;
+      }
+    }
+    try {
+      final probe = File(
+        join(exeDir, '.dontforget-portable-probe-$pid.tmp'),
+      );
+      probe.writeAsStringSync('ok', flush: true);
+      probe.deleteSync();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Switches this process to `<exe_dir>\portable_data\databases` after an
+  /// explicit user confirmation on [StorageUnavailableScreen], leaving any
+  /// existing `%APPDATA%` recovery or migration files completely untouched.
+  Future<Directory> activateWindowsPortableDirectory() async {
+    if (!Platform.isWindows || _directory != null) {
+      throw UnsupportedError('Portable directory mode is Windows-only.');
+    }
+    final exeDir = _windowsExecutableDirectory();
+    if (exeDir == null) {
+      throw const FileSystemException('Executable directory unavailable');
+    }
+    try {
+      await _closeDatabase();
+    } catch (_) {}
+    try {
+      await _releaseOwnership();
+    } catch (_) {}
+    final portableDatabases = Directory(
+      join(exeDir, 'portable_data', 'databases'),
+    );
+    await portableDatabases.create(recursive: true);
+    _portableOverrideDirectory = portableDatabases.path;
+    _clearBootstrapCache();
+    _accessState = _AccessState.ready;
+    _generation++;
+    return portableDatabases;
+  }
+
+  static String? _windowsExecutableDirectory() {
+    if (!Platform.isWindows) return null;
+    try {
+      final exe = Platform.resolvedExecutable;
+      if (exe.isEmpty) return null;
+      return dirname(exe);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Directory? _activeWindowsPortableRoot() {
+    if (!Platform.isWindows || _directory != null) return null;
+    if (_portableOverrideDirectory != null) {
+      return Directory(dirname(_portableOverrideDirectory!));
+    }
+    final exeDir = _windowsExecutableDirectory();
+    if (exeDir == null) return null;
+    final portableRoot = Directory(join(exeDir, 'portable_data'));
+    if (Platform.environment['DONTFORGET_PORTABLE'] == '1') {
+      return portableRoot;
+    }
+    try {
+      if (portableRoot.existsSync()) return portableRoot;
+    } catch (_) {}
+    return null;
+  }
 
   /// Device geometry is outside the business DB and its backups. Keep each
   /// operation admitted until file I/O finishes, so maintenance and shutdown
@@ -506,9 +609,12 @@ class DatabaseHelper {
   ) {
     Future<T> owned() {
       final directory = _ownedDirectory;
+      final ownerKey = directory == null
+          ? null
+          : (Platform.isWindows ? canonicalize(directory) : directory);
       if (directory == null ||
           _ownershipLock == null ||
-          !identical(_directoryOwners[directory], this)) {
+          !identical(_directoryOwners[ownerKey], this)) {
         throw const DatabaseAccessException(
           DatabaseAccessError.ownedByAnotherProcess,
         );
@@ -561,9 +667,12 @@ class DatabaseHelper {
 
   Future<String> _readOwnedNotificationEpoch() {
     final directory = _ownedDirectory;
+    final ownerKey = directory == null
+        ? null
+        : (Platform.isWindows ? canonicalize(directory) : directory);
     if (directory == null ||
         _ownershipLock == null ||
-        !identical(_directoryOwners[directory], this)) {
+        !identical(_directoryOwners[ownerKey], this)) {
       throw const DatabaseAccessException(
         DatabaseAccessError.ownedByAnotherProcess,
       );
@@ -585,13 +694,16 @@ class DatabaseHelper {
 
   Future<String> _lockDirectory() async {
     final directory = await _getDatabaseDirectory();
-    final canonical = await Directory(directory).resolveSymbolicLinks();
-    if (_directoryOwners.containsKey(canonical)) {
+    final canonical = await StorageDirectoryLease.resolveCanonicalDirectoryPath(
+      Directory(directory),
+    );
+    final ownerKey = Platform.isWindows ? canonicalize(canonical) : canonical;
+    if (_directoryOwners.containsKey(ownerKey)) {
       throw const DatabaseAccessException(
         DatabaseAccessError.ownedByAnotherProcess,
       );
     }
-    _directoryOwners[canonical] = this;
+    _directoryOwners[ownerKey] = this;
     StorageDirectoryLease? handle;
     try {
       handle = await StorageDirectoryLease.acquire(Directory(canonical));
@@ -610,8 +722,8 @@ class DatabaseHelper {
       try {
         await handle?.close();
       } catch (_) {}
-      if (identical(_directoryOwners[canonical], this)) {
-        _directoryOwners.remove(canonical);
+      if (identical(_directoryOwners[ownerKey], this)) {
+        _directoryOwners.remove(ownerKey);
       }
       if (error is DatabaseRecoveryRequiredException) rethrow;
       throw const DatabaseAccessException(
@@ -646,8 +758,13 @@ class DatabaseHelper {
       _deviceWindowPreferences = null;
       _notificationJournal = null;
       _ownedDirectory = null;
-      if (identical(_directoryOwners[directory], this)) {
-        _directoryOwners.remove(directory);
+      if (directory != null) {
+        final ownerKey = Platform.isWindows
+            ? canonicalize(directory)
+            : directory;
+        if (identical(_directoryOwners[ownerKey], this)) {
+          _directoryOwners.remove(ownerKey);
+        }
       }
     }
     if (firstError != null) {
@@ -676,37 +793,130 @@ class DatabaseHelper {
       await Directory(_directory).create(recursive: true);
       return _directory;
     }
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      String? dbDirectory;
-      try {
-        final supportDir = await getApplicationSupportDirectory();
-        final directory = Directory(join(supportDir.path, 'databases'));
-        await directory.create(recursive: true);
-        dbDirectory = directory.path;
-      } catch (_) {
-        if (Platform.isWindows) {
-          final localAppData =
-              Platform.environment['LOCALAPPDATA'] ??
-              Platform.environment['APPDATA'] ??
-              Platform.environment['USERPROFILE'] ??
-              '.';
-          final fallback = Directory(
-            join(localAppData, 'DontForget', 'databases'),
-          );
-          await fallback.create(recursive: true);
-          dbDirectory = fallback.path;
-        }
+    if (Platform.isWindows) {
+      final portableRoot = _activeWindowsPortableRoot();
+      if (portableRoot != null) {
+        final portableDbDir = Directory(join(portableRoot.path, 'databases'));
+        await portableDbDir.create(recursive: true);
+        return portableDbDir.path;
       }
+    }
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      final dbDirectory = Platform.isWindows
+          ? await _resolveWindowsSystemDatabaseDirectory()
+          : await _resolvePosixDesktopDatabaseDirectory();
+      final target = dbDirectory ?? await sqflite.getDatabasesPath();
+      final normalizedTarget = normalize(absolute(target));
+      final candidates = [
+        for (final candidate in DatabaseLocationMigrator.getLegacyCandidates(
+          developmentRoot: _tryCurrentDirectoryPath(),
+        ))
+          if (!equals(normalize(absolute(candidate)), normalizedTarget))
+            candidate,
+      ];
       // Resolve migration and recovery before acquiring the selected store.
       // Keep the old working-directory store last, after installed locations.
       return DatabaseLocationMigrator.resolveAndMigrate(
-        targetDir: dbDirectory ?? await sqflite.getDatabasesPath(),
-        candidateLegacyDirs: DatabaseLocationMigrator.getLegacyCandidates(
-          developmentRoot: Directory.current.path,
-        ),
+        targetDir: target,
+        candidateLegacyDirs: candidates,
       );
     }
     return await sqflite.getDatabasesPath();
+  }
+
+  static String? _tryCurrentDirectoryPath() {
+    try {
+      return Directory.current.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> _resolvePosixDesktopDatabaseDirectory() async {
+    try {
+      final supportDir = await getApplicationSupportDirectory();
+      final directory = Directory(join(supportDir.path, 'databases'));
+      await directory.create(recursive: true);
+      return directory.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Resolves the Windows database directory while defending against:
+  /// 1. `PathProviderWindows` truncating `GetModuleFileName(..., MAX_PATH)` on
+  ///    deep (>260-char) portable extraction directories on Windows 10;
+  /// 2. Inaccessible or read-only corporate/redirected Roaming `AppData` when
+  ///    no existing database or recovery journal is present there yet.
+  Future<String?> _resolveWindowsSystemDatabaseDirectory() async {
+    final candidates = <String>[];
+    try {
+      final supportDir = await getApplicationSupportDirectory();
+      final normalizedSupport = normalize(supportDir.path);
+      final parts = split(normalizedSupport);
+      final hasExpectedIdentity =
+          parts.length >= 2 &&
+          parts[parts.length - 2].toLowerCase() == 'com.yarnway.dontforget' &&
+          parts.last.toLowerCase() == 'dontforget';
+      if (hasExpectedIdentity) {
+        candidates.add(join(normalizedSupport, 'databases'));
+      } else {
+        final appData = Platform.environment['APPDATA'];
+        if (appData != null && appData.isNotEmpty) {
+          candidates.add(
+            join(
+              appData,
+              'com.yarnway.dontforget',
+              'DontForget',
+              'databases',
+            ),
+          );
+        }
+        candidates.add(join(normalizedSupport, 'databases'));
+      }
+    } catch (_) {
+      final appData = Platform.environment['APPDATA'];
+      if (appData != null && appData.isNotEmpty) {
+        candidates.add(
+          join(appData, 'com.yarnway.dontforget', 'DontForget', 'databases'),
+        );
+      }
+    }
+    final localAppData =
+        Platform.environment['LOCALAPPDATA'] ??
+        Platform.environment['USERPROFILE'];
+    if (localAppData != null && localAppData.isNotEmpty) {
+      candidates.add(join(localAppData, 'DontForget', 'databases'));
+    }
+    final exeDir = _windowsExecutableDirectory();
+    if (exeDir != null) {
+      candidates.add(join(exeDir, 'portable_data', 'databases'));
+    }
+
+    for (final candidatePath in candidates) {
+      final dir = Directory(candidatePath);
+      try {
+        if (await dir.exists()) {
+          final hasExistingEntries = await dir
+              .list(followLinks: false)
+              .isEmpty
+              .then((empty) => !empty);
+          if (hasExistingEntries) {
+            // Never skip a directory that already holds data or recovery files.
+            return dir.path;
+          }
+        } else {
+          await dir.create(recursive: true);
+        }
+        final probe = File(join(dir.path, '.dontforget-write-probe-$pid.tmp'));
+        await probe.writeAsString('ok', flush: true);
+        await probe.delete();
+        return dir.path;
+      } catch (_) {
+        continue;
+      }
+    }
+    return null;
   }
 
   void _initializeFactory() {

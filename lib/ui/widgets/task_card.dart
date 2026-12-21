@@ -38,6 +38,7 @@ class TaskCard extends ConsumerStatefulWidget {
   final bool embeddedInGroup;
   final bool showBottomDivider;
   final ValueChanged<String>? onTagTap;
+  final ValueChanged<String>? onProjectTap;
 
   const TaskCard({
     super.key,
@@ -51,6 +52,7 @@ class TaskCard extends ConsumerStatefulWidget {
     this.embeddedInGroup = false,
     this.showBottomDivider = false,
     this.onTagTap,
+    this.onProjectTap,
   });
 
   @override

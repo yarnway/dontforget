@@ -20,5 +20,6 @@ final workspaceToolsCommandProvider = Provider(
 class WorkspaceToolsCommand {
   bool Function()? open;
   bool Function()? search;
+  bool Function(String query, {String? filterName})? searchWithQuery;
   void Function(String recordId)? playMedia;
 }

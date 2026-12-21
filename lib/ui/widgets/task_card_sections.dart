@@ -188,7 +188,21 @@ extension _TaskCardSections on _TaskCardState {
         : colors.onSurfaceVariant;
     return <Widget>[
       if (details.project.isNotEmpty)
-        _badge(details.project, Icons.folder_outlined, colors.onSurfaceVariant),
+        _badge(
+          details.project,
+          Icons.folder_outlined,
+          widget.onProjectTap != null
+              ? colors.primary
+              : colors.onSurfaceVariant,
+          onTap: widget.onProjectTap == null
+              ? null
+              : () => widget.onProjectTap!(details.project),
+          tooltip: widget.onProjectTap == null
+              ? null
+              : l10n
+                    .get('filterByProjectHint')
+                    .replaceAll('{project}', details.project),
+        ),
       for (final tag in details.tags.take(3))
         _badge(
           tag,

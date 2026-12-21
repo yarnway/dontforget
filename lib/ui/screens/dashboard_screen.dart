@@ -119,10 +119,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       child: WorkspacePageFrame(
         baseWidth: 1120,
         maxExpandedWidth: 1760,
-        child: ListView(
+        child: SingleChildScrollView(
           key: const PageStorageKey('dashboard-scroll'),
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-          children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Text(
                 l10n.get('dashboardOverview'),
                 style: theme.textTheme.headlineSmall?.copyWith(
@@ -258,6 +260,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
+                _executionPulseSection(context, stats, l10n),
+                const SizedBox(height: 20),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final categories = _categories(
@@ -299,7 +303,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   },
                 ),
               ],
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -333,6 +338,250 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         title: Text(l10n.get('dashboardTitle')),
       ),
       body: body,
+    );
+  }
+
+  void _drillDownToSearch(
+    BuildContext context, {
+    String query = '',
+    String? filterName,
+  }) {
+    final searchCmd = ref.read(workspaceToolsCommandProvider).searchWithQuery;
+    if (searchCmd == null) return;
+    if (widget.embedded) {
+      searchCmd(query, filterName: filterName);
+      return;
+    }
+    final navigator = Navigator.maybeOf(context);
+    if (navigator != null && navigator.canPop()) {
+      navigator.popUntil((route) => route.isFirst);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        searchCmd(query, filterName: filterName);
+      });
+    }
+  }
+
+  Widget _executionPulseSection(
+    BuildContext context,
+    TaskStatistics stats,
+    AppLocalizations l10n,
+  ) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final canDrillDown =
+        ref.read(workspaceToolsCommandProvider).searchWithQuery != null &&
+        (widget.embedded || (Navigator.maybeOf(context)?.canPop() ?? false));
+
+    Widget pulsePill({
+      required Key key,
+      required IconData icon,
+      required String label,
+      required int count,
+      required Color accent,
+      VoidCallback? onTap,
+    }) {
+      final isDark = theme.brightness == Brightness.dark;
+      final content = Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: isDark ? 0.15 : 0.09),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: accent.withValues(alpha: 0.26)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: accent),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                '$label · $count',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colors.onSurface,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (onTap == null) {
+        return KeyedSubtree(key: key, child: content);
+      }
+      return Semantics(
+        key: key,
+        button: true,
+        label: '$label · $count',
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: content,
+          ),
+        ),
+      );
+    }
+
+    Widget facetChip({
+      required Key key,
+      required String prefix,
+      required String label,
+      required int count,
+      required IconData icon,
+      required String tooltip,
+      VoidCallback? onTap,
+    }) {
+      final text = '$prefix$label · $count';
+      if (onTap == null) {
+        return Chip(
+          key: key,
+          avatar: Icon(icon, size: 15, color: colors.primary),
+          label: Text(
+            text,
+            style: const TextStyle(
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        );
+      }
+      return Tooltip(
+        message: tooltip,
+        child: ActionChip(
+          key: key,
+          avatar: Icon(icon, size: 15, color: colors.primary),
+          label: Text(
+            text,
+            style: const TextStyle(
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          onPressed: onTap,
+        ),
+      );
+    }
+
+    return _section(
+      context,
+      child: Column(
+        key: const ValueKey('dashboard-execution-pulse'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.get('dashboardExecutionPulse'),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              pulsePill(
+                key: const ValueKey('dashboard-pulse-overdue'),
+                icon: Icons.schedule_rounded,
+                label: l10n.get('dashboardOverdueCount'),
+                count: stats.overdue,
+                accent: stats.overdue > 0
+                    ? colors.error
+                    : colors.onSurfaceVariant,
+                onTap: canDrillDown && stats.overdue > 0
+                    ? () => _drillDownToSearch(context, filterName: 'overdue')
+                    : null,
+              ),
+              pulsePill(
+                key: const ValueKey('dashboard-pulse-today'),
+                icon: Icons.wb_sunny_outlined,
+                label: l10n.get('dashboardDueTodayCount'),
+                count: stats.dueToday,
+                accent: colors.primary,
+                onTap: canDrillDown && stats.dueToday > 0
+                    ? () => _drillDownToSearch(context, filterName: 'today')
+                    : null,
+              ),
+              pulsePill(
+                key: const ValueKey('dashboard-pulse-unscheduled'),
+                icon: Icons.notes_outlined,
+                label: l10n.get('dashboardUnscheduledCount'),
+                count: stats.unscheduledPending,
+                accent: colors.tertiary,
+                onTap: canDrillDown && stats.unscheduledPending > 0
+                    ? () => _drillDownToSearch(context, filterName: 'pending')
+                    : null,
+              ),
+            ],
+          ),
+          if (stats.topProjects.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              l10n.get('dashboardTopProjects'),
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final entry in stats.topProjects)
+                  facetChip(
+                    key: ValueKey('dashboard-project-${entry.label}'),
+                    prefix: '@',
+                    label: entry.label,
+                    count: entry.count,
+                    icon: Icons.folder_outlined,
+                    tooltip: l10n
+                        .get('filterByProjectHint')
+                        .replaceAll('{project}', entry.label),
+                    onTap: canDrillDown
+                        ? () => _drillDownToSearch(
+                            context,
+                            query: '@${entry.label}',
+                          )
+                        : null,
+                  ),
+              ],
+            ),
+          ],
+          if (stats.topTags.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              l10n.get('dashboardTopTags'),
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final entry in stats.topTags)
+                  facetChip(
+                    key: ValueKey('dashboard-tag-${entry.label}'),
+                    prefix: '#',
+                    label: entry.label,
+                    count: entry.count,
+                    icon: Icons.tag,
+                    tooltip: l10n
+                        .get('filterByTagHint')
+                        .replaceAll('{tag}', entry.label),
+                    onTap: canDrillDown
+                        ? () =>
+                              _drillDownToSearch(context, query: '#${entry.label}')
+                        : null,
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 

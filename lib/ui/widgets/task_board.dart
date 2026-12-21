@@ -15,11 +15,15 @@ import 'quadrant_view.dart';
 class TaskBoard extends ConsumerStatefulWidget {
   final List<Reminder> reminders;
   final void Function(String) onPlayMedia;
+  final ValueChanged<String>? onTagTap;
+  final ValueChanged<String>? onProjectTap;
 
   const TaskBoard({
     super.key,
     required this.reminders,
     required this.onPlayMedia,
+    this.onTagTap,
+    this.onProjectTap,
   });
 
   @override
@@ -261,6 +265,8 @@ class _TaskBoardState extends ConsumerState<TaskBoard>
           sections: data.sections[index],
           bgColor: categoryColors[index],
           onPlayMedia: widget.onPlayMedia,
+          onTagTap: widget.onTagTap,
+          onProjectTap: widget.onProjectTap,
         );
         if (compact) {
           final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;

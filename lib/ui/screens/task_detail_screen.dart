@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/reminder.dart';
+import '../../models/task_statistics.dart';
 import '../../models/vocabulary_entry.dart';
 import '../../providers/providers.dart';
 import '../../services/context_trigger_service.dart';
@@ -106,6 +107,8 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
   late String _savedMetadata;
   bool _metadataValid = true;
   bool _showTitleError = false;
+  List<String> _suggestedTags = const <String>[];
+  List<String> _suggestedProjects = const <String>[];
 
   Map<String, dynamic> _metadataFields(TaskDetails details) => {
     'project': details.project,
@@ -153,6 +156,19 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
     }
     _detailsDraft = widget.task.details;
     _savedMetadata = _metadataIdentity(_detailsDraft);
+    try {
+      if (ref.exists(remindersProvider)) {
+        final stats = TaskStatistics.from(
+          ref
+              .read(remindersProvider)
+              .where((r) => r.isWorkspaceItem),
+        );
+        _suggestedTags = [for (final entry in stats.topTags) entry.label];
+        _suggestedProjects = [
+          for (final entry in stats.topProjects) entry.label,
+        ];
+      }
+    } catch (_) {}
     _titleController = TextEditingController(text: widget.task.taskTitle);
     _summaryController = TextEditingController(
       text: widget.task.taskSummary ?? '',
@@ -962,6 +978,8 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
                         TaskMetadataEditor(
                           details: _detailsDraft,
                           enabled: !_isMutating,
+                          suggestedTags: _suggestedTags,
+                          suggestedProjects: _suggestedProjects,
                           onChanged: (details) =>
                               setState(() => _detailsDraft = details),
                           onValidityChanged: (valid) {

@@ -165,7 +165,7 @@ class DatabaseLocationMigrator {
       source = data['source'] as String;
     }
     for (final path in getLegacyCandidates(
-      developmentRoot: Directory.current.path,
+      developmentRoot: _tryCurrentDirectoryPath(),
     )) {
       if (!await Directory(path).exists()) continue;
       final directory = await _safeDirectory(path);
@@ -388,6 +388,14 @@ class DatabaseLocationMigrator {
       await FileSystemEntity.type(path, followLinks: false) !=
       FileSystemEntityType.notFound;
 
+  static String? _tryCurrentDirectoryPath() {
+    try {
+      return Directory.current.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<Directory> _safeDirectory(String path) async {
     final directory = Directory(p.normalize(p.absolute(path)));
     if (await FileSystemEntity.type(directory.path, followLinks: false) !=
@@ -397,7 +405,13 @@ class DatabaseLocationMigrator {
     // Windows may redirect RoamingAppData through a parent junction. The leaf
     // itself must be a real directory; use its canonical root for every lease
     // and subsequent file operation, as DatabaseHelper already does.
-    return Directory(await directory.resolveSymbolicLinks());
+    try {
+      return Directory(
+        await StorageDirectoryLease.resolveCanonicalDirectoryPath(directory),
+      );
+    } on FileSystemException {
+      throw const DatabaseLocationMigrationException();
+    }
   }
 
   static Future<void> _requireFile(File file) async {
