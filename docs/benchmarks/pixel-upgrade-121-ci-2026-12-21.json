@@ -1,0 +1,58 @@
+{
+  "date_local": "2026-12-21",
+  "device": "Pixel 8 Pro",
+  "application_id": "com.yarnway.dontforget",
+  "package_origin": "GitHub Actions main Android ARM64",
+  "source": "05484b74da422ca2bf0ac7ac0a446aa2730c5f59",
+  "ci_run": 50714839950,
+  "archive_id": 17403566335,
+  "archive_digest": "sha256:085b96e2956e831b8d80204b01f8c259077d9fdcc5097bf0ca8db4108d199a10",
+  "before": {
+    "version": "1.8.27",
+    "build": 120,
+    "apk_sha256": "0120683644807c0022b5a0977f9bb454fe468215bbae6c11a0e09a5f90111d19"
+  },
+  "after": {
+    "version": "1.8.28",
+    "build": 121,
+    "apk_sha256": "89370f35f82100fa8f5c0272c04cfdf9beef72c1022a73ade6f7a3ce77527dfd"
+  },
+  "apk_signer_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1",
+  "notification_icon_resource": "0x7f06001e (drawable/ic_stat_dontforget) confirmed via aapt2 on both APKs",
+  "install_replace_success": true,
+  "installed_apk_hash_verified": true,
+  "normal_cold_reopen": true,
+  "cold_reopen_ms": 247,
+  "recent_pid_error_matches": 0,
+  "ui_checks": {
+    "about_version": "当前版本 1.8.28 (121)",
+    "ai_service_status": "已配置模型",
+    "notification_status": "已开启",
+    "exact_alarm_status": "已允许",
+    "search_priority_sort_present_and_selectable": true,
+    "reset_filters_enabled_after_sort": true
+  },
+  "live_notification_delivery": {
+    "channel": "notification_diagnostics",
+    "icon_resource_id": "0x7f06001e",
+    "num_enqueued_by_app": 1,
+    "num_posted_by_app": 1
+  },
+  "backup_before": {
+    "file": "dontforget-2026-12-21-110735671.dfbackup",
+    "bytes": 1182751,
+    "format": "DFBK2 AES-256-GCM / PBKDF2-HMAC-SHA256 / 600000 iterations",
+    "payload_bytes": 1182486,
+    "attachment_count": 8
+  },
+  "backup_after": {
+    "file": "dontforget-2026-12-21-111011432.dfbackup",
+    "bytes": 1182750,
+    "format": "DFBK2 AES-256-GCM / PBKDF2-HMAC-SHA256 / 600000 iterations",
+    "payload_bytes": 1182485,
+    "attachment_count": 8,
+    "latest_export_shown_in_ui": true
+  },
+  "backup_plaintext_diff_limit": "Initial dart run comparison failed because transitive sqflite imports dart:ui, and the finally block deleted the ephemeral passphrase before re-running via flutter test. Both DFBK2 archives passed header verification and attachment count 8 readback, but plaintext row-by-row equality was not verified.",
+  "returned_home": true
+}

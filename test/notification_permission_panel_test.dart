@@ -78,6 +78,7 @@ void main() {
         home: Scaffold(
           body: SingleChildScrollView(
             child: NotificationPermissionPanel(
+              expandDetails: true,
               service:
                   service ?? NotificationPermissionService(backend: backend),
               onRetryReminders: onRetryReminders,
@@ -251,7 +252,7 @@ void main() {
       findsOneWidget,
     );
     final refresh = find.byKey(refreshKey);
-    expect(tester.widget<TextButton>(refresh).onPressed, isNotNull);
+    expect(tester.widget<IconButton>(refresh).onPressed, isNotNull);
     first = false;
     await tester.ensureVisible(refresh);
     await tester.tap(refresh);
@@ -334,7 +335,7 @@ void main() {
       await tester.tap(find.byKey(refreshKey));
       await tester.pump();
       expect(
-        tester.widget<TextButton>(find.byKey(refreshKey)).onPressed,
+        tester.widget<IconButton>(find.byKey(refreshKey)).onPressed,
         isNull,
       );
       expect(
@@ -367,6 +368,7 @@ void main() {
   testWidgets('notification request is keyboard accessible', (tester) async {
     final backend = _Backend();
     await show(tester, backend);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
@@ -513,7 +515,7 @@ void main() {
     await tester.tap(retry);
     await tester.pump();
     expect(tester.widget<OutlinedButton>(retry).onPressed, isNull);
-    expect(tester.widget<TextButton>(find.byKey(refreshKey)).onPressed, isNull);
+    expect(tester.widget<IconButton>(find.byKey(refreshKey)).onPressed, isNull);
     await tester.pumpWidget(const SizedBox());
     pending.complete((attempted: 1, failed: 0));
     await tester.pump();

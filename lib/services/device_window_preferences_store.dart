@@ -110,7 +110,11 @@ final class DeviceWindowPreferencesStore {
 
   Future<void> writeUiScale(double scale) async => writeUiScaleSync(scale);
 
-  static const _persistedNotificationModes = <String>{'always', 'whileUsing'};
+  static const _persistedNotificationModes = <String>{
+    'always',
+    'whileUsing',
+    'off',
+  };
 
   String? readNotificationPolicySync() {
     _lease.checkHeld();

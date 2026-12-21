@@ -17,6 +17,9 @@ class NotificationPermissionPanel extends StatefulWidget {
   const NotificationPermissionPanel({
     super.key,
     this.service,
+    this.userEnabled = true,
+    this.onToggleEnabled,
+    this.expandDetails = false,
     this.onRetryReminders,
     this.onReadScheduleStatus,
     this.onReadSystemNotifications,
@@ -29,6 +32,9 @@ class NotificationPermissionPanel extends StatefulWidget {
   });
 
   final NotificationPermissionService? service;
+  final bool userEnabled;
+  final Future<dynamic> Function(bool enabled)? onToggleEnabled;
+  final bool expandDetails;
   final Future<NotificationScheduleStatus> Function()? onReadScheduleStatus;
   final Future<SystemNotificationSnapshot> Function()?
   onReadSystemNotifications;
@@ -236,31 +242,42 @@ class _NotificationPermissionPanelState
             false => WindowsToastSetting.disabledForUser,
             null => WindowsToastSetting.unknown,
           };
+    final isMuted = !widget.userEnabled;
     final useWindowsDesktopStatus =
         !canRequest && effectiveWindowsSetting != WindowsToastSetting.unknown;
-    final isPositive = useWindowsDesktopStatus
-        ? effectiveWindowsSetting == WindowsToastSetting.enabled
-        : status == NotificationPermissionStatus.granted;
-    final isBlocked = useWindowsDesktopStatus
-        ? effectiveWindowsSetting.isBlocked
-        : (canRequest && status == NotificationPermissionStatus.notEnabled);
+    final isPositive = !isMuted &&
+        (useWindowsDesktopStatus
+            ? effectiveWindowsSetting == WindowsToastSetting.enabled
+            : status == NotificationPermissionStatus.granted);
+    final isBlocked = !isMuted &&
+        (useWindowsDesktopStatus
+            ? effectiveWindowsSetting.isBlocked
+            : (canRequest && status == NotificationPermissionStatus.notEnabled));
     final isWarning =
-        !isBlocked && status == NotificationPermissionStatus.provisional;
-    final pillBackground = isBlocked
+        !isMuted &&
+        !isBlocked &&
+        status == NotificationPermissionStatus.provisional;
+    final pillBackground = isMuted
+        ? colors.surfaceContainerHighest
+        : isBlocked
         ? colors.errorContainer.withValues(alpha: 0.78)
         : isPositive
         ? colors.primaryContainer.withValues(alpha: 0.78)
         : isWarning
         ? colors.tertiaryContainer.withValues(alpha: 0.78)
         : colors.surfaceContainerHighest;
-    final pillForeground = isBlocked
+    final pillForeground = isMuted
+        ? colors.onSurfaceVariant
+        : isBlocked
         ? colors.onErrorContainer
         : isPositive
         ? colors.onPrimaryContainer
         : isWarning
         ? colors.onTertiaryContainer
         : colors.onSurfaceVariant;
-    final statusText = useWindowsDesktopStatus
+    final statusText = isMuted
+        ? notificationPromptText(context, 'badgeMuted')
+        : useWindowsDesktopStatus
         ? notificationPromptText(
             context,
             effectiveWindowsSetting == WindowsToastSetting.enabled
@@ -272,6 +289,17 @@ class _NotificationPermissionPanelState
                 ? 'notificationPermissionChecking'
                 : _statusKey(status),
           );
+    final masterSubtitle = isMuted
+        ? notificationPromptText(context, 'masterSubtitleOff')
+        : isBlocked
+        ? notificationPromptText(context, 'masterSubtitleBlocked')
+        : notificationPromptText(context, 'masterSubtitleOn');
+    final hasDetails =
+        !isMuted &&
+        canRequest &&
+        (widget.onReadScheduleStatus != null ||
+            widget.onReadSystemNotifications != null ||
+            widget.onRetryReminders != null);
     final retryResult = _retryResult;
     final retryMessage = _retryFailed
         ? l10n.get('notificationRetryFailed')
@@ -287,6 +315,7 @@ class _NotificationPermissionPanelState
               )
               .replaceAll('{failed}', '${retryResult.failed}')
               .replaceAll('{total}', '${retryResult.attempted}');
+    final controlsBusy = _busy || widget.policyBusy;
     return Card(
       key: const ValueKey('notification-permission-panel'),
       margin: EdgeInsets.zero,
@@ -296,278 +325,79 @@ class _NotificationPermissionPanelState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Icon(Icons.notifications_outlined, color: colors.primary),
+                Icon(
+                  isMuted
+                      ? Icons.notifications_off_outlined
+                      : Icons.notifications_outlined,
+                  color: isMuted ? colors.onSurfaceVariant : colors.primary,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    l10n.get('notificationPermissionTitle'),
+                    notificationPromptText(context, 'masterTitle'),
                     style: Theme.of(context).textTheme.titleMedium,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (widget.onToggleEnabled != null)
+                  Semantics(
+                    label: notificationPromptText(context, 'masterTitle'),
+                    child: Switch.adaptive(
+                      key: const ValueKey('notification-master-toggle'),
+                      value: widget.userEnabled,
+                      onChanged: controlsBusy
+                          ? null
+                          : (next) async {
+                              await widget.onToggleEnabled!(next);
+                              if (mounted) {
+                                await _run(_service.refresh);
+                              }
+                            },
+                    ),
+                  ),
               ],
             ),
-            const SizedBox(height: 10),
-            Semantics(
-              liveRegion: true,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: pillBackground,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      isBlocked
-                          ? Icons.notifications_off_outlined
-                          : isPositive
-                          ? Icons.check_circle_outline_rounded
-                          : isWarning
-                          ? Icons.warning_amber_rounded
-                          : Icons.info_outline_rounded,
-                      size: 16,
-                      color: pillForeground,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        statusText,
-                        key: const ValueKey('notification-permission-status'),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: pillForeground,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              useWindowsDesktopStatus
-                  ? notificationPromptText(context, 'windowsStatusHint')
-                  : l10n.get(
-                      snapshot == null || canRequest
-                          ? 'notificationPermissionHint'
-                          : 'notificationPermissionUnsupportedHint',
-                    ),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            if (snapshot?.authorization.alertsEnabled == false ||
-                snapshot?.authorization.soundsEnabled == false)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(l10n.get('notificationPermissionPresentationHint')),
-              ),
-            NotificationPermissionGuidanceSection(
-              platform: snapshot?.platform,
-              windowsToastSetting: effectiveWindowsSetting,
-              windowsToastEnabled: widget.windowsToastEnabled,
-              showRecoveryGuide:
-                  (canRequest &&
-                      status == NotificationPermissionStatus.notEnabled) ||
-                  widget.deniedAfterAttempt ||
-                  _deniedAfterRequest ||
-                  effectiveWindowsSetting.isBlocked,
-              onOpenSystemSettings: widget.onOpenSystemSettings,
-              busy: _busy || widget.policyBusy,
-            ),
-            if (snapshot?.supportsExactAlarms ?? false) ...[
-              const Divider(height: 24),
-              Text(
-                '${l10n.get('notificationExactAlarmTitle')}: '
-                '${l10n.get(_statusKey(snapshot!.exactAlarms))}',
-                key: const ValueKey('notification-exact-alarm-status'),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                l10n.get('notificationExactAlarmHint'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-            if (canRequest && widget.onReadScheduleStatus != null) ...[
-              const Divider(height: 24),
-              Text(
-                l10n.get('notificationScheduleTitle'),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 6),
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  _scheduleFailed
-                      ? l10n.get('notificationScheduleUnavailable')
-                      : _schedule == null
-                      ? l10n.get('notificationScheduleChecking')
-                      : l10n
-                            .get('notificationScheduleSummary')
-                            .replaceAll('{upcoming}', '${_schedule!.upcoming}')
-                            .replaceAll(
-                              '{submitted}',
-                              '${_schedule!.submitted}',
-                            )
-                            .replaceAll(
-                              '{attention}',
-                              '${_schedule!.needsAttention}',
-                            )
-                            .replaceAll(
-                              '{cancellations}',
-                              '${_schedule!.cancellations}',
-                            ),
-                  key: const ValueKey('notification-schedule-status'),
-                ),
-              ),
-              if (_schedule?.capacity != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    formatNotificationCoverage(l10n, _schedule!),
-                    key: const ValueKey('notification-schedule-window'),
-                  ),
-                ),
-              if ((_schedule?.policyPaused ?? 0) > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    l10n
-                        .get('notificationSchedulePaused')
-                        .replaceAll('{count}', '${_schedule!.policyPaused}'),
-                  ),
-                ),
-              if ((_schedule?.overdueUnconfirmed ?? 0) > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    l10n
-                        .get('notificationScheduleOverdue')
-                        .replaceAll(
-                          '{count}',
-                          '${_schedule!.overdueUnconfirmed}',
-                        ),
-                  ),
-                ),
-              const SizedBox(height: 6),
-              Text(
-                l10n.get('notificationScheduleHint'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-            if (canRequest && widget.onReadSystemNotifications != null) ...[
-              const Divider(height: 24),
-              Text(
-                l10n.get('notificationSystemTitle'),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _busy || _system == null
-                    ? l10n.get('notificationSystemChecking')
-                    : l10n
-                          .get('notificationSystemSummary')
-                          .replaceAll(
-                            '{pending}',
-                            '${_system!.pending?.length ?? '—'}',
-                          )
-                          .replaceAll(
-                            '{retained}',
-                            '${_system!.retained?.length ?? '—'}',
-                          ),
-                key: const ValueKey('notification-system-status'),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                l10n.get('notificationSystemHint'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              if (!_busy && (_system?.retained?.isNotEmpty ?? false))
-                Semantics(
-                  container: true,
-                  explicitChildNodes: true,
-                  child: ExpansionTile(
-                    key: const ValueKey('notification-system-retained'),
-                    internalAddSemanticForOnTap: true,
-                    tilePadding: EdgeInsets.zero,
-                    title: Text(l10n.get('notificationSystemRetainedTitles')),
-                    children: [
-                      for (final entry in _system!.retained!.take(3))
-                        ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            entry.title?.trim().isNotEmpty == true
-                                ? entry.title!
-                                : l10n.get('notificationSystemUntitled'),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-            if (snapshot?.requestFailed ?? false)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  l10n.get('notificationPermissionRequestFailed'),
-                  style: TextStyle(color: colors.error),
-                ),
-              ),
-            if (retryMessage != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    retryMessage,
-                    key: const ValueKey('notification-retry-result'),
-                    style: TextStyle(
-                      color: _retryFailed || (retryResult?.failed ?? 0) > 0
-                          ? colors.error
-                          : colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             Wrap(
               spacing: 8,
-              runSpacing: 4,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (canRequest &&
-                    status != NotificationPermissionStatus.granted)
-                  FilledButton.tonal(
-                    key: const ValueKey('notification-permission-request'),
-                    onPressed: _busy
-                        ? null
-                        : () => _run(
-                            _service.requestNotifications,
-                            isExplicitRequest: true,
-                          ),
-                    child: Text(l10n.get('notificationPermissionRequest')),
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: pillBackground,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      statusText,
+                      key: const ValueKey('notification-permission-status'),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: pillForeground,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                if ((snapshot?.supportsExactAlarms ?? false) &&
-                    snapshot!.exactAlarms !=
-                        NotificationPermissionStatus.granted)
-                  OutlinedButton(
-                    key: const ValueKey('notification-exact-alarm-request'),
-                    onPressed: _busy
-                        ? null
-                        : () => _run(
-                            _service.requestExactAlarms,
-                            isExplicitRequest: true,
-                          ),
-                    child: Text(l10n.get('notificationExactAlarmRequest')),
+                ),
+                Text(
+                  masterSubtitle,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
                   ),
-                TextButton.icon(
+                ),
+                IconButton(
                   key: const ValueKey('notification-permission-refresh'),
-                  onPressed: _busy
+                  tooltip: l10n.get('notificationPermissionRefresh'),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: controlsBusy
                       ? null
                       : () async {
                           await _run(_service.refresh);
@@ -575,22 +405,311 @@ class _NotificationPermissionPanelState
                             await widget.onRefreshPolicy!();
                           }
                         },
-                  icon: _busy
+                  icon: controlsBusy
                       ? const SizedBox.square(
                           dimension: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.refresh, size: 18),
-                  label: Text(l10n.get('notificationPermissionRefresh')),
+                      : const Icon(Icons.refresh_rounded, size: 18),
                 ),
-                if (canRequest && widget.onRetryReminders != null)
-                  OutlinedButton(
-                    key: const ValueKey('notification-reminders-retry'),
-                    onPressed: _busy ? null : _retryReminders,
-                    child: Text(l10n.get('notificationRetryReminders')),
-                  ),
               ],
             ),
+            if (isMuted) ...[
+              const SizedBox(height: 8),
+              Text(
+                notificationPromptText(context, 'mutedNoticeHint'),
+                key: const ValueKey('notification-muted-hint'),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ] else ...[
+              if (useWindowsDesktopStatus && isBlocked)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    notificationPromptText(context, 'windowsStatusHint'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              if (snapshot?.authorization.alertsEnabled == false ||
+                  snapshot?.authorization.soundsEnabled == false)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    notificationPromptText(
+                      context,
+                      'bodyPresentationDegraded',
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              NotificationPermissionGuidanceSection(
+                platform: snapshot?.platform,
+                windowsToastSetting: effectiveWindowsSetting,
+                windowsToastEnabled: widget.windowsToastEnabled,
+                showWindowsStatusLine: false,
+                showRecoveryGuide:
+                    (canRequest &&
+                        status == NotificationPermissionStatus.notEnabled) ||
+                    widget.deniedAfterAttempt ||
+                    _deniedAfterRequest ||
+                    effectiveWindowsSetting.isBlocked,
+                onOpenSystemSettings: isBlocked
+                    ? widget.onOpenSystemSettings
+                    : null,
+                busy: controlsBusy,
+              ),
+              if ((snapshot?.supportsExactAlarms ?? false) &&
+                  snapshot!.exactAlarms !=
+                      NotificationPermissionStatus.granted) ...[
+                const Divider(height: 20),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${l10n.get('notificationExactAlarmTitle')}: '
+                          '${l10n.get(_statusKey(snapshot.exactAlarms))}',
+                          key: const ValueKey('notification-exact-alarm-status'),
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        Text(
+                          notificationPromptText(context, 'bodyExactAlarm'),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                    FilledButton.tonal(
+                      key: const ValueKey('notification-exact-alarm-request'),
+                      onPressed: controlsBusy
+                          ? null
+                          : () => _run(
+                              _service.requestExactAlarms,
+                              isExplicitRequest: true,
+                            ),
+                      child: Text(
+                        notificationPromptText(
+                          context,
+                          'enableExactAlarmOneTap',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (snapshot?.requestFailed ?? false)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    l10n.get('notificationPermissionRequestFailed'),
+                    style: TextStyle(color: colors.error),
+                  ),
+                ),
+              if (canRequest &&
+                  status != NotificationPermissionStatus.granted) ...[
+                const SizedBox(height: 10),
+                FilledButton.tonal(
+                  key: const ValueKey('notification-permission-request'),
+                  onPressed: controlsBusy
+                      ? null
+                      : () => _run(
+                          _service.requestNotifications,
+                          isExplicitRequest: true,
+                        ),
+                  child: Text(
+                    notificationPromptText(context, 'enableOneTap'),
+                  ),
+                ),
+              ],
+              if (hasDetails) ...[
+                const SizedBox(height: 8),
+                ExpansionTile(
+                  key: const ValueKey('notification-advanced-details'),
+                  initiallyExpanded: widget.expandDetails,
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(top: 4, bottom: 4),
+                  shape: const Border(),
+                  collapsedShape: const Border(),
+                  title: Text(
+                    notificationPromptText(context, 'detailsToggle'),
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  children: [
+                    if (widget.onReadScheduleStatus != null) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _scheduleFailed
+                                ? l10n.get('notificationScheduleUnavailable')
+                                : _schedule == null
+                                ? l10n.get('notificationScheduleChecking')
+                                : l10n
+                                      .get('notificationScheduleSummary')
+                                      .replaceAll(
+                                        '{upcoming}',
+                                        '${_schedule!.upcoming}',
+                                      )
+                                      .replaceAll(
+                                        '{submitted}',
+                                        '${_schedule!.submitted}',
+                                      )
+                                      .replaceAll(
+                                        '{attention}',
+                                        '${_schedule!.needsAttention}',
+                                      )
+                                      .replaceAll(
+                                        '{cancellations}',
+                                        '${_schedule!.cancellations}',
+                                      ),
+                            key: const ValueKey('notification-schedule-status'),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      ),
+                      if (_schedule?.capacity != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              formatNotificationCoverage(l10n, _schedule!),
+                              key: const ValueKey('notification-schedule-window'),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ),
+                      if ((_schedule?.policyPaused ?? 0) > 0)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              l10n
+                                  .get('notificationSchedulePaused')
+                                  .replaceAll(
+                                    '{count}',
+                                    '${_schedule!.policyPaused}',
+                                  ),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ),
+                      if ((_schedule?.overdueUnconfirmed ?? 0) > 0)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              l10n
+                                  .get('notificationScheduleOverdue')
+                                  .replaceAll(
+                                    '{count}',
+                                    '${_schedule!.overdueUnconfirmed}',
+                                  ),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ),
+                    ],
+                    if (widget.onReadSystemNotifications != null) ...[
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          _busy || _system == null
+                              ? l10n.get('notificationSystemChecking')
+                              : l10n
+                                    .get('notificationSystemSummary')
+                                    .replaceAll(
+                                      '{pending}',
+                                      '${_system!.pending?.length ?? '—'}',
+                                    )
+                                    .replaceAll(
+                                      '{retained}',
+                                      '${_system!.retained?.length ?? '—'}',
+                                    ),
+                          key: const ValueKey('notification-system-status'),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      if (!_busy && (_system?.retained?.isNotEmpty ?? false))
+                        Semantics(
+                          container: true,
+                          explicitChildNodes: true,
+                          child: ExpansionTile(
+                            key: const ValueKey('notification-system-retained'),
+                            internalAddSemanticForOnTap: true,
+                            tilePadding: EdgeInsets.zero,
+                            title: Text(
+                              l10n.get('notificationSystemRetainedTitles'),
+                            ),
+                            children: [
+                              for (final entry in _system!.retained!.take(3))
+                                ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(
+                                    entry.title?.trim().isNotEmpty == true
+                                        ? entry.title!
+                                        : l10n.get(
+                                            'notificationSystemUntitled',
+                                          ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                    if (retryMessage != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              retryMessage,
+                              key: const ValueKey('notification-retry-result'),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color:
+                                        _retryFailed ||
+                                            (retryResult?.failed ?? 0) > 0
+                                        ? colors.error
+                                        : colors.onSurfaceVariant,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (widget.onRetryReminders != null) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton(
+                          key: const ValueKey('notification-reminders-retry'),
+                          onPressed: controlsBusy ? null : _retryReminders,
+                          child: Text(l10n.get('notificationRetryReminders')),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ],
           ],
         ),
       ),

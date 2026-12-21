@@ -16,9 +16,9 @@ String preferencesText(String language, String key) {
     ],
     'notifications': ['通知与提醒', 'Notifications and reminders', '通知とリマインダー'],
     'notificationsHint': [
-      '权限、提醒状态与诊断',
-      'Permissions, delivery status and diagnostics',
-      '権限・配信状態・診断',
+      '通知开关与系统权限',
+      'Toggle and permissions',
+      '通知スイッチと権限',
     ],
     'sync': ['设备与同步', 'Devices and sync', 'デバイスと同期'],
     'syncHint': ['局域网同步与本地模型', 'LAN sync and local models', 'LAN同期とローカルモデル'],

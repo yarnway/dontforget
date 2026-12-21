@@ -16,6 +16,7 @@ class NotificationPermissionPolicyState {
   const NotificationPermissionPolicyState({
     this.loaded = false,
     this.busy = false,
+    this.userEnabled = true,
     this.osSnapshot,
     this.windowsToastSetting = WindowsToastSetting.unknown,
     this.dismissedThisSession = false,
@@ -25,6 +26,7 @@ class NotificationPermissionPolicyState {
 
   final bool loaded;
   final bool busy;
+  final bool userEnabled;
   final NotificationPermissionSnapshot? osSnapshot;
   final WindowsToastSetting windowsToastSetting;
   final bool dismissedThisSession;
@@ -68,12 +70,13 @@ class NotificationPermissionPolicyState {
   /// True when core notifications work, yet delivery reliability/visibility can
   /// be improved (exact alarms on Android or alert/sound presentation on Apple).
   bool get needsDeliveryOptimization =>
-      loaded && (isExactAlarmBlocked || isPresentationDegraded);
+      loaded &&
+      userEnabled &&
+      (isExactAlarmBlocked || isPresentationDegraded);
 
   /// Whether the app currently needs the user to allow core system
-  /// notifications. Notifications are required by default, so this is only true
-  /// when OS permission is actually off / not yet enabled.
-  bool get needsPrompt => loaded && isOsBlocked;
+  /// notifications. Turning notifications off in the app suppresses prompts.
+  bool get needsPrompt => loaded && userEnabled && isOsBlocked;
 
   bool get shouldShowInUseBanner => needsPrompt && !dismissedThisSession;
 
@@ -98,6 +101,7 @@ class NotificationPermissionPolicyState {
   NotificationPermissionPolicyState copyWith({
     bool? loaded,
     bool? busy,
+    bool? userEnabled,
     NotificationPermissionSnapshot? osSnapshot,
     bool clearOsSnapshot = false,
     WindowsToastSetting? windowsToastSetting,
@@ -108,6 +112,7 @@ class NotificationPermissionPolicyState {
     return NotificationPermissionPolicyState(
       loaded: loaded ?? this.loaded,
       busy: busy ?? this.busy,
+      userEnabled: userEnabled ?? this.userEnabled,
       osSnapshot: clearOsSnapshot ? null : (osSnapshot ?? this.osSnapshot),
       windowsToastSetting: windowsToastSetting ?? this.windowsToastSetting,
       dismissedThisSession: dismissedThisSession ?? this.dismissedThisSession,
@@ -138,6 +143,8 @@ class NotificationPermissionPolicyNotifier
     required this._permissionService,
     required this._systemSettings,
     this._onRetryReminders,
+    this._readEnabled,
+    this._writeEnabled,
   }) : super(const NotificationPermissionPolicyState()) {
     ready = _load();
   }
@@ -146,13 +153,23 @@ class NotificationPermissionPolicyNotifier
   final NotificationPermissionService _permissionService;
   final SystemNotificationSettings _systemSettings;
   final Future<void> Function()? _onRetryReminders;
+  final bool Function()? _readEnabled;
+  final bool Function(bool enabled)? _writeEnabled;
 
   late final Future<void> ready;
 
   Future<void> _load() async {
-    // System notifications are always enabled by default; ensure delivery scope
-    // is never left restricted.
-    await _ensureAlwaysScopeBestEffort();
+    bool enabled = true;
+    try {
+      enabled = _readEnabled?.call() ?? true;
+    } catch (_) {
+      enabled = true;
+    }
+    if (!mounted) return;
+    state = state.copyWith(userEnabled: enabled);
+    await _applyScopeBestEffort(
+      enabled ? NotificationDeliveryScope.always : NotificationDeliveryScope.off,
+    );
     if (!mounted) return;
     await refreshOsStatus();
     if (!mounted) return;
@@ -161,14 +178,61 @@ class NotificationPermissionPolicyNotifier
     }
   }
 
-  Future<void> _ensureAlwaysScopeBestEffort() async {
+  Future<void> _applyScopeBestEffort(NotificationDeliveryScope scope) async {
     try {
-      if (_notifications.deliveryScope != NotificationDeliveryScope.always) {
-        await _notifications.setDeliveryScope(NotificationDeliveryScope.always);
+      if (_notifications.deliveryScope != scope) {
+        await _notifications.setDeliveryScope(scope);
       }
     } catch (_) {
       // Maintenance pauses or uninitialized test doubles must not crash startup.
     }
+  }
+
+  Future<void> _ensureAlwaysScopeBestEffort() =>
+      _applyScopeBestEffort(NotificationDeliveryScope.always);
+
+  /// One-tap master switch to enable or disable system notifications.
+  /// Turning on automatically requests OS permission when needed; turning off
+  /// pauses desktop toasts and cancels pending native scheduled reminders.
+  Future<NotificationPermissionEnableResult> setEnabled(bool enabled) async {
+    if (!enabled) {
+      if (state.busy) {
+        return NotificationPermissionEnableResult(
+          granted: false,
+          osBlocked: state.isOsBlocked,
+          openedSystemSettings: false,
+          requestFailed: false,
+        );
+      }
+      state = state.copyWith(busy: true, loaded: true);
+      try {
+        _writeEnabled?.call(false);
+      } catch (_) {}
+      await _applyScopeBestEffort(NotificationDeliveryScope.off);
+      if (mounted) {
+        state = state.copyWith(
+          busy: false,
+          loaded: true,
+          userEnabled: false,
+          dismissedThisSession: false,
+          deniedAfterAttempt: false,
+          requestFailed: false,
+        );
+      }
+      return const NotificationPermissionEnableResult(
+        granted: false,
+        osBlocked: false,
+        openedSystemSettings: false,
+        requestFailed: false,
+      );
+    }
+    try {
+      _writeEnabled?.call(true);
+    } catch (_) {}
+    if (mounted) {
+      state = state.copyWith(userEnabled: true);
+    }
+    return enableNotifications();
   }
 
   Future<void> refreshOsStatus() async {
@@ -191,8 +255,9 @@ class NotificationPermissionPolicyNotifier
         dismissedThisSession: stillBlocked && state.dismissedThisSession,
       );
       final recovered =
-          (wasBlocked && !stillBlocked) ||
-          (wasExactBlocked && !stillExactBlocked && !stillBlocked);
+          state.userEnabled &&
+          ((wasBlocked && !stillBlocked) ||
+              (wasExactBlocked && !stillExactBlocked && !stillBlocked));
       if (recovered &&
           snapshot.canRequestNotifications &&
           _onRetryReminders != null) {
@@ -249,9 +314,13 @@ class NotificationPermissionPolicyNotifier
     state = state.copyWith(
       busy: true,
       loaded: true,
+      userEnabled: true,
       dismissedThisSession: false,
     );
 
+    try {
+      _writeEnabled?.call(true);
+    } catch (_) {}
     await _ensureAlwaysScopeBestEffort();
 
     NotificationPermissionSnapshot? snapshot = state.osSnapshot;
@@ -407,10 +476,14 @@ final notificationPermissionPolicyProvider =
       final permissions = ref.watch(notificationPermissionServiceProvider);
       final systemSettings = ref.watch(systemNotificationSettingsProvider);
       final usesNative = _usesNativeNotificationsSafe(notifications);
+      final database = ref.read(databaseHelperProvider);
       return NotificationPermissionPolicyNotifier(
         notifications: notifications,
         permissionService: permissions,
         systemSettings: systemSettings,
+        readEnabled: () => database.tryReadNotificationPolicySync()?.mode != 'off',
+        writeEnabled: (enabled) =>
+            database.tryWriteNotificationPolicySync(enabled ? 'always' : 'off'),
         onRetryReminders: usesNative
             ? () async {
                 await ref

@@ -269,6 +269,8 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
         : null;
     final notifBadge = notifPolicy == null || !notifPolicy.loaded
         ? null
+        : !notifPolicy.userEnabled
+        ? notificationPromptText(context, 'badgeMuted')
         : notifPolicy.isOsBlocked
         ? notificationPromptText(context, 'badgeOff')
         : notifPolicy.needsDeliveryOptimization
@@ -279,10 +281,12 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
     final notifWarning =
         notifPolicy != null &&
         notifPolicy.loaded &&
+        notifPolicy.userEnabled &&
         (notifPolicy.isOsBlocked || notifPolicy.needsDeliveryOptimization);
     final notifActive =
         notifPolicy != null &&
         notifPolicy.loaded &&
+        notifPolicy.userEnabled &&
         notifPolicy.isOsGranted &&
         !notifWarning;
     String t(String key) => preferencesText(loc.locale.languageCode, key);

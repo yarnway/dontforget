@@ -24,6 +24,11 @@ class NotificationRepairScreen extends ConsumerWidget {
               children: [
                 Text(loc.get('notificationRepairHint')),
                 NotificationPermissionPanel(
+                  userEnabled: policy.userEnabled,
+                  onToggleEnabled: (enabled) => ref
+                      .read(notificationPermissionPolicyProvider.notifier)
+                      .setEnabled(enabled),
+                  expandDetails: true,
                   windowsToastSetting: policy.windowsToastSetting,
                   windowsToastEnabled: policy.windowsToastEnabled,
                   deniedAfterAttempt: policy.deniedAfterAttempt,

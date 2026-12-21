@@ -9,7 +9,6 @@ import '../../data/database_helper.dart';
 import '../../services/console_url_launcher.dart';
 import '../../services/recovery/runtime_gate.dart';
 import '../widgets/notification_permission_panel.dart';
-import '../widgets/notification_diagnostics_panel.dart';
 import '../widgets/credential_status_panel.dart';
 import '../widgets/portable_backup_panel.dart';
 import '../widgets/content_management_panel.dart';
@@ -95,15 +94,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late _SettingsDraft _savedDraft;
   late final DataGeneration _generation;
   late final RuntimeRecoveryToken _birth;
-  NotificationDiagnosticsService? _diagnostics;
-  NotificationDiagnosticsService get _notificationDiagnostics =>
-      _diagnostics ??= NotificationDiagnosticsService.forNotifications(
-        ref.read(notificationServiceProvider),
-        database: ref.read(databaseHelperProvider),
-        readSchedule: ref.read(notificationScheduleStatusReaderProvider),
-        readFailureHistory: ref.read(notificationFailureHistoryReaderProvider),
-        checkCurrent: _checkCurrent,
-      );
   bool _ready = false, _dirty = false;
   String? _loadError;
 
@@ -859,6 +849,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             systemNotificationSettingsProvider,
                           );
                           return NotificationPermissionPanel(
+                            userEnabled: policy.userEnabled,
+                            onToggleEnabled: (enabled) => ref
+                                .read(
+                                  notificationPermissionPolicyProvider.notifier,
+                                )
+                                .setEnabled(enabled),
                             windowsToastSetting: policy.windowsToastSetting,
                             windowsToastEnabled: policy.windowsToastEnabled,
                             deniedAfterAttempt: policy.deniedAfterAttempt,
@@ -888,16 +884,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 .retryNotificationDelivery(),
                           );
                         },
-                      ),
-                    ],
-                    if (widget.area == null ||
-                        widget.area == SettingsArea.notifications) ...[
-                      const SizedBox(height: 20),
-                    ],
-                    if (widget.area == null ||
-                        widget.area == SettingsArea.notifications) ...[
-                      NotificationDiagnosticsPanel(
-                        service: _notificationDiagnostics,
                       ),
                     ],
                     if (widget.area == null ||

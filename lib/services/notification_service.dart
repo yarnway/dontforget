@@ -26,7 +26,8 @@ const _notificationActionPort = 'dontforget.notification_actions.v1';
 /// Delivery scope chosen by the user for this device.
 /// [always] schedules background/tray OS notifications in addition to in-app alerts.
 /// [whileUsing] delivers notifications only while the app is open and active.
-enum NotificationDeliveryScope { always, whileUsing }
+/// [off] disables OS notifications and desktop toasts until re-enabled.
+enum NotificationDeliveryScope { always, whileUsing, off }
 
 /// This callback runs without StorageBootstrap. It must only persist an intent;
 /// it never constructs a database helper or touches business storage.
@@ -1319,7 +1320,9 @@ class NotificationService {
     // Native notifications own the sound policy. Do not add another app sound
     // or steal keyboard focus when an occurrence arrives.
     final canShowWindowsToast =
-        _deliveryScope == NotificationDeliveryScope.always || _isAppActive;
+        _deliveryScope == NotificationDeliveryScope.always ||
+        (_deliveryScope == NotificationDeliveryScope.whileUsing &&
+            _isAppActive);
     if (canShowWindowsToast &&
         ((!_isTesting && Platform.isWindows) ||
             (_isTesting && windowsToastHandler != null))) {

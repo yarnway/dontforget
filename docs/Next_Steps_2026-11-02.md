@@ -1,6 +1,30 @@
 # 后续阶段与任务（2026-11-02）
 
-## 当前执行顺序（2026-12-20）
+## 当前执行顺序（2026-12-21）
+
+### 12 月 21 日 · 阶段 47／48 · 本地候选 1.8.29+122（通知总开关、移除通知自检与提示文案精简）
+
+- **源码**　基于 `05484b7` 迭代至 `1.8.29+122`（保持 SQLite schema 17、回滚日志 `[1, 1]`、`pubspec.lock` 与凭据格式不变）：
+  - **一键开启／关闭系统通知（默认开启）：** [device_window_preferences_store.dart](../lib/services/device_window_preferences_store.dart) 兼容扩展 `device-notification-policy.json` 支持 `'off'`；[notification_service.dart](../lib/services/notification_service.dart) 新增 `NotificationDeliveryScope.off`（关闭时取消后台原生调度并静音 Windows 桌面弹窗）；[notification_permission_policy_provider.dart](../lib/providers/notification_permission_policy_provider.dart) 新增 `userEnabled`（默认 `true`）与 `setEnabled(bool)`（开启时自动请求系统权限并在需要时跳转系统设置，关闭时零打扰且持久化至本地策略文件）。
+  - **移除「通知自检」与精简页面：** [settings_screen.dart](../lib/ui/screens/settings_screen.dart) 移除 `NotificationDiagnosticsPanel`；[notification_permission_panel.dart](../lib/ui/widgets/notification_permission_panel.dart) 顶部改为清晰的系统通知总开关（含无障碍标签与窄屏自适应 `Wrap` 排版），将调度数量、系统通知计数与重新安排收进默认折叠的「更多状态」，[notification_repair_screen.dart](../lib/ui/screens/notification_repair_screen.dart) 默认展开详情便于排障。
+  - **三语文案精简与状态徽章联动：** [notification_permission_prompt_strings.dart](../lib/l10n/notification_permission_prompt_strings.dart) 与 [preferences_strings.dart](../lib/l10n/preferences_strings.dart) 全面精简中／英／日提示与指引，[preferences_screen.dart](../lib/ui/screens/preferences_screen.dart) 在用户主动关闭时显示中性「已关闭」徽章。
+- **自动化**　固定 Flutter `3.44.9` 下 `check_flutter_version.py --strict` 通过，`flutter analyze --no-pub` **0 问题**；Python 门禁（Python 3.10 + `tzdata`，含无障碍静态检查）**195 项运行，189 通过、6 跳过、0 失败**；更新并新增通知开关与简洁面板测试后，Windows 全量 Flutter 回归 **`2,805` 通过、`20` 跳过、`0` 失败**。
+- **安装包**　本地已构建 Windows `1.8.29+122` 安装器（`DontForget_Setup_v1.8.29.exe`，`13,520,778 B`，SHA-256 `a3c0902cf72f8169e99557c92f7265883a3fd5013141468dbb1cc419e0a59c0e`，未签名）与便携包（`DontForget_Windows_Portable_v1.8.29.zip`，`15,900,813 B`，SHA-256 `cdbdbdc849b0e237c687e6e48dd114ccca318145d1b659f0146666c93ec45319`），`MaterialIcons-Regular.otf` 裁剪至 `32,720 B`（-98.0%）。Android／Linux／iOS／macOS 远端 CI 制品待推送构建。
+- **实机（Windows 本地运行中覆盖已通过，Android 待 CI 包升级）**　在可见运行态 `1.8.28+121`（`PID 28844`）上完成最新 ACL 备份后静默覆盖升级（零强杀），Inno 日志确认 `DontForget released single-instance mutex gracefully.`、退出码 `0`、`27/27` 载荷逐字节匹配、版本 `1.8.29+122`，开始菜单重开（`PID 29112`，窗口 `DontForget`）；安装前、后及重开后 `schema 17`、日志头 `[1, 1]`、`integrity_check: ok`、34 条事项、10 条媒体、1 条设置、10 份外置录音及 1 份 DPAPI 凭据 100% 一致。[Windows 122 本地覆盖回执](benchmarks/windows-upgrade-122-local-2026-12-21.json)
+- **剩余待执行阶段**　① 监控刚推送的 `1.8.29+122` 五平台 CI（`build_and_release.yml`），下载核验制品后执行 Windows CI 包运行中覆盖。② 在 Pixel 8 Pro 上同签名覆盖 `1.8.29+122` ARM64 包，实测精简后的「通知与提醒」总开关一键开/关、已移除「通知自检」及保留完整 `DFBK2` 前后明文比对。③ 验收完成后发布 `v1.8.29`，读回 20 个附件并复验公开 Windows 正式包运行中升级。按用户要求，iPhone 与 macOS 不做实机测试。
+
+### 12 月 21 日 · 阶段 50 · [v1.8.28（build 121）](https://github.com/yarnway/dontforget/releases/tag/v1.8.28) 已正式发布并设为 Latest
+
+- **源码**　主线提交 `b0526cb`＋发行说明 `05484b7`。[发行说明](Release_Notes_v1.8.28.md) · 已刷新 [README.md](../README.md) 下载链接。
+- **自动化**　[主线 CI 50714839950](https://github.com/yarnway/dontforget/actions/runs/50714839950) 7/7 全部一次通过（Ubuntu/Windows 质量检查 + 五平台构建）。[制品核验](benchmarks/github-candidate-121-2026-12-21.json) · `aapt2` 独立确认两份 Android APK 均保留 `drawable/ic_stat_dontforget`（`0x7f06001e`）。
+- **安装包**　[发布工作流 50719517293](https://github.com/yarnway/dontforget/actions/runs/50719517293) 成功。全部 20 个附件（四平台七包 + 清单／报告／`SHA256SUMS.txt`／`release-provenance.json`）已独立下载核对标签、正文、来源、大小和 SHA-256。[发布读回](benchmarks/github-release-v1.8.28-2026-12-21.json)
+- **实机（仅 Windows 与 Android，iPhone／macOS 按用户要求不实机测试）**
+  - **Windows**：本地 `120 → 121`（[本地覆盖](benchmarks/windows-upgrade-121-local-2026-12-20.json)）、托盘运行态 `121 → CI 121`（[CI 覆盖](benchmarks/windows-upgrade-121-ci-2026-12-21.json)）及可见运行态 `CI 121 → 公开正式包 121`（[正式包覆盖](benchmarks/windows-upgrade-121-release-2026-12-21.json)）全部零强杀通过，27/27 载荷、`34/10/1` 业务记录、10 份外置录音与 DPAPI 凭据一致。
+  - **Pixel 8 Pro**：同签名覆盖 `1.8.27 (120) → CI 1.8.28 (121)`（APK 摘要 `89370f35...`，冷重开 `247 ms`，0 运行报错），真机确认搜索「优先级优先」排序与重置联动、`AI 服务 · 已配置模型`、`通知与提醒 · 已开启`、`精确提醒 · 已允许`、`当前版本 1.8.28 (121)` 及真实通知送达（`notification_diagnostics`，图标 `0x7f06001e`，`numPostedByApp=1`）。前后均已导出 `DFBK2` 加密备份（头信息与附件数 8 校验一致；因首次 `dart run` 遇 `dart:ui` 导入限制且 `finally` 已清理临时口令，前后明文逐行比对未执行，已在回执如实标注）。[Pixel 121 回执](benchmarks/pixel-upgrade-121-ci-2026-12-21.json)
+
+---
+
+## 前序执行顺序（2026-12-20）
 
 ### 12 月 20 日 · 阶段 47／48 · 本地候选 1.8.28+121（搜索增强、筛选稳定性、重复逻辑收敛与长驻内存卫生）
 

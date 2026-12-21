@@ -111,6 +111,8 @@ void main() {
       expect(await store.readNotificationPolicy(), isNull);
       await store.writeNotificationPolicy('always');
       expect(await store.readNotificationPolicy(), 'always');
+      await store.writeNotificationPolicy('off');
+      expect(await store.readNotificationPolicy(), 'off');
       await store.writeNotificationPolicy(null);
       expect(await store.readNotificationPolicy(), isNull);
 
@@ -517,9 +519,9 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
 
         final cases = <(String, String, String, String)>[
-          ('zh', '一键允许通知', '前往系统通知设置', '系统设置 → 应用'),
-          ('en', 'Allow notifications', 'Open system notification settings', 'Settings → Apps'),
-          ('ja', 'ワンタップで通知を許可', 'システム通知設定を開く', '設定 → アプリ'),
+          ('zh', '允许通知', '打开系统通知设置', '设置 → 应用'),
+          ('en', 'Allow notifications', 'Open notification settings', 'Settings → Apps'),
+          ('ja', '通知を許可', '通知設定を開く', '設定 → アプリ'),
         ];
 
         for (final (lang, enableLabel, settingsLabel, guideSnippet) in cases) {
@@ -719,13 +721,13 @@ void main() {
         expect(find.text('已关闭'), findsOneWidget);
         expect(
           find.byKey(const ValueKey('notification-windows-toast-status')),
-          findsOneWidget,
+          findsNothing,
         );
         expect(
           find.byKey(const ValueKey('notification-panel-denial-guide')),
           findsOneWidget,
         );
-        expect(find.textContaining('单独关闭「DontForget」的通知开关'), findsOneWidget);
+        expect(find.textContaining('单独关闭 DontForget 的通知'), findsOneWidget);
 
         await tester.tap(
           find.byKey(const ValueKey('notification-panel-open-settings')),
@@ -853,6 +855,86 @@ void main() {
         expect(androidBackend.exactAlarmRequestCalls, 1);
         expect(
           find.byKey(const ValueKey('notification-optimization-prompt')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'master toggle turns notifications off quietly and requests OS permission when turned back on',
+      (tester) async {
+        bool? persisted;
+        final backend = _FakePermissionBackend(
+          platform: TargetPlatform.android,
+          status: NotificationPermissionStatus.notEnabled,
+          statusAfterRequest: NotificationPermissionStatus.granted,
+        );
+        final notifier = NotificationPermissionPolicyNotifier(
+          notifications: notifications,
+          permissionService: NotificationPermissionService(backend: backend),
+          systemSettings: const SystemNotificationSettings(
+            platform: TargetPlatform.android,
+          ),
+          readEnabled: () => persisted ?? true,
+          writeEnabled: (enabled) {
+            persisted = enabled;
+            return true;
+          },
+        );
+        await notifier.ready;
+        expect(notifier.state.userEnabled, isTrue);
+        expect(notifier.state.needsPrompt, isTrue);
+        expect(notifications.deliveryScope, NotificationDeliveryScope.always);
+
+        // Turn notifications OFF: suppresses prompts & switches delivery scope to off.
+        await notifier.setEnabled(false);
+        expect(persisted, isFalse);
+        expect(notifier.state.userEnabled, isFalse);
+        expect(notifier.state.needsPrompt, isFalse);
+        expect(notifier.state.shouldShowInUseBanner, isFalse);
+        expect(notifier.state.shouldShowQuietIndicator, isFalse);
+        expect(notifications.deliveryScope, NotificationDeliveryScope.off);
+
+        // Turn notifications ON: restores always scope & requests OS permission.
+        final enabledResult = await notifier.setEnabled(true);
+        expect(persisted, isTrue);
+        expect(notifier.state.userEnabled, isTrue);
+        expect(backend.requestCalls, 1);
+        expect(enabledResult.granted, isTrue);
+        expect(notifications.deliveryScope, NotificationDeliveryScope.always);
+        expect(notifier.state.needsPrompt, isFalse);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh'),
+            supportedLocales: const [Locale('zh')],
+            localizationsDelegates: const [
+              AppLocalizationsDelegate(),
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Scaffold(
+              body: NotificationPermissionPanel(
+                userEnabled: false,
+                onToggleEnabled: notifier.setEnabled,
+                onReadScheduleStatus: () async => throw StateError('hidden'),
+                service: NotificationPermissionService(backend: backend),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('notification-master-toggle')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('notification-muted-hint')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('notification-advanced-details')),
           findsNothing,
         );
       },
