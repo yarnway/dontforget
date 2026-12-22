@@ -1,0 +1,85 @@
+{
+  "timestamp_utc": "2026-12-22T01:55:41Z",
+  "device": "Pixel 8 Pro (husky, 43201FDJG000M7)",
+  "previous_version": "1.8.30 (123)",
+  "version": "1.8.31 (124)",
+  "source": "2e34f1bf2aba072be2d6e9d0d3848a83bcf939c2",
+  "ci_run": 50847486860,
+  "run_attempt": 2,
+  "apk": "DontForget_Android_arm64_v1.8.31.apk",
+  "installed_sha256": "6bc37b3ed6f4f2ed6c64c76ab47847685d8df83fe3a8a17a5ed46292207d9421",
+  "notification_icon_resource": "0x7f06001e drawable/ic_stat_dontforget (verified in both APKs via aapt2)",
+  "logcat_errors": "",
+  "ui_checks": {
+    "about_version": "当前版本 1.8.31 (124)",
+    "keyboard_open_inline_preview_verified": true,
+    "composer_edit_text_entered": "100 @p1 #t1 ！1",
+    "keyboard_open_preview_node": {
+      "content_desc": "未设提醒 · Q1 重要紧急 · @p1 · #t1",
+      "bounds": "[282,1940][726,1981]"
+    },
+    "composer_draft_cleared_without_saving": true,
+    "dashboard_tool_opened_via_command_palette": true,
+    "dashboard_labels_observed": [
+      "数据看板",
+      "任务概览",
+      "暂无事项，添加后可查看统计。"
+    ],
+    "dashboard_note": "All 30 historical items on this Pixel 8 Pro are in the recycle bin (active workspaceReminders == 0), so Dashboard correctly renders the empty state; active-task Execution Pulse metrics are covered by test/v1_8_31_product_and_compat_test.dart and Windows desktop."
+  },
+  "stage49_checks": {
+    "share_intent_received": true,
+    "share_payload": "https://example.com/stage49 Stage49分享草稿",
+    "share_web_link_detected": true,
+    "share_draft_deleted_without_saving": true,
+    "lan_sync_readonly_status_http": 200,
+    "lan_sync_readonly_status_body": {
+      "status": "ok",
+      "hostname": "localhost",
+      "os": "android"
+    },
+    "lan_sync_restored_off": true
+  },
+  "backups": {
+    "before": {
+      "name": "dontforget-2026-12-22-092329323.dfbackup",
+      "bytes": 1182745
+    },
+    "after": {
+      "name": "dontforget-2026-12-22-094620282.dfbackup",
+      "bytes": 1182744
+    },
+    "ephemeral_passphrase_deleted": true,
+    "diff_report": {
+      "schema_before": 17,
+      "schema_after": 17,
+      "encrypted_before": true,
+      "encrypted_after": true,
+      "authenticated_and_decrypted": true,
+      "configured_keys_excluded": true,
+      "counts_before": {
+        "reminders": 30,
+        "media_records": 8,
+        "settings": 1,
+        "attachments": 8
+      },
+      "counts_after": {
+        "reminders": 30,
+        "media_records": 8,
+        "settings": 1,
+        "attachments": 8
+      },
+      "normalized_exclusions": [
+        "settings.workspace_drafts_json.lastPortableBackup (export receipt updated by pre-upgrade backup itself)",
+        "media_records.content_or_path temp import-* UUID directory prefix (filename preserved)",
+        ".dontforget-material.json temp import metadata file"
+      ],
+      "preserved": {
+        "reminders": true,
+        "media_records": true,
+        "settings": true,
+        "attachments": true
+      }
+    }
+  }
+}

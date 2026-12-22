@@ -1,0 +1,93 @@
+{
+  "timestamp_utc": "2026-12-22T01:59:20.201421+00:00",
+  "version": "1.8.31+124",
+  "previous_version": "1.8.31+124",
+  "mode": "running-overlay",
+  "package_origin": "GitHub Release v1.8.31 public Windows package",
+  "source": "2e34f1bf2aba072be2d6e9d0d3848a83bcf939c2",
+  "launched_previous_for_test": false,
+  "running_at_install_pid": 1780,
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "pre_upgrade_backup_verified": true,
+  "before_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "journal_header": [
+      1,
+      1
+    ],
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "installer_exit": 0,
+  "graceful_release_logged": true,
+  "previous_pid_exited": true,
+  "matching_files": 27,
+  "installed_product_version": "1.8.31+124",
+  "after_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "journal_header": [
+      1,
+      1
+    ],
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "ordinary_start_menu_launch": true,
+  "new_window": {
+    "Id": 27748,
+    "SessionId": 1,
+    "Title": "DontForget"
+  },
+  "after_reopen": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "journal_header": [
+      1,
+      1
+    ],
+    "integrity_check": "ok",
+    "external_recordings": 10,
+    "external_recordings_equal": true
+  },
+  "artifacts": [
+    {
+      "file": "DontForget_Setup_v1.8.31.exe",
+      "bytes": 13518293,
+      "sha256": "77c6445da2a61f67a8ee2c33f0a25e5b2993d8bdd0e3de410862b3066c5f9b52"
+    },
+    {
+      "file": "DontForget_Windows_Portable_v1.8.31.zip",
+      "bytes": 15901698,
+      "sha256": "abfbabac194f3fe5ef955a8f91922d05354050ead62f308dc196793bdb730315"
+    }
+  ]
+}
