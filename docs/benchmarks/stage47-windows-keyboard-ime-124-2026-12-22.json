@@ -1,0 +1,79 @@
+{
+  "date": "2026-12-22",
+  "stage": "47/48",
+  "scope": "windows_live_keyboard_shortcuts_and_chinese_ime_focus",
+  "app_version": "1.8.31+124",
+  "commit": "4e97860",
+  "platform": "Windows 11/10 (PerMonitorV2 DPI 125%)",
+  "target_process": {
+    "exe": "%LOCALAPPDATA%\\Programs\\DontForget\\dont_forget.exe",
+    "pid": 27748,
+    "hwnd": 3672132,
+    "window_title": "DontForget",
+    "window_size_px": "1454x854"
+  },
+  "input_method_environment": {
+    "injection_method": "Win32 SendInput with hardware scan codes (VK_LCONTROL, VK_RCONTROL + KEYEVENTF_EXTENDEDKEY, VK_1..4, VK_N, VK_RETURN, VK_ESCAPE) and live system IME",
+    "human_physical_keyboard_retest": false,
+    "ime_hkl": "0x08040804",
+    "ime_behavior_verified_visually": true,
+    "uia_tree_note": "Flutter Win32 FLUTTERVIEW exposes 0 UIA descendant nodes; verification used PerMonitorV2 physical-pixel screenshots plus read-only SQLite row/error-log checks."
+  },
+  "checks_with_workspace_focus": {
+    "left_ctrl_f_opens_and_focuses_search": {
+      "passed": true,
+      "esc_restores_workspace_focus": true
+    },
+    "right_ctrl_f_opens_and_focuses_search": {
+      "passed": true,
+      "esc_restores_workspace_focus": true
+    },
+    "left_ctrl_k_opens_command_palette": {
+      "passed": true,
+      "esc_closes_cleanly": true
+    },
+    "right_ctrl_k_opens_command_palette": {
+      "passed": true,
+      "esc_closes_cleanly": true
+    },
+    "plain_digit_shortcuts_1_to_4_switch_views": {
+      "passed": true,
+      "verified_views": [
+        "1 -> 今天 (3)",
+        "2 -> 未来 (暂无未来日程)",
+        "4 -> 分类 (4-quadrant board)",
+        "3 -> 全部 (7)"
+      ]
+    },
+    "plain_n_focuses_composer_without_leaking_character": {
+      "passed": true,
+      "leaked_character": false
+    },
+    "chinese_ime_composition_digit_selection": {
+      "passed": true,
+      "input": "ceshi -> 1",
+      "observed_preedit": "ce'shi with candidate popup anchored below composer caret; send button disabled while composing",
+      "observed_after_digit_1": "Inserted '测试' into composer, kept focus inside composer, enabled send button, did NOT trigger global shortcut '1' (view stayed on '全部')"
+    },
+    "chinese_ime_composition_enter_does_not_submit": {
+      "passed": true,
+      "input": "renwu -> Enter",
+      "observed_preedit": "测试ren'wu with send button disabled during active composition",
+      "observed_after_enter": "Committed raw preedit '测试renwu' inline inside composer, preserved composer focus, did NOT submit task"
+    }
+  },
+  "observed_edge_case": {
+    "id": "neutral_appbar_whitespace_focus_gap",
+    "severity": "low_non_blocking_ux",
+    "description": "When bringing the DontForget window to the foreground and clicking neutral non-focusable AppBar whitespace (without clicking a focusable workspace control), FocusManager.instance.primaryFocus is not inside _shortcutFocus (FocusScopeNode in home_screen.dart), so single-key/Ctrl workspace shortcuts do not fire until a workspace control or composer is focused.",
+    "workaround_verified": "Clicking any focusable workspace control (e.g., filter chip '全部') or returning from Search via Esc places focus in _shortcutFocus and all shortcuts + IME checks pass 100%.",
+    "recommended_future_fix": "Request _shortcutFocus focus on neutral workspace surface pointer-down in a future release."
+  },
+  "database_and_log_integrity": {
+    "reminders_before": 34,
+    "reminders_after_ime_enter": 34,
+    "reminders_after_cleanup": 34,
+    "db_unchanged": true,
+    "new_error_logs": 0
+  }
+}

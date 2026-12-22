@@ -1,0 +1,117 @@
+{
+  "date": "2026-12-22",
+  "stage": "49",
+  "scope": "live_windows_pixel_paired_bidirectional_lan_write_sync",
+  "app_version": "1.8.31+124",
+  "commit": "4e97860",
+  "devices": {
+    "initiator_client": {
+      "platform": "Windows",
+      "version": "1.8.31+124",
+      "pid": 27748
+    },
+    "server_peer": {
+      "device": "Pixel 8 Pro",
+      "serial": "43201FDJG000M7",
+      "platform": "Android",
+      "version": "1.8.31 (124)",
+      "lan_endpoint": "192.168.50.159:42888",
+      "adb_port_forwarding_used": false,
+      "pairing_pin": "[REDACTED_6_DIGIT_PIN]"
+    }
+  },
+  "pre_sync_backups": {
+    "windows_online_sqlite_and_dpapi_backup_verified": true,
+    "pixel_plain_dfbk2_file": "dontforget-2026-12-22-101713924.dfbackup",
+    "pixel_plain_dfbk2_verified": true,
+    "pixel_pre_schema": 17,
+    "pixel_pre_archive_bytes": 1182731,
+    "pixel_pre_no_leaked_api_credentials": true
+  },
+  "transport_and_sync_execution": {
+    "wifi_status_probe_http": 200,
+    "wifi_status_body": {
+      "status": "ok",
+      "hostname": "localhost",
+      "os": "android"
+    },
+    "triggered_via_real_windows_settings_ui": true,
+    "ui_feedback_banner": "同步差异 (9)",
+    "conflict_dialog_opened_and_verified": true,
+    "lan_server_stopped_after_sync": true,
+    "post_stop_status_probe_unreachable": true
+  },
+  "windows_state": {
+    "pre": {
+      "reminders_total": 34,
+      "active": 7,
+      "completed": 6,
+      "trashed": 21,
+      "media_records": 10,
+      "external_recordings": 10,
+      "settings": 1,
+      "dpapi_credentials": 1
+    },
+    "post": {
+      "reminders_total": 34,
+      "active": 2,
+      "completed": 11,
+      "trashed": 21,
+      "media_records": 10,
+      "external_recordings": 10,
+      "settings": 1,
+      "dpapi_credentials": 1,
+      "schema": 17,
+      "integrity_check": "ok",
+      "journal_mode": "delete",
+      "freelist_count": 0
+    },
+    "pixel_to_windows_writes_verified": {
+      "reminders_marked_completed": 5,
+      "dpapi_credentials_identical": true,
+      "protected_artifacts_identical": true,
+      "new_error_logs": 0
+    }
+  },
+  "pixel_state": {
+    "pre": {
+      "reminders_total": 30,
+      "active": 0,
+      "completed": 0,
+      "trashed": 30,
+      "media_records": 8,
+      "verified_attachments": 8,
+      "settings": 1
+    },
+    "post": {
+      "dfbk2_file": "dontforget-2026-12-22-102054208.dfbackup",
+      "archive_bytes": 1190639,
+      "schema": 17,
+      "transfer_and_media_digests_verified": true,
+      "backup_has_no_configured_api_credentials": true,
+      "reminders_total": 34,
+      "active": 2,
+      "completed": 2,
+      "trashed": 30,
+      "media_records": 10,
+      "verified_attachments": 10,
+      "settings": 1,
+      "settings_scrubbed_digest_unchanged": true
+    },
+    "windows_to_pixel_writes_verified": {
+      "reminders_inserted": 4,
+      "media_records_inserted": 2,
+      "attachments_transferred_and_sha256_verified": 2,
+      "existing_reminders_mutated": 0,
+      "scoped_logcat_errors": 0
+    }
+  },
+  "convergence_and_conflict_preservation": {
+    "reminder_id_sets_identical": true,
+    "converged_reminder_count": 34,
+    "media_id_sets_identical": true,
+    "converged_media_count": 10,
+    "non_destructive_trash_conflicts_detected": 9,
+    "trash_state_preserved_on_both_sides": true
+  }
+}
