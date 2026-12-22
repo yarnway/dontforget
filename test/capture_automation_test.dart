@@ -302,6 +302,9 @@ void main() {
       '明天09:30 :00开会',
       '明天09: 5分钟后开会',
       '明天09:30分钟后开会',
+      '明天09点30分钟后开会',
+      '明天 09 点 30 分钟后开会',
+      '明日09時30分後会議',
       '明天上午3点599分开会',
       '明天上午3点005分开会',
       '明天3 点 599分开会',
@@ -581,12 +584,25 @@ void main() {
     });
     test('malformed capture never submits a reminder', () async {
       final home = h.container.read(homeControllerProvider.notifier);
-      const source = '明天09:300开会';
-      expect(await home.processText(source, captureId: 'malformed'), isTrue);
-      final saved = await h.row('malformed');
-      expect(saved.sourceText, source);
-      expect(saved.triggerTime, isNull);
-      expect(saved.eventTime, isNull);
+      const sources = [
+        '明天09:300开会',
+        '明天09点30分钟后开会',
+        '明日09時30分後会議',
+        '明天09点30分钟后开会 @平台 #工作 !3',
+      ];
+      for (final (index, source) in sources.indexed) {
+        final captureId = 'malformed-$index';
+        expect(await home.processText(source, captureId: captureId), isTrue);
+        final saved = await h.row(captureId);
+        expect(saved.sourceText, source);
+        if (source.endsWith('!3')) {
+          expect(saved.details.project, '平台');
+          expect(saved.details.tags, ['工作']);
+          expect(saved.quadrantLevel, 3);
+        }
+        expect(saved.triggerTime, isNull, reason: source);
+        expect(saved.eventTime, isNull, reason: source);
+      }
       expect(h.notifications.scheduled, isEmpty);
     });
     test(

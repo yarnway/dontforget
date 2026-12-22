@@ -55,7 +55,7 @@ class QuickReminderParser {
     r'(?<![\d:.：])(\d+)\s*(分钟|小時|小时|minutes?|mins?|hours?|hrs?|分|時間)(?:后|後|\s+later)?(?![a-z])',
     caseSensitive: false,
   );
-  static final _relativeClockPrefix = RegExp(r'\d\s*[:：.]\s*$');
+  static final _relativeClockPrefix = RegExp(r'\d\s*[:：.点時]\s*$');
   static final _hoursUnit = RegExp(r'小时|小時|時間|hour|hr', caseSensitive: false);
   static final _dayMarker = RegExp(
     r'今天|明天|后天|今晚|明晚|明早|今早|明日|今日|today|tomorrow',
