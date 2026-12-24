@@ -95,10 +95,15 @@ void _writeCrashLog(dynamic error, StackTrace? stack) {
         }
         try {
           final exe = Platform.resolvedExecutable;
-          if (exe.isNotEmpty) {
-            candidateDirs.add(
-              p.join(p.dirname(exe), 'portable_data', 'logs'),
-            );
+          // Use only an already existing portable directory. Creating
+          // `portable_data` for a log would switch later launches to an
+          // empty portable database store.
+          final portableRoot = exe.isEmpty
+              ? null
+              : Directory(p.join(p.dirname(exe), 'portable_data'));
+          if (portableRoot != null && portableRoot.existsSync()) {
+            // A portable installation keeps its logs beside its data.
+            candidateDirs.insert(0, p.join(portableRoot.path, 'logs'));
           }
         } catch (_) {}
       } else {

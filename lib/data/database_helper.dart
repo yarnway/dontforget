@@ -805,6 +805,14 @@ class DatabaseHelper {
       final dbDirectory = Platform.isWindows
           ? await _resolveWindowsSystemDatabaseDirectory()
           : await _resolvePosixDesktopDatabaseDirectory();
+      // On Windows the sqflite default is relative to the working directory,
+      // which varies with shortcuts and protocol activation. Surface the
+      // storage screen instead of silently opening a store there.
+      if (dbDirectory == null && Platform.isWindows) {
+        throw const FileSystemException(
+          'No writable database directory is available',
+        );
+      }
       final target = dbDirectory ?? await sqflite.getDatabasesPath();
       final normalizedTarget = normalize(absolute(target));
       final candidates = [
@@ -888,36 +896,44 @@ class DatabaseHelper {
     if (localAppData != null && localAppData.isNotEmpty) {
       candidates.add(join(localAppData, 'DontForget', 'databases'));
     }
-    final exeDir = _windowsExecutableDirectory();
-    if (exeDir != null) {
-      candidates.add(join(exeDir, 'portable_data', 'databases'));
-    }
+    // `<exe_dir>\portable_data` is never chosen implicitly. Creating it here
+    // would switch every later launch to an empty portable store; the storage
+    // screen offers that directory only after explicit user confirmation.
 
     for (final candidatePath in candidates) {
       final dir = Directory(candidatePath);
+      final bool exists;
       try {
-        if (await dir.exists()) {
-          final hasExistingEntries = await dir
-              .list(followLinks: false)
-              .isEmpty
-              .then((empty) => !empty);
-          if (hasExistingEntries) {
-            // Never skip a directory that already holds data or recovery files.
-            return dir.path;
-          }
-        } else {
-          await dir.create(recursive: true);
+        exists = await dir.exists();
+      } on FileSystemException {
+        continue;
+      }
+      if (exists) {
+        // An existing directory that cannot be listed may still hold the
+        // user's database. Fail closed instead of opening an empty store
+        // elsewhere and splitting data between two locations.
+        final hasExistingEntries = await dir
+            .list(followLinks: false)
+            .any((entry) => !basename(entry.path).startsWith(_writeProbePrefix));
+        if (hasExistingEntries) {
+          // Never skip a directory that already holds data or recovery files.
+          return dir.path;
         }
-        final probe = File(join(dir.path, '.dontforget-write-probe-$pid.tmp'));
+      }
+      try {
+        if (!exists) await dir.create(recursive: true);
+        final probe = File(join(dir.path, '$_writeProbePrefix$pid.tmp'));
         await probe.writeAsString('ok', flush: true);
         await probe.delete();
         return dir.path;
-      } catch (_) {
+      } on FileSystemException {
         continue;
       }
     }
     return null;
   }
+
+  static const _writeProbePrefix = '.dontforget-write-probe-';
 
   void _initializeFactory() {
     // Initialize FFI for desktop platforms

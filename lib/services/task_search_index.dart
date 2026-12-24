@@ -104,11 +104,16 @@ class TaskSearchIndex {
       if (field.kind == TaskSearchField.project) {
         return field.text.contains(term.substring(1));
       }
-      final idx = field.text.indexOf(term);
-      if (idx == -1) return false;
-      if (idx == 0) return true;
-      final prev = field.text[idx - 1];
-      return _whitespace.hasMatch(prev);
+      // Match a standalone mention anywhere, not only the first occurrence:
+      // `mail@team @team` still contains the `@team` token.
+      for (
+        var idx = field.text.indexOf(term);
+        idx != -1;
+        idx = field.text.indexOf(term, idx + 1)
+      ) {
+        if (idx == 0 || _whitespace.hasMatch(field.text[idx - 1])) return true;
+      }
+      return false;
     }
     if (field.text.contains(term)) return true;
     if (field.kind == TaskSearchField.tag &&
