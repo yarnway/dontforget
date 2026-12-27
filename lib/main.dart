@@ -13,6 +13,7 @@ import 'services/recovery/database_recovery.dart';
 import 'services/recovery/storage_bootstrap.dart';
 import 'ui/screens/storage_unavailable_screen.dart';
 import 'app.dart';
+import 'services/crash_log_sanitizer.dart';
 import 'services/startup_trace.dart';
 import 'services/desktop_window_service.dart';
 import 'services/text_bounds.dart';
@@ -61,6 +62,8 @@ String classifyStorageBootstrapError(Object error) {
   return 'BOOTSTRAP_FAILURE';
 }
 
+final _crashLogSanitizer = CrashLogSanitizer();
+
 void _writeSanitizedBootstrapFailureLog(
   String diagnosticCode,
   Object error,
@@ -82,7 +85,12 @@ void _writeSanitizedBootstrapFailureLog(
 
 void _writeCrashLog(dynamic error, StackTrace? stack) {
   try {
-    debugPrint('DontForget Error: $error\n$stack');
+    final safeMessage = CrashLogSanitizer.sanitizeMessage(error);
+    final safeStack = CrashLogSanitizer.sanitizeStack(stack);
+    debugPrint(
+      'DontForget Error: $safeMessage${safeStack == null ? '' : '\n$safeStack'}',
+    );
+    if (!_crashLogSanitizer.allowWrite()) return;
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
       final candidateDirs = <String>[];
       if (Platform.isWindows) {
@@ -111,6 +119,11 @@ void _writeCrashLog(dynamic error, StackTrace? stack) {
           p.join(Platform.environment['HOME'] ?? '.', '.dontforget', 'logs'),
         );
       }
+      final entry = CrashLogSanitizer.formatEntry(
+        timestamp: DateTime.now(),
+        error: error,
+        stack: stack,
+      );
       for (final logDir in candidateDirs) {
         try {
           final dir = Directory(logDir);
@@ -124,11 +137,7 @@ void _writeCrashLog(dynamic error, StackTrace? stack) {
             if (prev.existsSync()) prev.deleteSync();
             logFile.renameSync(prev.path);
           }
-          final timestamp = DateTime.now().toIso8601String();
-          logFile.writeAsStringSync(
-            '[$timestamp] Error: $error\nStack: $stack\n\n',
-            mode: FileMode.append,
-          );
+          logFile.writeAsStringSync(entry, mode: FileMode.append);
           break;
         } catch (_) {
           continue;
@@ -142,7 +151,7 @@ Future<int> _handleCli(List<String> args) async {
   if (args.contains('--help') || args.contains('-h')) {
     stdout.writeln('''
 ======================================================
- DontForget CLI v1.8.23
+ DontForget CLI v1.8.32
 ======================================================
 Usage:
   dont_forget --add <content>   (-a) Quickly record a reminder
@@ -260,6 +269,12 @@ void main(List<String> args) async {
         FlutterError.presentError(details);
         _writeCrashLog(details.exception, details.stack);
       };
+
+      if (kReleaseMode) {
+        ErrorWidget.builder = (_) => buildReleaseErrorFallbackWidget(
+          languageCode: PlatformDispatcher.instance.locale.languageCode,
+        );
+      }
 
       PlatformDispatcher.instance.onError = (error, stack) {
         _writeCrashLog(error, stack);

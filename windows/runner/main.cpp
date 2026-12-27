@@ -195,6 +195,11 @@ void ActivateExistingWindow(const wchar_t *command_line) {
     HWND existing =
         ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"DontForget");
     if (existing != nullptr) {
+      DWORD existing_pid = 0;
+      ::GetWindowThreadProcessId(existing, &existing_pid);
+      if (existing_pid != 0) {
+        ::AllowSetForegroundWindow(existing_pid);
+      }
       if (::IsIconic(existing)) {
         ::ShowWindow(existing, SW_RESTORE);
       } else {
@@ -207,8 +212,12 @@ void ActivateExistingWindow(const wchar_t *command_line) {
         cds.dwData = 0x4446;  // 'DF' (DontForget)
         cds.cbData = static_cast<DWORD>((wcslen(command_line) + 1) * sizeof(wchar_t));
         cds.lpData = const_cast<wchar_t*>(command_line);
-        ::SendMessageW(existing, WM_COPYDATA, reinterpret_cast<WPARAM>(existing),
-                       reinterpret_cast<LPARAM>(&cds));
+        DWORD_PTR copy_result = 0;
+        ::SendMessageTimeoutW(existing, WM_COPYDATA,
+                              reinterpret_cast<WPARAM>(existing),
+                              reinterpret_cast<LPARAM>(&cds),
+                              SMTO_ABORTIFHUNG | SMTO_NORMAL, 3000,
+                              &copy_result);
       }
       return;
     }
@@ -216,11 +225,76 @@ void ActivateExistingWindow(const wchar_t *command_line) {
   }
 }
 
+bool IsPortableRuntime(const std::wstring& exe_path) {
+  wchar_t portable_env[4] = {};
+  const DWORD env_len =
+      ::GetEnvironmentVariableW(L"DONTFORGET_PORTABLE", portable_env, 4);
+  if (env_len == 1 && portable_env[0] == L'1') {
+    return true;
+  }
+  const size_t slash = exe_path.find_last_of(L"\\/");
+  if (slash == std::wstring::npos) {
+    return false;
+  }
+  const std::wstring portable_dir =
+      exe_path.substr(0, slash) + L"\\portable_data";
+  const DWORD attrs = ::GetFileAttributesW(portable_dir.c_str());
+  return attrs != INVALID_FILE_ATTRIBUTES &&
+         (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+bool HasExistingValidProtocolHandler() {
+  HKEY hCmdKey = nullptr;
+  if (::RegOpenKeyExW(
+          HKEY_CURRENT_USER,
+          L"Software\\Classes\\dontforget\\shell\\open\\command", 0, KEY_READ,
+          &hCmdKey) != ERROR_SUCCESS) {
+    return false;
+  }
+  DWORD type = 0;
+  DWORD byte_size = 0;
+  bool valid = false;
+  if (::RegQueryValueExW(hCmdKey, nullptr, nullptr, &type, nullptr,
+                         &byte_size) == ERROR_SUCCESS &&
+      (type == REG_SZ || type == REG_EXPAND_SZ) &&
+      byte_size >= sizeof(wchar_t) && byte_size <= 65536) {
+    std::wstring command(byte_size / sizeof(wchar_t), L'\0');
+    if (::RegQueryValueExW(
+            hCmdKey, nullptr, nullptr, &type,
+            reinterpret_cast<LPBYTE>(command.data()),
+            &byte_size) == ERROR_SUCCESS) {
+      const size_t nul = command.find(L'\0');
+      if (nul != std::wstring::npos) command.resize(nul);
+      std::wstring target;
+      if (!command.empty() && command.front() == L'"') {
+        const size_t end_quote = command.find(L'"', 1);
+        if (end_quote != std::wstring::npos && end_quote > 1) {
+          target = command.substr(1, end_quote - 1);
+        }
+      } else {
+        const size_t space = command.find(L' ');
+        target = space == std::wstring::npos ? command : command.substr(0, space);
+      }
+      if (!target.empty()) {
+        const DWORD attrs = ::GetFileAttributesW(target.c_str());
+        valid = attrs != INVALID_FILE_ATTRIBUTES &&
+                (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
+      }
+    }
+  }
+  ::RegCloseKey(hCmdKey);
+  return valid;
+}
+
 // Registers the `dontforget://` custom protocol scheme in HKCU so that toast
 // notification clicks and external links can activate the application.
+// Portable runs never hijack an already-installed application's handler.
 void RegisterProtocolHandler() {
   const std::wstring exe_path = GetExecutablePath();
   if (exe_path.empty()) {
+    return;
+  }
+  if (IsPortableRuntime(exe_path) && HasExistingValidProtocolHandler()) {
     return;
   }
 

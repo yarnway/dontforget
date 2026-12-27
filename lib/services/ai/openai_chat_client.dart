@@ -51,7 +51,7 @@ abstract final class OpenAiChatProtocol {
       throw const FormatException('Missing message in chat completion');
     }
     final rawContent = message['content'];
-    var content = rawContent is String ? rawContent.trim() : '';
+    var content = _extractContentText(rawContent).trim();
     if (content.isEmpty && allowReasoning) {
       final reasoning = message['reasoning_content'];
       if (reasoning is String) {
@@ -59,6 +59,26 @@ abstract final class OpenAiChatProtocol {
       }
     }
     return content;
+  }
+
+  static String _extractContentText(dynamic rawContent) {
+    if (rawContent is String) return rawContent;
+    if (rawContent is List) {
+      final buffer = StringBuffer();
+      for (final part in rawContent) {
+        if (part is String) {
+          buffer.write(part);
+        } else if (part is Map) {
+          final type = part['type'];
+          final text = part['text'];
+          if (text is String && (type == null || type == 'text' || type == 'output_text')) {
+            buffer.write(text);
+          }
+        }
+      }
+      return buffer.toString();
+    }
+    return '';
   }
 
   /// Non-throwing chat content extractor for tolerant multi-agent steps.

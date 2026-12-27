@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import '../data/database_helper.dart';
 import 'startup_trace.dart';
+import 'windows_protocol_service.dart';
 
 /// Immutable model representing saved window dimensions, position, and state.
 class WindowPreferences {
@@ -197,23 +199,23 @@ class DesktopWindowService {
     final maxAvailableWidth = displayBounds
         .map((d) => d.width)
         .reduce(math.max);
-    final maxAvailableHeight = displayBounds
-        .map((d) => d.height)
-        .reduce(math.max);
 
     final clampedWidth = prefs.width
         .clamp(minWidth, math.max(minWidth, maxAvailableWidth))
         .toDouble();
-    final clampedHeight = prefs.height
-        .clamp(minHeight, math.max(minHeight, maxAvailableHeight))
-        .toDouble();
 
     if (prefs.x == null || prefs.y == null) {
-      final centerX = primary.left + (primary.width - clampedWidth) / 2;
-      final centerY = primary.top + (primary.height - clampedHeight) / 2;
+      final targetWidth = prefs.width
+          .clamp(minWidth, math.max(minWidth, primary.width))
+          .toDouble();
+      final targetHeight = prefs.height
+          .clamp(minHeight, math.max(minHeight, primary.height))
+          .toDouble();
+      final centerX = primary.left + (primary.width - targetWidth) / 2;
+      final centerY = primary.top + (primary.height - targetHeight) / 2;
       return WindowPreferences(
-        width: clampedWidth,
-        height: clampedHeight,
+        width: targetWidth,
+        height: targetHeight,
         x: centerX,
         y: centerY,
         isMaximized: prefs.isMaximized,
@@ -221,34 +223,83 @@ class DesktopWindowService {
     }
 
     final titleBar = Rect.fromLTWH(prefs.x!, prefs.y!, clampedWidth, 40);
-    final isVisibleOnAnyDisplay = displayBounds.any((display) {
+    Rect? targetDisplay;
+    var bestOverlapArea = 0.0;
+    for (final display in displayBounds) {
       final intersection = display.intersect(titleBar);
-      return intersection.width >= 100 && intersection.height >= 20;
-    });
+      if (intersection.width >= 100 && intersection.height >= 20) {
+        final area = intersection.width * intersection.height;
+        if (area > bestOverlapArea) {
+          bestOverlapArea = area;
+          targetDisplay = display;
+        }
+      }
+    }
 
-    if (!isVisibleOnAnyDisplay) {
-      final centerX = primary.left + (primary.width - clampedWidth) / 2;
-      final centerY = primary.top + (primary.height - clampedHeight) / 2;
+    if (targetDisplay == null) {
+      final targetWidth = prefs.width
+          .clamp(minWidth, math.max(minWidth, primary.width))
+          .toDouble();
+      final targetHeight = prefs.height
+          .clamp(minHeight, math.max(minHeight, primary.height))
+          .toDouble();
+      final centerX = primary.left + (primary.width - targetWidth) / 2;
+      final centerY = primary.top + (primary.height - targetHeight) / 2;
       return WindowPreferences(
-        width: clampedWidth,
-        height: clampedHeight,
+        width: targetWidth,
+        height: targetHeight,
         x: centerX,
         y: centerY,
         isMaximized: prefs.isMaximized,
       );
     }
 
+    // Clamp window size against the display that actually hosts its title bar
+    // and prevent the title bar from hiding above a top-docked taskbar.
+    final hostWidth = prefs.width
+        .clamp(minWidth, math.max(minWidth, targetDisplay.width))
+        .toDouble();
+    final hostHeight = prefs.height
+        .clamp(minHeight, math.max(minHeight, targetDisplay.height))
+        .toDouble();
+    final clampedY = prefs.y! < targetDisplay.top ? targetDisplay.top : prefs.y!;
+
     return WindowPreferences(
-      width: clampedWidth,
-      height: clampedHeight,
+      width: hostWidth,
+      height: hostHeight,
       x: prefs.x,
-      y: prefs.y,
+      y: clampedY,
       isMaximized: prefs.isMaximized,
     );
   }
 
-  /// Queries all connected display viewports.
-  static Future<List<Rect>> getDisplayBounds({MethodChannel? channel}) async {
+  /// Queries all connected display viewports, placing the primary display first.
+  static Future<List<Rect>> getDisplayBounds({
+    MethodChannel? channel,
+    MethodChannel? windowsProtocolChannel,
+    double? devicePixelRatio,
+  }) async {
+    if (!kIsWeb && (windowsProtocolChannel != null || (channel == null && Platform.isWindows))) {
+      final views = PlatformDispatcher.instance.views;
+      final dpr = devicePixelRatio ??
+          (views.isNotEmpty && views.first.devicePixelRatio > 0
+              ? views.first.devicePixelRatio
+              : 1.0);
+      final areas = await WindowsProtocolService.getDisplayWorkAreas(
+        devicePixelRatio: dpr,
+        methodChannel: windowsProtocolChannel,
+      );
+      if (areas.isNotEmpty) {
+        final ordered = [
+          for (final area in areas)
+            if (area.isPrimary) area.bounds,
+          for (final area in areas)
+            if (!area.isPrimary) area.bounds,
+        ];
+        if (ordered.isNotEmpty) return ordered;
+      }
+    }
+
     final methodChannel =
         channel ??
         const MethodChannel('dev.leanflutter.plugins/screen_retriever');

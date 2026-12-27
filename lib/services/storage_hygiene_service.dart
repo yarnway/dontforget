@@ -45,6 +45,9 @@ class StorageHygieneService {
   static final RegExp _ephemeralAudioPattern = RegExp(
     r'^(audio|snap)_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\.(wav|m4a|aac)$',
   );
+  static final RegExp _abandonedDbTempFilePattern = RegExp(
+    r'^(\.dontforget-write-probe-\d+\.tmp|device-[a-z-]+\.json\.[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\.tmp)$',
+  );
   static const Set<String> _allowedMirrorTempFiles = {
     'mirror.db',
     'mirror.db-journal',
@@ -119,8 +122,20 @@ class StorageHygieneService {
     try {
       await for (final entity in databaseDirectory.list(followLinks: false)) {
         if (!isCurrent()) break;
-        if (entity is! Directory) continue;
         final name = p.basename(entity.path);
+        if (entity is File && _abandonedDbTempFilePattern.hasMatch(name)) {
+          try {
+            final stat = await entity.stat();
+            if (stat.type == FileSystemEntityType.file &&
+                stat.modified.isBefore(cutoff)) {
+              await entity.delete();
+              removedFiles++;
+              reclaimedBytes += stat.size;
+            }
+          } catch (_) {}
+          continue;
+        }
+        if (entity is! Directory) continue;
         // Only temp directories created by DatabaseHelper._backupDatabase().
         // Never touch recovery-*, schema-upgrade-*, or pre-migration-* folders.
         if (!name.startsWith('backup-')) continue;

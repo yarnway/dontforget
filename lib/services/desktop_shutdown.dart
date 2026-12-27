@@ -67,23 +67,20 @@ Future<void> shutdownDesktopApp({
   required AsyncVoid destroyWindow,
   required void Function(int code) exitProcess,
   void Function(Object error, StackTrace stack)? onError,
+  Duration stepTimeout = const Duration(seconds: 4),
 }) async {
-  if (saveState != null) {
+  Future<void> runStep(AsyncVoid step) async {
     try {
-      await saveState();
+      await step().timeout(stepTimeout);
     } catch (error, stack) {
       onError?.call(error, stack);
     }
   }
-  try {
-    await closeStorage();
-  } catch (error, stack) {
-    onError?.call(error, stack);
+
+  if (saveState != null) {
+    await runStep(saveState);
   }
-  try {
-    await destroyWindow();
-  } catch (error, stack) {
-    onError?.call(error, stack);
-  }
+  await runStep(closeStorage);
+  await runStep(destroyWindow);
   exitProcess(0);
 }

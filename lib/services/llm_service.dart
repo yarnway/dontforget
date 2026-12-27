@@ -68,10 +68,12 @@ class LLMService {
   final PriorityModelRouter _router = PriorityModelRouter(
     attemptTimeout: const Duration(seconds: 25),
     totalTimeout: const Duration(seconds: 45),
+    maxTransientRetries: 1,
   );
   final PriorityModelRouter _heavyRouter = PriorityModelRouter(
     attemptTimeout: const Duration(seconds: 60),
     totalTimeout: const Duration(seconds: 90),
+    maxTransientRetries: 1,
   );
   final Set<CancelToken> _activeRoutes = {};
   final Dio Function()? probeClientFactory;

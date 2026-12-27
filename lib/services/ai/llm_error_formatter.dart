@@ -19,6 +19,46 @@ abstract final class LlmErrorFormatter {
       _ => zh,
     };
     if (error is AiRouteFailure) {
+      final kinds = error.failures.values.toSet();
+      if (kinds.length == 1) {
+        return switch (kinds.single) {
+          AiFailureKind.authentication => pick(
+            'AI 服务尚未授权，请检查设置中的密钥。',
+            'AI authentication failed. Check the API key in Settings.',
+            'AI認証に失敗しました。設定のAPIキーを確認してください。',
+          ),
+          AiFailureKind.quotaExceeded => pick(
+            'AI 服务余额不足，请检查服务商账户。',
+            'Insufficient AI account balance or quota. Check your provider billing.',
+            'AIサービスの残高またはクォータが不足しています。アカウントを確認してください。',
+          ),
+          AiFailureKind.rateLimited => pick(
+            'AI 服务繁忙，请稍后重试。',
+            'AI service rate limit reached. Please retry shortly.',
+            'AIサービスが混雑しています。しばらくして再試行してください。',
+          ),
+          AiFailureKind.timeout => pick(
+            'AI 响应较慢，请稍后重试。',
+            'AI response timed out. Please retry shortly.',
+            'AIの応答がタイムアウトしました。しばらくして再試行してください。',
+          ),
+          AiFailureKind.configuration => pick(
+            'AI 配置暂不可用，请检查模型设置。',
+            'Invalid AI request configuration. Check model settings.',
+            'AI設定が無効です。モデル設定を確認してください。',
+          ),
+          AiFailureKind.invalidResponse => pick(
+            '暂未识别出有效任务，可在详情中手动完善。',
+            'Could not parse a structured task. You can refine it in task details.',
+            '有効なタスクを認識できませんでした。詳細画面から手動で編集できます。',
+          ),
+          AiFailureKind.unavailable => pick(
+            '已启用的模型暂未完成任务提取，请检查模型配置或稍后重试。',
+            'Enabled AI models could not complete extraction. Check model settings or retry later.',
+            '有効なAIモデルで抽出を完了できませんでした。設定を確認するか後で再試行してください。',
+          ),
+        };
+      }
       return pick(
         '已启用的模型暂未完成任务提取，请检查模型配置或稍后重试。',
         'Enabled AI models could not complete extraction. Check model settings or retry later.',

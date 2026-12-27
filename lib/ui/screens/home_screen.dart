@@ -179,6 +179,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     debugLabel: 'workspace-shortcuts',
     skipTraversal: true,
   );
+  bool _shortcutFocusCheckScheduled = false;
   WorkspaceToolsCommand? _toolsCommand;
   late final bool Function() _nativeToolsHandler = _openNativeTools;
   late final bool Function() _nativeSearchHandler = _openNativeSearch;
@@ -501,7 +502,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       // Desktop/mobile timers can pause while hidden or asleep. Reconcile from
       // current task state instead of waiting for another timer/broadcast.
       unawaited(_refreshClockAndReminders());
+      _scheduleShortcutFocusIfUnfocused();
     }
+  }
+
+  void _scheduleShortcutFocusIfUnfocused() {
+    if (!mounted ||
+        !_runtimeActive ||
+        _toolBlocked ||
+        _shortcutFocusCheckScheduled) {
+      return;
+    }
+    _shortcutFocusCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _shortcutFocusCheckScheduled = false;
+      if (!mounted ||
+          !_runtimeActive ||
+          _toolBlocked ||
+          _shortcutFocus.hasFocus ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      final primary = FocusManager.instance.primaryFocus;
+      if (primary == null || _shortcutFocus.ancestors.contains(primary)) {
+        _shortcutFocus.requestFocus();
+      }
+    });
   }
 
   Future<void> _refreshClockAndReminders() async {
@@ -616,17 +642,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         _handleGlobalKeyEvent(event);
         return KeyEventResult.ignored;
       },
-      child: PopScope(
-        canPop: _activeTool == null && !_isSearchOpen,
-        onPopInvokedWithResult: (didPop, _) {
-          if (didPop) return;
-          if (_activeTool != null) {
-            _closeWorkspaceTool();
-          } else if (_isSearchOpen) {
-            _closeSearch();
-          }
-        },
-        child: Scaffold(
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => _scheduleShortcutFocusIfUnfocused(),
+        child: PopScope(
+          canPop: _activeTool == null && !_isSearchOpen,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            if (_activeTool != null) {
+              _closeWorkspaceTool();
+            } else if (_isSearchOpen) {
+              _closeSearch();
+            }
+          },
+          child: Scaffold(
           extendBodyBehindAppBar: false,
           appBar: AppBar(
             toolbarHeight: MediaQuery.sizeOf(context).height < 520
@@ -1167,6 +1196,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ),
         ),
       ),
+    ),
     );
   }
 }

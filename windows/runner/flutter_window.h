@@ -52,11 +52,12 @@ class FlutterWindow : public Win32Window {
   HANDLE upgrade_exit_event_ = nullptr;
   HANDLE upgrade_exit_wait_ = nullptr;
 
-  // Buffers early WM_COPYDATA / upgrade-exit signals until Dart registers its
-  // protocol channel handler and sends the "initialize" handshake.
+  // Buffers early WM_COPYDATA / upgrade-exit / session-end signals until Dart
+  // registers its protocol channel handler and sends the "initialize" handshake.
   bool protocol_ready_ = false;
   std::optional<std::string> pending_protocol_url_;
   bool pending_upgrade_exit_ = false;
+  bool pending_session_end_ = false;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

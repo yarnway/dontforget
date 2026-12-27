@@ -149,11 +149,16 @@ class WindowsProtocolService {
   static void initialize({
     void Function(ProtocolRoute route)? onRoute,
     Future<void> Function()? onUpgradeExit,
+    Future<void> Function()? onSessionEnd,
   }) {
     _onRouteReceived = onRoute;
     channel.setMethodCallHandler((call) async {
       if (call.method == 'onUpgradeExit') {
         await onUpgradeExit?.call();
+        return;
+      }
+      if (call.method == 'onSessionEnd') {
+        await onSessionEnd?.call();
         return;
       }
       if (call.method == 'onProtocolUrl') {
@@ -167,6 +172,55 @@ class WindowsProtocolService {
     unawaited(
       channel.invokeMethod<void>('initialize').catchError((Object _) {}),
     );
+  }
+
+  /// Queries Windows monitor work areas (excluding taskbars) scaled into the
+  /// same logical coordinate space used by `window_manager`.
+  static Future<List<({Rect bounds, bool isPrimary})>> getDisplayWorkAreas({
+    double devicePixelRatio = 1.0,
+    MethodChannel? methodChannel,
+  }) async {
+    final safeDpr =
+        devicePixelRatio.isFinite && devicePixelRatio > 0 ? devicePixelRatio : 1.0;
+    try {
+      final raw = await (methodChannel ?? channel).invokeMethod<dynamic>(
+        'getDisplayWorkAreas',
+        {'devicePixelRatio': safeDpr},
+      );
+      if (raw is! List) return const [];
+      final areas = <({Rect bounds, bool isPrimary})>[];
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final left = item['left'];
+        final top = item['top'];
+        final width = item['width'];
+        final height = item['height'];
+        if (left is! num ||
+            top is! num ||
+            width is! num ||
+            height is! num ||
+            !left.isFinite ||
+            !top.isFinite ||
+            !width.isFinite ||
+            !height.isFinite ||
+            width <= 0 ||
+            height <= 0) {
+          continue;
+        }
+        areas.add((
+          bounds: Rect.fromLTWH(
+            left.toDouble(),
+            top.toDouble(),
+            width.toDouble(),
+            height.toDouble(),
+          ),
+          isPrimary: item['isPrimary'] == true,
+        ));
+      }
+      return areas;
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// Cleans up method channel handlers.

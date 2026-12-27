@@ -237,6 +237,7 @@ class _MyAppState extends ConsumerState<MyApp>
         onUpgradeExit: () async {
           await _upgradeExit?.request();
         },
+        onSessionEnd: _closeStorageAndExit,
       );
     }
     _recovery.addListener(_onRecoveryChanged);

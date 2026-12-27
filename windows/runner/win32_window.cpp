@@ -137,10 +137,39 @@ bool Win32Window::Create(const std::wstring& title,
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
+  int initial_x = Scale(origin.x, scale_factor);
+  int initial_y = Scale(origin.y, scale_factor);
+  int initial_w = Scale(size.width, scale_factor);
+  int initial_h = Scale(size.height, scale_factor);
+
+  MONITORINFO monitor_info{};
+  monitor_info.cbSize = sizeof(MONITORINFO);
+  if (GetMonitorInfoW(monitor, &monitor_info)) {
+    const int work_w =
+        monitor_info.rcWork.right - monitor_info.rcWork.left;
+    const int work_h =
+        monitor_info.rcWork.bottom - monitor_info.rcWork.top;
+    if (work_w > 0 && initial_w > work_w) {
+      initial_w = work_w;
+    }
+    if (work_h > 0 && initial_h > work_h) {
+      initial_h = work_h;
+    }
+    if (initial_x < monitor_info.rcWork.left ||
+        initial_x + initial_w > monitor_info.rcWork.right) {
+      initial_x = monitor_info.rcWork.left +
+                  ((work_w > initial_w) ? (work_w - initial_w) / 2 : 0);
+    }
+    if (initial_y < monitor_info.rcWork.top ||
+        initial_y + initial_h > monitor_info.rcWork.bottom) {
+      initial_y = monitor_info.rcWork.top +
+                  ((work_h > initial_h) ? (work_h - initial_h) / 2 : 0);
+    }
+  }
+
   HWND window = CreateWindow(
       window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
+      initial_x, initial_y, initial_w, initial_h,
       nullptr, nullptr, GetModuleHandle(nullptr), this);
 
   if (!window) {

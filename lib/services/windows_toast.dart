@@ -45,9 +45,16 @@ class WindowsToast {
   /// never wedge recovery, backup restore, or graceful upgrade exit.
   static const processTimeout = Duration(seconds: 10);
 
+  // XML 1.0 forbids ASCII control characters below 0x20 except tab/LF/CR.
+  // Stripping them prevents WinRT XmlDocument.LoadXml/CreateTextNode failures.
+  static final RegExp _xmlIllegalControlChars = RegExp(
+    r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]',
+  );
+
   // PowerShell 5.1 treats ASCII apostrophe AND Unicode curly single quotes
   // (U+2018, U+2019, U+201A, U+201B) as single-quoted string delimiters.
   static String _escape(String value) => value
+      .replaceAll(_xmlIllegalControlChars, '')
       .replaceAll("'", "''")
       .replaceAll('\u2018', '\u2018\u2018')
       .replaceAll('\u2019', '\u2019\u2019')
@@ -282,8 +289,32 @@ class WindowsToast {
     }
   }
 
+  /// Resolves Windows PowerShell via `%SystemRoot%` so toast notifications keep
+  /// working even when the process inherits a minimal or corrupted `PATH`.
+  @visibleForTesting
+  static String resolvePowerShellExecutable({
+    Map<String, String>? environment,
+    bool Function(String path)? fileExists,
+  }) {
+    final env = environment ?? Platform.environment;
+    final exists = fileExists ?? (path) => File(path).existsSync();
+    final systemRoot = (env['SystemRoot'] ?? env['WINDIR'] ?? '').trim();
+    if (systemRoot.isNotEmpty) {
+      final cleanRoot = systemRoot.replaceFirst(RegExp(r'[\\/]+$'), '');
+      final fullPath =
+          '$cleanRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+      try {
+        if (exists(fullPath)) return fullPath;
+      } catch (_) {}
+    }
+    return 'powershell';
+  }
+
   static Future<ProcessResult> _runPowerShell(List<String> arguments) async {
-    final process = await Process.start('powershell', arguments);
+    final process = await Process.start(
+      resolvePowerShellExecutable(),
+      arguments,
+    );
     final stdoutFuture = process.stdout
         .transform(const Utf8Decoder(allowMalformed: true))
         .join();

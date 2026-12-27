@@ -239,11 +239,13 @@ void main() {
         ],
       });
       await rejected;
-      expect(adapter.requests, hasLength(1));
+      final requestsBeforeRetry = adapter.requests.length;
+      expect(requestsBeforeRetry, inInclusiveRange(1, 3));
       await expectLater(
         service.probeLocalInferenceEndpoints(),
         throwsStateError,
       );
+      expect(adapter.requests, hasLength(requestsBeforeRetry));
     },
   );
 }

@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-27",
+  "stage": "53",
+  "scope": "windows_local_running_upgrade_124_to_125",
+  "from_version": "1.8.31+124",
+  "to_version": "1.8.32+125",
+  "from_pid": 27748,
+  "to_pid": 34636,
+  "packages": {
+    "installer": {
+      "file": "DontForget_Setup_v1.8.32.exe",
+      "bytes": 13552599,
+      "sha256": "fc48a12418b0ab091e9d4b1d146fa9d066b91ee284234bd7ff972095f59c0002",
+      "signing": "unsigned"
+    },
+    "portable_zip": {
+      "file": "DontForget_Windows_Portable_v1.8.32.zip",
+      "bytes": 15944902,
+      "sha256": "62e7fe67c1b30d5455a87899a52176ebad33cc1b1c33b17e771d5d326c8f3368"
+    },
+    "material_icons_bytes": 32976
+  },
+  "pre_upgrade_backup": {
+    "restricted_acl_dir": "%LOCALAPPDATA%\\DontForgetRecovery\\upgrade-125-local-2026-12-27",
+    "online_sqlite_and_dpapi_verified": true
+  },
+  "running_upgrade_execution": {
+    "initial_noclose_flag_probe": {
+      "command_flag": "/NOCLOSEAPPLICATIONS",
+      "exit_code": 5,
+      "behavior": "Expected fail-closed when /NOCLOSEAPPLICATIONS disables graceful shutdown while PID 27748 holds audioplayers_windows_plugin.dll; rolled back cleanly without damaging 1.8.31+124."
+    },
+    "graceful_running_upgrade": {
+      "window_visible_before_upgrade": true,
+      "force_kill_used": false,
+      "inno_exit_code": 0,
+      "graceful_exit_signal_logged": true,
+      "single_instance_mutex_released_gracefully": true,
+      "graceful_exit_duration_ms": 623,
+      "installed_file_version": "1.8.32+125",
+      "installed_product_version": "1.8.32+125"
+    }
+  },
+  "post_install_and_reopen_verification": {
+    "installed_files_matched": 27,
+    "expected_files": 27,
+    "mismatches": 0,
+    "unexpected_extra_files": 0,
+    "start_menu_reopen_ok": true,
+    "reopened_pid": 34636,
+    "reopened_window_title": "DontForget",
+    "reopened_window_visible": true,
+    "schema": 17,
+    "journal_mode": "delete",
+    "integrity_check": "ok",
+    "freelist_count": 0,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "all_business_fields_equal_post_install": true,
+    "all_business_fields_equal_post_reopen": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_count": 1,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true,
+    "new_error_logs": 0
+  },
+  "live_feature_and_portable_checks": {
+    "neutral_appbar_click_then_ctrl_f_opens_search": true,
+    "esc_restores_workspace": true,
+    "portable_special_path_stripped_path_cli_help_ok": true,
+    "portable_preserves_installed_hkcu_protocol": true
+  }
+}

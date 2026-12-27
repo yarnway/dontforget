@@ -1,12 +1,60 @@
 #include "flutter_window.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cwchar>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "flutter/generated_plugin_registrant.h"
 #include "utils.h"
+
+namespace {
+
+struct MonitorWorkArea {
+  double left;
+  double top;
+  double width;
+  double height;
+  bool is_primary;
+};
+
+struct MonitorEnumContext {
+  double device_pixel_ratio;
+  std::vector<MonitorWorkArea> areas;
+};
+
+BOOL CALLBACK CollectMonitorWorkAreas(HMONITOR monitor,
+                                      HDC /*hdc*/,
+                                      LPRECT /*clip_rect*/,
+                                      LPARAM user_data) {
+  auto* ctx = reinterpret_cast<MonitorEnumContext*>(user_data);
+  if (ctx == nullptr) return FALSE;
+  MONITORINFO mi{};
+  mi.cbSize = sizeof(MONITORINFO);
+  if (::GetMonitorInfoW(monitor, &mi)) {
+    const double dpr = ctx->device_pixel_ratio;
+    const double left = static_cast<double>(mi.rcWork.left) / dpr;
+    const double top = static_cast<double>(mi.rcWork.top) / dpr;
+    const double width =
+        static_cast<double>(mi.rcWork.right - mi.rcWork.left) / dpr;
+    const double height =
+        static_cast<double>(mi.rcWork.bottom - mi.rcWork.top) / dpr;
+    if (width > 0.0 && height > 0.0) {
+      ctx->areas.push_back(MonitorWorkArea{
+          left,
+          top,
+          width,
+          height,
+          (mi.dwFlags & MONITORINFOF_PRIMARY) != 0,
+      });
+    }
+  }
+  return TRUE;
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project,
                              bool show_on_create)
@@ -41,12 +89,57 @@ bool FlutterWindow::OnCreate() {
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
+        if (call.method_name() == "getDisplayWorkAreas") {
+          double dpr = 1.0;
+          if (call.arguments() != nullptr) {
+            if (const auto* args =
+                    std::get_if<flutter::EncodableMap>(call.arguments())) {
+              const auto it =
+                  args->find(flutter::EncodableValue("devicePixelRatio"));
+              if (it != args->end()) {
+                if (const auto* value = std::get_if<double>(&it->second)) {
+                  if (std::isfinite(*value) && *value > 0.0) {
+                    dpr = *value;
+                  }
+                }
+              }
+            }
+          }
+          MonitorEnumContext ctx{dpr, {}};
+          ::EnumDisplayMonitors(nullptr, nullptr, &CollectMonitorWorkAreas,
+                                reinterpret_cast<LPARAM>(&ctx));
+          flutter::EncodableList list;
+          list.reserve(ctx.areas.size());
+          for (const auto& area : ctx.areas) {
+            flutter::EncodableMap entry;
+            entry[flutter::EncodableValue("left")] =
+                flutter::EncodableValue(area.left);
+            entry[flutter::EncodableValue("top")] =
+                flutter::EncodableValue(area.top);
+            entry[flutter::EncodableValue("width")] =
+                flutter::EncodableValue(area.width);
+            entry[flutter::EncodableValue("height")] =
+                flutter::EncodableValue(area.height);
+            entry[flutter::EncodableValue("isPrimary")] =
+                flutter::EncodableValue(area.is_primary);
+            list.emplace_back(std::move(entry));
+          }
+          result->Success(flutter::EncodableValue(std::move(list)));
+          return;
+        }
         if (call.method_name() != "initialize") {
           result->NotImplemented();
           return;
         }
         protocol_ready_ = true;
         result->Success();
+        if (pending_session_end_) {
+          pending_session_end_ = false;
+          if (protocol_channel_) {
+            protocol_channel_->InvokeMethod("onSessionEnd", nullptr);
+          }
+          return;
+        }
         if (pending_upgrade_exit_) {
           pending_upgrade_exit_ = false;
           if (protocol_channel_) {
@@ -152,6 +245,7 @@ void FlutterWindow::OnDestroy() {
   protocol_ready_ = false;
   pending_protocol_url_.reset();
   pending_upgrade_exit_ = false;
+  pending_session_end_ = false;
   protocol_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -188,6 +282,19 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       }
       return 0;
     }
+  }
+  // Normal Windows shutdown, restart, or user logoff: consent promptly and
+  // flush pending drafts, window bounds, and SQLite before OS termination.
+  if (message == WM_QUERYENDSESSION) return TRUE;
+  if (message == WM_ENDSESSION) {
+    if (wparam && protocol_channel_) {
+      if (protocol_ready_) {
+        protocol_channel_->InvokeMethod("onSessionEnd", nullptr);
+      } else {
+        pending_session_end_ = true;
+      }
+    }
+    return 0;
   }
   if (message == WM_HOTKEY && capture_hotkey_ && capture_channel_ &&
       capture_hotkey_->Matches(wparam, lparam)) {

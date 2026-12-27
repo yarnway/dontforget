@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNNER_MAIN = ROOT / 'windows' / 'runner' / 'main.cpp'
 FLUTTER_WINDOW_H = ROOT / 'windows' / 'runner' / 'flutter_window.h'
 FLUTTER_WINDOW_CPP = ROOT / 'windows' / 'runner' / 'flutter_window.cpp'
+WIN32_WINDOW_CPP = ROOT / 'windows' / 'runner' / 'win32_window.cpp'
 INSTALLER_ISS = ROOT / 'windows_installer' / 'installer.iss'
 DART_MAIN = ROOT / 'lib' / 'main.dart'
 
@@ -59,6 +60,25 @@ class WindowsRunnerCliTests(unittest.TestCase):
         self.assertIn(r'Software\Classes\AppUserModelId\DontForget', iss)
         for forbidden in ('TerminateProcess', 'taskkill', 'Stop-Process', 'WM_DESTROY'):
             self.assertNotIn(forbidden, iss)
+
+    def test_runner_handles_os_session_end_and_multi_monitor_work_areas(self):
+        header = FLUTTER_WINDOW_H.read_text(encoding='utf-8')
+        cpp = FLUTTER_WINDOW_CPP.read_text(encoding='utf-8')
+        win32_cpp = WIN32_WINDOW_CPP.read_text(encoding='utf-8')
+        self.assertIn('pending_session_end_', header)
+        self.assertIn('onSessionEnd', cpp)
+        self.assertIn('getDisplayWorkAreas', cpp)
+        self.assertIn('EnumDisplayMonitors', cpp)
+        self.assertIn('GetMonitorInfoW', cpp)
+        self.assertIn('GetMonitorInfoW(monitor, &monitor_info)', win32_cpp)
+
+    def test_runner_hardens_second_launch_activation_and_portable_protocol_isolation(self):
+        main_source = RUNNER_MAIN.read_text(encoding='utf-8')
+        self.assertIn('AllowSetForegroundWindow', main_source)
+        self.assertIn('SendMessageTimeoutW', main_source)
+        self.assertIn('SMTO_ABORTIFHUNG', main_source)
+        self.assertIn('IsPortableRuntime', main_source)
+        self.assertIn('HasExistingValidProtocolHandler', main_source)
 
 
 if __name__ == '__main__':

@@ -5,6 +5,7 @@ import '../../models/ai_profile.dart';
 enum AiFailureKind {
   configuration,
   authentication,
+  quotaExceeded,
   rateLimited,
   unavailable,
   timeout,
@@ -53,11 +54,15 @@ class PriorityModelRouter {
     this.attemptTimeout = const Duration(seconds: 12),
     this.totalTimeout = const Duration(seconds: 30),
     this.cooldown = const Duration(seconds: 30),
+    this.maxTransientRetries = 0,
+    this.retryDelay = const Duration(milliseconds: 400),
   }) : _now = now ?? DateTime.now;
   final DateTime Function() _now;
   final Duration attemptTimeout;
   final Duration totalTimeout;
   final Duration cooldown;
+  final int maxTransientRetries;
+  final Duration retryDelay;
   final Map<String, _Health> _health = {};
 
   Future<AiRouteResult<T>> execute<T>({
@@ -77,7 +82,11 @@ class PriorityModelRouter {
     _health.removeWhere(
       (id, value) => !ids.contains(id) || !value.until.isAfter(_now()),
     );
-    final selected = allowFallback ? candidates : candidates.take(1);
+    final selected = (allowFallback ? candidates : candidates.take(1)).toList(
+      growable: false,
+    );
+    final allowSingleProfileRetry =
+        maxTransientRetries > 0 && selected.length == 1;
     final attempts = <String>[];
     final failures = <String, AiFailureKind>{};
     final elapsed = Stopwatch()..start();
@@ -97,79 +106,139 @@ class PriorityModelRouter {
         failures[profile.id] = health.kind;
         continue;
       }
-      final remaining = totalTimeout - elapsed.elapsed;
-      if (remaining <= Duration.zero) break;
-      final usesRemainingBudget = remaining <= attemptTimeout;
-      final limit = usesRemainingBudget ? remaining : attemptTimeout;
-      final attemptToken = CancelToken();
-      var settled = false;
-      // Ignore cancellation after this attempt finishes, and never forward the
-      // parent's potentially sensitive cancellation reason to another provider.
-      unawaited(
-        cancelToken?.whenCancel.then((_) {
-          if (!settled) attemptToken.cancel('Request cancelled');
-        }),
-      );
-      attempts.add(profile.id);
-      try {
-        final value =
-            await Future.any<T>([
-              Future.sync(() => request(profile, attemptToken)),
-              attemptToken.whenCancel.then<T>((error) => throw error),
-            ]).timeout(
-              limit,
-              onTimeout: () {
-                // Timer resolution may round a sub-millisecond remainder down.
-                // Once the total-budget timer fires, never launch another host.
-                if (usesRemainingBudget) totalBudgetExpired = true;
-                attemptToken.cancel('Attempt timed out');
-                throw TimeoutException('Attempt timed out');
-              },
-            );
-        if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
-        if (elapsed.elapsed >= totalTimeout) {
+      var retriesLeft = allowSingleProfileRetry ? maxTransientRetries : 0;
+      while (true) {
+        final remaining = totalTimeout - elapsed.elapsed;
+        if (remaining <= Duration.zero) {
           totalBudgetExpired = true;
-          throw TimeoutException('Total request budget expired');
+          break;
         }
-        _health.remove(profile.id);
-        return AiRouteResult(
-          value,
-          profile.id,
-          List.unmodifiable(attempts),
-          profile.id != candidates.first.id,
+        final usesRemainingBudget = remaining <= attemptTimeout;
+        final limit = usesRemainingBudget ? remaining : attemptTimeout;
+        final attemptToken = CancelToken();
+        var settled = false;
+        // Ignore cancellation after this attempt finishes, and never forward the
+        // parent's potentially sensitive cancellation reason to another provider.
+        unawaited(
+          cancelToken?.whenCancel.then((_) {
+            if (!settled) attemptToken.cancel('Request cancelled');
+          }),
         );
-      } catch (error) {
-        if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
-        final kind = _classify(error);
-        failures[profile.id] = kind;
-        if (!_health.containsKey(profile.id) && _health.length >= 16) {
-          _health.remove(_health.keys.first);
-        }
-        if (kind == AiFailureKind.rateLimited ||
-            kind == AiFailureKind.unavailable ||
-            kind == AiFailureKind.timeout) {
-          _health[profile.id] = _Health(profile, _now().add(cooldown), kind);
-        } else {
+        attempts.add(profile.id);
+        try {
+          final value =
+              await Future.any<T>([
+                Future.sync(() => request(profile, attemptToken)),
+                attemptToken.whenCancel.then<T>((error) => throw error),
+              ]).timeout(
+                limit,
+                onTimeout: () {
+                  // Timer resolution may round a sub-millisecond remainder down.
+                  // Once the total-budget timer fires, never launch another host.
+                  if (usesRemainingBudget) totalBudgetExpired = true;
+                  attemptToken.cancel('Attempt timed out');
+                  throw TimeoutException('Attempt timed out');
+                },
+              );
+          if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
+          if (elapsed.elapsed >= totalTimeout) {
+            totalBudgetExpired = true;
+            throw TimeoutException('Total request budget expired');
+          }
           _health.remove(profile.id);
+          return AiRouteResult(
+            value,
+            profile.id,
+            List.unmodifiable(attempts),
+            profile.id != candidates.first.id,
+          );
+        } catch (error) {
+          if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
+          final kind = _classify(error);
+          if (retriesLeft > 0 && _isTransientRetryable(error)) {
+            final wait = _computeRetryDelay(error);
+            final budgetAfterWait = totalTimeout - elapsed.elapsed - wait;
+            if (budgetAfterWait > const Duration(milliseconds: 500)) {
+              retriesLeft--;
+              await _cancellableDelay(wait, cancelToken);
+              if (cancelToken?.isCancelled ?? false) {
+                throw cancelToken!.cancelError!;
+              }
+              continue;
+            }
+          }
+          failures[profile.id] = kind;
+          if (!_health.containsKey(profile.id) && _health.length >= 16) {
+            _health.remove(_health.keys.first);
+          }
+          if (kind == AiFailureKind.rateLimited ||
+              kind == AiFailureKind.unavailable ||
+              kind == AiFailureKind.timeout) {
+            _health[profile.id] = _Health(profile, _now().add(cooldown), kind);
+          } else {
+            _health.remove(profile.id);
+          }
+          break;
+        } finally {
+          settled = true;
         }
-      } finally {
-        settled = true;
       }
     }
     throw AiRouteFailure(Map.unmodifiable(failures));
+  }
+
+  bool _isTransientRetryable(Object error) {
+    if (error is! DioException) return false;
+    final code = error.response?.statusCode;
+    if (code != null) {
+      return const [429, 502, 503, 504].contains(code);
+    }
+    return error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.connectionError;
+  }
+
+  Duration _computeRetryDelay(Object error) {
+    if (error is DioException) {
+      final header = error.response?.headers.value('retry-after')?.trim();
+      final seconds = header == null ? null : int.tryParse(header);
+      if (seconds != null && seconds > 0) {
+        final boundedMs = (seconds * 1000).clamp(100, 2000);
+        return Duration(milliseconds: boundedMs);
+      }
+    }
+    return retryDelay;
+  }
+
+  Future<void> _cancellableDelay(Duration duration, CancelToken? cancelToken) {
+    if (duration <= Duration.zero) return Future<void>.value();
+    final completer = Completer<void>();
+    final timer = Timer(duration, () {
+      if (!completer.isCompleted) completer.complete();
+    });
+    unawaited(
+      cancelToken?.whenCancel.then((_) {
+        timer.cancel();
+        if (!completer.isCompleted) completer.complete();
+      }),
+    );
+    return completer.future;
   }
 
   AiFailureKind _classify(Object error) {
     if (error is TimeoutException) return AiFailureKind.timeout;
     if (error is FormatException) return AiFailureKind.invalidResponse;
     if (error is DioException) {
-      if (const [401, 403].contains(error.response?.statusCode)) {
+      final code = error.response?.statusCode;
+      if (const [401, 403].contains(code)) {
         return AiFailureKind.authentication;
       }
-      if (const [400, 404, 422].contains(error.response?.statusCode)) {
+      if (code == 402) {
+        return AiFailureKind.quotaExceeded;
+      }
+      if (const [400, 404, 422].contains(code)) {
         return AiFailureKind.configuration;
       }
-      if (error.response?.statusCode == 429) return AiFailureKind.rateLimited;
+      if (code == 429) return AiFailureKind.rateLimited;
       if (const [
         DioExceptionType.connectionTimeout,
         DioExceptionType.sendTimeout,

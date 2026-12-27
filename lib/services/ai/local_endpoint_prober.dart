@@ -68,18 +68,16 @@ abstract final class LocalEndpointProber {
     CancelToken? cancelToken,
   }) async {
     checkActive();
-    final results = <LocalInferenceEndpoint>[];
-    for (final spec in _specs) {
-      checkActive();
-      results.add(
-        await _probeOne(
+    final results = await Future.wait<LocalInferenceEndpoint>([
+      for (final spec in _specs)
+        _probeOne(
           client,
           spec,
           checkActive,
           cancelToken: cancelToken,
         ),
-      );
-    }
+    ]);
+    checkActive();
     return results;
   }
 
