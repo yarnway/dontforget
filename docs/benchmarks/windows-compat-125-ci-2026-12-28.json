@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-28",
+  "stage": "53",
+  "scope": "windows_ci_125_portable_compat_endsession_storage_guard_and_single_instance",
+  "source_run_id": 52116069904,
+  "revision": "1bfb8f5031c20ae64fa424ae34f517661c2e8865",
+  "artifact": "DontForget_Windows_Portable_v1.8.32.zip",
+  "artifact_sha256": "b11082d3c3307c2a32f688f0b50ce890cc4d50069c075ac9cc97a9df0d34d18d",
+  "scenarios": {
+    "pe_and_manifest": {
+      "dont_forget_exe_pe": "OS=6.0,Subsystem=6.0",
+      "sqlite3_dll_pe": "OS=6.0,Subsystem=6.0",
+      "manifest_has_per_monitor_v2": true,
+      "manifest_has_long_path_aware": true,
+      "material_icons_bytes": 32976
+    },
+    "portable_compat_and_wm_endsession_flush": {
+      "environment": "win10 #100% 中文 portable directory, lowercase drive letter, Zone.Identifier=3 MOTW, System32-only PATH, isolated fake APPDATA/LOCALAPPDATA",
+      "cold_launches_verified": 2,
+      "wm_queryendsession_consented_true": true,
+      "wm_endsession_clean_exit_codes": [0, 0],
+      "wm_endsession_elapsed_ms": [281, 282],
+      "db_schema": 17,
+      "db_integrity_check": "ok",
+      "db_journal_mode": "delete",
+      "mirror_db_flushed_on_endsession": true,
+      "mirror_db_schema": 17,
+      "mirror_db_integrity_check": "ok",
+      "ha_snapshot_flushed_on_endsession": true,
+      "fake_local_orphan_files": 0,
+      "installed_hkcu_protocol_preserved": true
+    },
+    "storage_unavailable_and_sanitized_log": {
+      "trigger": "Synthetic recovery.pending.json in isolated portable_data/databases (real %APPDATA% untouched)",
+      "storage_unavailable_screen_rendered": true,
+      "diagnostic_code_displayed": "RECOVERY_RESTARTREQUIRED",
+      "portable_error_log_written": true,
+      "error_log_leaks_username_or_home_path": false
+    },
+    "single_instance_tray_activation": {
+      "was_hidden_before_second_launch": true,
+      "second_launch_exit_code": 0,
+      "second_launch_elapsed_ms": 94,
+      "existing_window_restored_visible": true,
+      "wm_endsession_clean_exit_code": 0,
+      "wm_endsession_elapsed_ms": 281
+    }
+  },
+  "installed_app_reverified_untouched": {
+    "reopened_pid": 32184,
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "external_recordings": 10,
+    "new_error_logs": 0
+  }
+}
