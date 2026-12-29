@@ -13,6 +13,7 @@ class SharedMinuteClock extends ValueNotifier<DateTime>
   SharedMinuteClock({
     DateTime Function()? now,
     this.observeLifecycle = true,
+    this.alignToWallClockMinute = false,
   }) : _now = now ?? DateTime.now,
        super((now ?? DateTime.now)()) {
     if (observeLifecycle) {
@@ -22,6 +23,7 @@ class SharedMinuteClock extends ValueNotifier<DateTime>
 
   final DateTime Function() _now;
   final bool observeLifecycle;
+  final bool alignToWallClockMinute;
   Timer? _timer;
   bool _disposed = false;
 
@@ -51,13 +53,19 @@ class SharedMinuteClock extends ValueNotifier<DateTime>
     return diff + const Duration(milliseconds: 50);
   }
 
+  void _emit(DateTime current) {
+    if (current != value) {
+      value = current;
+    } else {
+      notifyListeners();
+    }
+  }
+
   /// Forces a fresh wall-clock sample (e.g. on resume or manual refresh).
   void tickNow() {
     if (_disposed) return;
     final current = _now();
-    if (current != value) {
-      value = current;
-    }
+    _emit(current);
     if (hasListeners && _isForeground) {
       _scheduleNext(current);
     }
@@ -66,10 +74,13 @@ class SharedMinuteClock extends ValueNotifier<DateTime>
   void _scheduleNext(DateTime current) {
     _timer?.cancel();
     if (_disposed || !hasListeners || !_isForeground) return;
-    _timer = Timer(delayUntilNextMinute(current), () {
+    final delay = alignToWallClockMinute
+        ? delayUntilNextMinute(current)
+        : const Duration(minutes: 1);
+    _timer = Timer(delay, () {
       if (_disposed || !hasListeners || !_isForeground) return;
       final refreshed = _now();
-      value = refreshed;
+      _emit(refreshed);
       _scheduleNext(refreshed);
     });
   }
