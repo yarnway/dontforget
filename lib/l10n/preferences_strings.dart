@@ -38,6 +38,11 @@ String preferencesText(String language, String key) {
       'Supports Ctrl + wheel or Ctrl + +/-/0',
       'Ctrl + ホイール または Ctrl + +/-/0 に対応',
     ],
+    'uiScaleMacHint': [
+      '支持 ⌘ + 滚轮 或 ⌘ + +/-/0',
+      'Supports ⌘ + wheel or ⌘ + +/-/0',
+      '⌘ + ホイール または ⌘ + +/-/0 に対応',
+    ],
     'uiScaleOut': ['缩小界面', 'Zoom out', '縮小'],
     'uiScaleIn': ['放大界面', 'Zoom in', '拡大'],
     'uiScaleReset': ['重置缩放 (100%)', 'Reset zoom (100%)', '表示倍率をリセット (100%)'],

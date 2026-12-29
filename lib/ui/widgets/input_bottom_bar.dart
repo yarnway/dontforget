@@ -50,6 +50,7 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
   final _focusNode = FocusNode();
   late final CaptureInputCommand _captureCommand;
   late final bool Function() _focusCapture;
+  late final bool Function(String) _insertSnippetCapture;
   bool _isLongPressRecording = false;
   bool _desktopVoiceDraft = false;
   Future<bool>? _pendingRecordingStart;
@@ -230,7 +231,29 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
       WidgetsBinding.instance.scheduleFrame();
       return true;
     };
+    _insertSnippetCapture = (String snippet) {
+      if (!_current || _voiceBusy || _submitting || _resolvingPending) {
+        return false;
+      }
+      if (snippet.isEmpty) return _focusCapture();
+      if (_voiceMode) setState(() => _voiceMode = false);
+      final existing = _textController.text;
+      final needsSpace =
+          existing.isNotEmpty &&
+          !existing.endsWith(' ') &&
+          !existing.endsWith('\n') &&
+          !existing.endsWith('\u3000');
+      final next = needsSpace ? '$existing $snippet' : '$existing$snippet';
+      _textController.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
+      _focusTextAfterBuild();
+      WidgetsBinding.instance.scheduleFrame();
+      return true;
+    };
     _captureCommand.focus = _focusCapture;
+    _captureCommand.insertSnippet = _insertSnippetCapture;
     _focusNode.addListener(_inputChanged);
     _textController.addListener(_inputChanged);
     unawaited(_restoreDraft());
@@ -242,6 +265,9 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
     _removeCaptureOverlay();
     if (identical(_captureCommand.focus, _focusCapture)) {
       _captureCommand.focus = null;
+    }
+    if (identical(_captureCommand.insertSnippet, _insertSnippetCapture)) {
+      _captureCommand.insertSnippet = null;
     }
     final pending = _pendingRecordingStart;
     final controller = _heldRecorder;

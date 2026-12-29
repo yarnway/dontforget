@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/shortcuts_strings.dart';
 import '../../models/reminder.dart';
 import '../../providers/global_capture_provider.dart';
 import '../../providers/providers.dart';
@@ -585,32 +586,46 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Container(
-                                            width: 58,
-                                            height: 58,
+                                            padding: const EdgeInsets.all(6),
                                             decoration: BoxDecoration(
                                               color: colors.primaryContainer
-                                                  .withValues(alpha: 0.58),
+                                                  .withValues(alpha: 0.24),
                                               borderRadius:
-                                                  BorderRadius.circular(18),
+                                                  BorderRadius.circular(24),
                                               border: Border.all(
                                                 color: colors.primary
-                                                    .withValues(alpha: 0.14),
+                                                    .withValues(alpha: 0.08),
                                               ),
                                             ),
-                                            child: Icon(
-                                              view == 'today'
-                                                  ? Icons.wb_sunny_outlined
-                                                  : view == 'missed'
-                                                  ? Icons
-                                                        .notifications_none_rounded
-                                                  : view == 'completed'
-                                                  ? Icons.task_alt_rounded
-                                                  : view == 'all'
-                                                  ? Icons.checklist_rounded
-                                                  : Icons
-                                                        .event_available_outlined,
-                                              size: 28,
-                                              color: colors.onPrimaryContainer,
+                                            child: Container(
+                                              width: 58,
+                                              height: 58,
+                                              decoration: BoxDecoration(
+                                                color: colors.primaryContainer
+                                                    .withValues(alpha: 0.64),
+                                                borderRadius:
+                                                    BorderRadius.circular(18),
+                                                border: Border.all(
+                                                  color: colors.primary
+                                                      .withValues(alpha: 0.16),
+                                                ),
+                                              ),
+                                              child: Icon(
+                                                view == 'today'
+                                                    ? Icons.wb_sunny_outlined
+                                                    : view == 'missed'
+                                                    ? Icons
+                                                          .notifications_none_rounded
+                                                    : view == 'completed'
+                                                    ? Icons.task_alt_rounded
+                                                    : view == 'all'
+                                                    ? Icons.checklist_rounded
+                                                    : Icons
+                                                          .event_available_outlined,
+                                                size: 28,
+                                                color:
+                                                    colors.onPrimaryContainer,
+                                              ),
                                             ),
                                           ),
                                           const SizedBox(height: 16),
@@ -697,6 +712,97 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                 ),
                                             ],
                                           ),
+                                          if (!shortViewport &&
+                                              (view == 'today' ||
+                                                  view == 'future' ||
+                                                  view == 'all')) ...[
+                                            const SizedBox(height: 18),
+                                            Text(
+                                              shortcutsText(
+                                                loc.locale.languageCode,
+                                                'starterHint',
+                                              ),
+                                              textAlign: TextAlign.center,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelSmall
+                                                  ?.copyWith(
+                                                    color: colors
+                                                        .onSurfaceVariant,
+                                                  ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            Wrap(
+                                              spacing: 8,
+                                              runSpacing: 8,
+                                              alignment: WrapAlignment.center,
+                                              children: [
+                                                for (final entry in [
+                                                  (
+                                                    id: 'workspace-starter-time',
+                                                    icon: Icons.schedule_rounded,
+                                                    labelKey:
+                                                        'starterTimeLabel',
+                                                    snippetKey:
+                                                        'starterTimeSnippet',
+                                                  ),
+                                                  (
+                                                    id: 'workspace-starter-project',
+                                                    icon: Icons.tag_rounded,
+                                                    labelKey:
+                                                        'starterProjectLabel',
+                                                    snippetKey:
+                                                        'starterProjectSnippet',
+                                                  ),
+                                                  (
+                                                    id: 'workspace-starter-priority',
+                                                    icon: Icons
+                                                        .priority_high_rounded,
+                                                    labelKey:
+                                                        'starterPriorityLabel',
+                                                    snippetKey:
+                                                        'starterPrioritySnippet',
+                                                  ),
+                                                ])
+                                                  ActionChip(
+                                                    key: ValueKey(entry.id),
+                                                    visualDensity:
+                                                        VisualDensity.compact,
+                                                    avatar: Icon(
+                                                      entry.icon,
+                                                      size: 15,
+                                                      color: colors.primary,
+                                                    ),
+                                                    label: Text(
+                                                      shortcutsText(
+                                                        loc.locale.languageCode,
+                                                        entry.labelKey,
+                                                      ),
+                                                    ),
+                                                    onPressed: () {
+                                                      final snippet =
+                                                          shortcutsText(
+                                                            loc
+                                                                .locale
+                                                                .languageCode,
+                                                            entry.snippetKey,
+                                                          );
+                                                      final cmd = ref.read(
+                                                        captureInputCommandProvider,
+                                                      );
+                                                      if (cmd.insertSnippet !=
+                                                          null) {
+                                                        cmd.insertSnippet!(
+                                                          snippet,
+                                                        );
+                                                      } else {
+                                                        cmd.focus?.call();
+                                                      }
+                                                    },
+                                                  ),
+                                              ],
+                                            ),
+                                          ],
                                         ],
                                       ),
                                     ),

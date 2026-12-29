@@ -18,6 +18,7 @@ import '../../providers/ui_scale_provider.dart';
 import '../../providers/global_capture_provider.dart';
 import '../../providers/home_controller.dart';
 import '../../l10n/preferences_strings.dart';
+import '../../l10n/shortcuts_strings.dart';
 import '../../l10n/notification_permission_prompt_strings.dart';
 import '../theme/app_theme.dart';
 import '../../services/notification_service.dart';
@@ -35,6 +36,7 @@ import '../../l10n/shared_text_strings.dart';
 import '../widgets/task_search_panel.dart';
 import '../widgets/input_bottom_bar.dart';
 import '../widgets/command_palette_dialog.dart';
+import '../widgets/keyboard_shortcuts_dialog.dart';
 import '../widgets/spaced_repetition_sheet.dart';
 import '../widgets/focus_mode_sheet.dart';
 import '../widgets/context_digest_sheet.dart';
@@ -570,6 +572,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   bool _confirmClearCompletedOpen = false;
   bool _openingMediaPreview = false;
   bool _commandPaletteOpen = false;
+  bool _shortcutsDialogOpen = false;
   final _searchKeyboard = TaskSearchKeyboardController();
 
   @override

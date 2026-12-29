@@ -226,7 +226,9 @@ class _TaskCardState extends ConsumerState<TaskCard> {
                       color: widget.selectionMode && widget.selected
                           ? colors.primary
                           : hovered
-                          ? colors.primary.withValues(alpha: 0.55)
+                          ? (task.isCompleted
+                                ? colors.primary.withValues(alpha: 0.45)
+                                : priorityColor.withValues(alpha: 0.5))
                           : isOverdue
                           ? colors.error.withValues(alpha: 0.38)
                           : (!task.isCompleted && task.isPinned)
@@ -305,16 +307,29 @@ class _TaskCardState extends ConsumerState<TaskCard> {
                               children: [
                                 Container(
                                   width: 3.5,
-                                  height: 16,
+                                  height: 18,
                                   margin: const EdgeInsets.only(
-                                    top: 2,
+                                    top: 1.5,
                                     right: 9,
                                   ),
                                   decoration: BoxDecoration(
                                     color: task.isCompleted
                                         ? colors.outlineVariant
                                         : priorityColor,
-                                    borderRadius: BorderRadius.circular(2),
+                                    borderRadius: BorderRadius.circular(999),
+                                    boxShadow:
+                                        !task.isCompleted &&
+                                            task.quadrantLevel == 1 &&
+                                            isDark
+                                        ? [
+                                            BoxShadow(
+                                              color: priorityColor.withValues(
+                                                alpha: 0.38,
+                                              ),
+                                              blurRadius: 6,
+                                            ),
+                                          ]
+                                        : null,
                                   ),
                                 ),
                                 Expanded(

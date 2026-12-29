@@ -19,6 +19,7 @@ final globalCaptureShortcutProvider =
 
 class CaptureInputCommand {
   bool Function()? focus;
+  bool Function(String snippet)? insertSnippet;
 }
 
 final captureInputCommandProvider = Provider((ref) => CaptureInputCommand());

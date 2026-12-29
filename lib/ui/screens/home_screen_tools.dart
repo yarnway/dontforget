@@ -572,6 +572,15 @@ extension _HomeScreenTools on _HomeScreenState {
           onExecute: _confirmClearCompleted,
         ),
         CommandPaletteAction(
+          id: 'shortcuts',
+          title: shortcutsText(lang, 'title'),
+          subtitle: shortcutsText(lang, 'paletteDesc'),
+          icon: Icons.keyboard_command_key_rounded,
+          shortcut: '?',
+          section: secMaintenance,
+          onExecute: _openShortcutsDialog,
+        ),
+        CommandPaletteAction(
           id: 'settings',
           title: l10n.get('settings'),
           subtitle: l10n.get('commandSettingsDesc'),
@@ -586,6 +595,27 @@ extension _HomeScreenTools on _HomeScreenState {
       _commandPaletteOpen = false;
     });
     return true;
+  }
+
+  void _openShortcutsDialog() {
+    if (!mounted ||
+        !_runtimeActive ||
+        _toolBlocked ||
+        _shortcutsDialogOpen ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    _shortcutsDialogOpen = true;
+    KeyboardShortcutsDialog.show(context).whenComplete(() {
+      _shortcutsDialogOpen = false;
+      if (mounted &&
+          _runtimeActive &&
+          _activeTool == null &&
+          !_isSearchOpen &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _shortcutFocus.requestFocus();
+      }
+    });
   }
 
   void _handleGlobalKeyEvent(KeyEvent event) {
@@ -651,7 +681,14 @@ extension _HomeScreenTools on _HomeScreenState {
       return;
     }
 
-    if (event.logicalKey == LogicalKeyboardKey.slash) {
+    final isQuestionKey =
+        event.character == '?' ||
+        event.logicalKey == LogicalKeyboardKey.question ||
+        (event.logicalKey == LogicalKeyboardKey.slash &&
+            HardwareKeyboard.instance.isShiftPressed);
+    if (isQuestionKey) {
+      _openShortcutsDialog();
+    } else if (event.logicalKey == LogicalKeyboardKey.slash) {
       _openSearch();
     } else if (event.logicalKey == LogicalKeyboardKey.keyN) {
       ref.read(captureInputCommandProvider).focus?.call();

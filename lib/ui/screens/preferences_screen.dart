@@ -533,7 +533,22 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
       Card.outlined(
         child: ExpansionTile(
           key: const ValueKey('preferences-ui-scale-section'),
-          leading: const Icon(Icons.zoom_in_rounded),
+          leading: MediaQuery.textScalerOf(context).scale(14) > 18.2
+              ? null
+              : ExcludeSemantics(
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: colors.primary.withValues(alpha: .09),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.zoom_in_rounded,
+                      size: 20,
+                      color: colors.primary,
+                    ),
+                  ),
+                ),
           title: Text(t('uiScale')),
           shape: const Border(),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -554,7 +569,9 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
                   children: [
                     if (showDesktopHint) ...[
                       Text(
-                        t('uiScaleDesktopHint'),
+                        platform == TargetPlatform.macOS
+                            ? t('uiScaleMacHint')
+                            : t('uiScaleDesktopHint'),
                         key: const ValueKey(
                           'preferences-ui-scale-desktop-hint',
                         ),

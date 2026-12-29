@@ -584,13 +584,24 @@ class _Keycap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.78)),
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: isDark ? 0.65 : 0.78),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadow.withValues(alpha: isDark ? 0.28 : 0.08),
+            offset: const Offset(0, 1.5),
+            blurRadius: 0,
+          ),
+        ],
       ),
       child: Text(
         label,
