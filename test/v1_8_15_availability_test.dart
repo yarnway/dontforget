@@ -36,6 +36,13 @@ class _StubProbeLlm extends LLMService {
   @override
   Future<List<LocalInferenceEndpoint>> probeLocalInferenceEndpoints() async => [
     LocalInferenceEndpoint(
+      name: 'llama.cpp',
+      url: 'http://127.0.0.1:8080/v1',
+      port: 8080,
+      isAvailable: true,
+      latencyMs: 2,
+    ),
+    LocalInferenceEndpoint(
       name: 'Ollama',
       url: 'http://127.0.0.1:11434/v1',
       port: 11434,
@@ -519,8 +526,14 @@ void main() {
       await tester.tap(probeButton);
       await tester.pumpAndSettle();
 
-      // Apply endpoint -> marks settings dirty -> Save button appears on sync area.
+      // A reachable empty inventory must not alter the settings draft.
+      expect(find.text(l10n.get('reachableNoModels')), findsOneWidget);
+      expect(find.text(l10n.get('save')), findsNothing);
+      final before = container.read(settingsProvider);
+
+      // Only the listed endpoint marks settings dirty.
       final applyButton = find.text(l10n.get('applyToSettings'));
+      expect(applyButton, findsOneWidget);
       await tester.scrollUntilVisible(
         applyButton,
         200,
@@ -531,6 +544,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.get('save')), findsOneWidget);
+      final after = container.read(settingsProvider);
+      expect(after.modelName, before.modelName);
+      expect(after.baseUrl, before.baseUrl);
     });
   });
 }

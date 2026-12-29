@@ -6,9 +6,14 @@ class LocalInferenceEndpoint {
   final String name; // 'Ollama' | 'vLLM / sglang' | 'llama.cpp'
   final String url;
   final int port;
+
+  /// A compatible model-list endpoint responded; this is not a chat test.
   final bool isAvailable;
   final String? recommendedModel;
   final int? latencyMs;
+
+  bool get hasListedModel =>
+      isAvailable && (recommendedModel?.trim().isNotEmpty ?? false);
 
   LocalInferenceEndpoint({
     required this.name,
@@ -27,7 +32,6 @@ typedef _EndpointSpec = ({
   int port,
   String listKey,
   String modelKey,
-  String fallbackModel,
 });
 
 /// Parallel local Edge AI endpoint prober (Ollama, vLLM/sglang, llama.cpp).
@@ -40,7 +44,6 @@ abstract final class LocalEndpointProber {
       port: 11434,
       listKey: 'models',
       modelKey: 'name',
-      fallbackModel: 'qwen2.5:latest',
     ),
     (
       name: 'vLLM / sglang',
@@ -49,7 +52,6 @@ abstract final class LocalEndpointProber {
       port: 8000,
       listKey: 'data',
       modelKey: 'id',
-      fallbackModel: 'default-model',
     ),
     (
       name: 'llama.cpp',
@@ -58,7 +60,6 @@ abstract final class LocalEndpointProber {
       port: 8080,
       listKey: 'data',
       modelKey: 'id',
-      fallbackModel: 'llama-3.2-1b',
     ),
   ];
 
@@ -70,12 +71,7 @@ abstract final class LocalEndpointProber {
     checkActive();
     final results = await Future.wait<LocalInferenceEndpoint>([
       for (final spec in _specs)
-        _probeOne(
-          client,
-          spec,
-          checkActive,
-          cancelToken: cancelToken,
-        ),
+        _probeOne(client, spec, checkActive, cancelToken: cancelToken),
     ]);
     checkActive();
     return results;
@@ -102,17 +98,21 @@ abstract final class LocalEndpointProber {
       }
       final models = data[spec.listKey] as List;
       String? modelName;
-      if (models.isNotEmpty && models[0] is Map) {
-        modelName = OpenAiChatProtocol.optionalString(
-          (models[0] as Map)[spec.modelKey],
-        );
+      for (final model in models) {
+        if (model is! Map) continue;
+        final candidate = OpenAiChatProtocol.optionalString(
+          model[spec.modelKey],
+        )?.trim();
+        if (candidate == null || candidate.isEmpty) continue;
+        modelName = candidate;
+        break;
       }
       return LocalInferenceEndpoint(
         name: spec.name,
         url: spec.url,
         port: spec.port,
         isAvailable: true,
-        recommendedModel: modelName ?? spec.fallbackModel,
+        recommendedModel: modelName,
         latencyMs: sw.elapsedMilliseconds,
       );
     } catch (_) {

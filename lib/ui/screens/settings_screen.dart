@@ -479,9 +479,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _applyLocalEngine(LocalInferenceEndpoint endpoint) {
+    if (!endpoint.hasListedModel) return;
     final l10n = AppLocalizations.of(context);
     _baseUrlController.text = endpoint.url;
-    _modelNameController.text = endpoint.recommendedModel ?? 'default-model';
+    _modelNameController.text = endpoint.recommendedModel!.trim();
     _apiKeyController.text = 'ollama';
     setState(() {
       _selectedProvider = null;

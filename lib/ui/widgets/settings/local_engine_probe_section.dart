@@ -122,7 +122,7 @@ class _LocalEngineProbeSectionState
                       color: colors.surfaceContainerLowest,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: ep.isAvailable
+                        color: ep.hasListedModel
                             ? colors.primary.withValues(alpha: 0.45)
                             : colors.outlineVariant,
                         width: 1,
@@ -131,11 +131,13 @@ class _LocalEngineProbeSectionState
                     child: Row(
                       children: [
                         Icon(
-                          ep.isAvailable
+                          ep.hasListedModel
                               ? Icons.check_circle_rounded
+                              : ep.isAvailable
+                              ? Icons.info_outline_rounded
                               : Icons.radio_button_unchecked,
                           size: 16,
-                          color: ep.isAvailable
+                          color: ep.hasListedModel
                               ? onlineColor
                               : colors.onSurfaceVariant,
                         ),
@@ -152,12 +154,14 @@ class _LocalEngineProbeSectionState
                                 ),
                               ),
                               Text(
-                                ep.isAvailable
+                                ep.hasListedModel
                                     ? '${ep.recommendedModel} · ${ep.latencyMs}ms'
+                                    : ep.isAvailable
+                                    ? l10n.get('reachableNoModels')
                                     : l10n.get('portNotListening'),
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: ep.isAvailable
+                                  color: ep.hasListedModel
                                       ? onlineColor
                                       : colors.onSurfaceVariant,
                                 ),
@@ -165,7 +169,7 @@ class _LocalEngineProbeSectionState
                             ],
                           ),
                         ),
-                        if (ep.isAvailable)
+                        if (ep.hasListedModel)
                           FilledButton.tonal(
                             style: FilledButton.styleFrom(
                               minimumSize: const Size(64, 48),
