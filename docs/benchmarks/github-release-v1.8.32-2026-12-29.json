@@ -1,0 +1,135 @@
+{
+  "url": "https://github.com/yarnway/dontforget/releases/tag/v1.8.32",
+  "tag": "v1.8.32",
+  "version": "1.8.32",
+  "build_number": "125",
+  "revision": "1686c420de8dab82c7d1f2ebf23e8bee3426f191",
+  "published": true,
+  "published_at": "2026-12-29T06:13:59Z",
+  "prerelease": false,
+  "body_verified": true,
+  "release_id": 501950460,
+  "latest": true,
+  "ci_run": 52457941779,
+  "ci_run_attempt": 1,
+  "ci_jobs_passed": "7/7",
+  "release_workflow": 52462477840,
+  "independently_downloaded_and_hashed": 20,
+  "release_provenance_verified": true,
+  "all_packages_match_ci": true,
+  "published_arm64_matches_pixel_installed_apk": true,
+  "sha256sums_verified": true,
+  "macos_ci_candidate_verified_separately": {
+    "file": "DontForget_macOS_unnotarized_v1.8.32.zip",
+    "bytes": 25689790,
+    "sha256": "42aa89417e6488c6456666e9bb03c81d64a9a226b248b80e4b675e956daa9133"
+  },
+  "live_app_update_service_checks": {
+    "installed_1.8.31_124": "newer",
+    "installed_1.8.32_125": "current",
+    "installed_1.8.33_126": "ahead",
+    "downloads_parsed": 6
+  },
+  "assets": [
+    {
+      "file": "android-manifest.json",
+      "bytes": 1302,
+      "sha256": "7694ef5b8f140da66b7a97dbc04f59fabe6d4bb548c7fca104ac590379887f56"
+    },
+    {
+      "file": "android-SHA256SUMS.txt",
+      "bytes": 297,
+      "sha256": "7f8235ca20e67f152c16fc634bb6c5be068acc2aba274ca6aedac4477f582e80"
+    },
+    {
+      "file": "DontForget_Android_arm64_v1.8.32.apk",
+      "bytes": 10690387,
+      "sha256": "9a918390b0077af38a5f7bb23ffa5ef3a62d28e4fbb3a928afa2488a9e07366d"
+    },
+    {
+      "file": "DontForget_Android_v1.8.32.aab",
+      "bytes": 63437828,
+      "sha256": "f2a74c340183a0acb33cb717936dcfef735e83051df9095406105e24575e45ef"
+    },
+    {
+      "file": "DontForget_Android_v1.8.32.apk",
+      "bytes": 29618934,
+      "sha256": "7e67e4801cdb015c11750c11ae7002486c60c3c1136accb5ff816cfb7241c9c5"
+    },
+    {
+      "file": "DontForget_iOS_unsigned_v1.8.32.ipa",
+      "bytes": 11054572,
+      "sha256": "90183d6f8517507cb84dca07c1ce1ec2793d5a2b06e6c20015ec2abc3b3ecf94"
+    },
+    {
+      "file": "DontForget_Linux_x64_v1.8.32.tar.gz",
+      "bytes": 12820997,
+      "sha256": "2ec060695ffd05b9d41009cba300f6a4e347d98293d87b618f3693da682a5a37"
+    },
+    {
+      "file": "DontForget_Setup_v1.8.32.exe",
+      "bytes": 13524159,
+      "sha256": "de2456f56afaa93e8db81fdf6b95cb62099c8fa2cd38f7e034706f600c5e1a05"
+    },
+    {
+      "file": "DontForget_Windows_Portable_v1.8.32.zip",
+      "bytes": 15913259,
+      "sha256": "cc1595f01ad16c92f974f0638f01f5fc86db3589817c273113224d6604c97be3"
+    },
+    {
+      "file": "ios-manifest.json",
+      "bytes": 765,
+      "sha256": "29de542b02ab15a20a3e525aaae570f57196d215058a93a76f20ca2b56f40453"
+    },
+    {
+      "file": "ios-SHA256SUMS.txt",
+      "bytes": 102,
+      "sha256": "b472847fe3709c25b7c39c1eb657dc639ccdb093e5bc0b8f72d8e46147a570f6"
+    },
+    {
+      "file": "linux-manifest.json",
+      "bytes": 404,
+      "sha256": "c63fea362e84b8bf8accd65ba5be10763a16212dc648c3c66e02c700c4739cf7"
+    },
+    {
+      "file": "linux-SHA256SUMS.txt",
+      "bytes": 102,
+      "sha256": "ba0d8d289b4b06702c6216eba38dd3e828d7321948c818b9387eeb98141f5344"
+    },
+    {
+      "file": "linux-startup.json",
+      "bytes": 573,
+      "sha256": "aff5d0de3ac42b6dfa39398a374ba60a6d754f4789f3a9d12710aa83c4b3c61f"
+    },
+    {
+      "file": "release-provenance.json",
+      "bytes": 4433,
+      "sha256": "e3681834f1ef16a54cb13d1c10be72e5cc17f2d8d905ad33a840100bed956c23"
+    },
+    {
+      "file": "SHA256SUMS.txt",
+      "bytes": 1752,
+      "sha256": "e7fce34223b7345f76fc806b581157921d8cca436a164922668f134cf151bc14"
+    },
+    {
+      "file": "windows-installation.json",
+      "bytes": 290,
+      "sha256": "530ceabbb7522209f8a0f793d1a5ef0027b52158f4bbc66af0fdde8a76198e34"
+    },
+    {
+      "file": "windows-manifest.json",
+      "bytes": 661,
+      "sha256": "8a4493265f4920cab41f684676eb47335cf0cb9f08d617bc62e5e0adabbb62bc"
+    },
+    {
+      "file": "windows-SHA256SUMS.txt",
+      "bytes": 203,
+      "sha256": "4f6aa13fb0ab4f90ed46cd1f9991fa12623b7658dfc63cfd5570740c77a98c88"
+    },
+    {
+      "file": "windows-startup.json",
+      "bytes": 443,
+      "sha256": "2b9632373d27841e11af7000e124db55d0ae35da6c56e31f7270054526e5ea30"
+    }
+  ]
+}
