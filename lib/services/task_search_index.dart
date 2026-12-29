@@ -235,29 +235,44 @@ class TaskSearchIndex {
     return null;
   }
 
-  static bool? _operatorMatches(Reminder task, String term) => switch (term) {
-    'is:pinned' => task.isPinned,
-    'is:recurring' =>
-      task.isRecurring || task.details.data['ordinary_occurrence'] == true,
-    'has:media' =>
-      (task.recordId != null && task.recordId!.isNotEmpty) ||
-          task.details.attachmentIds.isNotEmpty,
-    'has:checklist' => task.details.checklist.isNotEmpty,
-    'has:due' => task.triggerTime != null || task.eventTime != null,
-    'no:due' => task.triggerTime == null && task.eventTime == null,
-    _ => null,
-  };
+  static String _normalizeOperatorTerm(String term) =>
+      term.contains('：') ? term.replaceFirst('：', ':') : term;
+
+  static bool? _operatorMatches(Reminder task, String term, DateTime now) {
+    final normalized = _normalizeOperatorTerm(term);
+    return switch (normalized) {
+      'is:pinned' => task.isPinned,
+      'is:recurring' =>
+        task.isRecurring || task.details.data['ordinary_occurrence'] == true,
+      'is:done' => task.isCompleted,
+      'is:todo' => !task.isCompleted,
+      'is:overdue' =>
+        !task.isCompleted &&
+            ((task.triggerTime != null && task.triggerTime!.isBefore(now)) ||
+                (task.eventTime != null && task.eventTime!.isBefore(now))),
+      'has:media' =>
+        (task.recordId != null && task.recordId!.isNotEmpty) ||
+            task.details.attachmentIds.isNotEmpty,
+      'has:checklist' => task.details.checklist.isNotEmpty,
+      'has:due' => task.triggerTime != null || task.eventTime != null,
+      'no:due' => task.triggerTime == null && task.eventTime == null,
+      _ => null,
+    };
+  }
 
   static bool isStructuredOperator(String term) =>
       _priorityQuadrantForTerm(term) != null ||
       const {
         'is:pinned',
         'is:recurring',
+        'is:done',
+        'is:todo',
+        'is:overdue',
         'has:media',
         'has:checklist',
         'has:due',
         'no:due',
-      }.contains(term);
+      }.contains(_normalizeOperatorTerm(term));
 
   static bool _fieldMatchesTerm(_Field field, String term) {
     if (term.length > 1 && (term.startsWith('@') || term.startsWith('＠'))) {
@@ -290,10 +305,10 @@ class TaskSearchIndex {
     return false;
   }
 
-  static bool _entryMatchesTerm(_Entry entry, String term) {
+  static bool _entryMatchesTerm(_Entry entry, String term, DateTime now) {
     final priority = _priorityQuadrantForTerm(term);
     if (priority != null) return entry.task.quadrantLevel == priority;
-    final op = _operatorMatches(entry.task, term);
+    final op = _operatorMatches(entry.task, term, now);
     if (op != null) return op;
     return entry.fields.any((field) => _fieldMatchesTerm(field, term));
   }
@@ -375,7 +390,7 @@ class TaskSearchIndex {
     var completedCount = 0;
     for (final entry in _entries) {
       if (terms.isNotEmpty &&
-          !terms.every((term) => _entryMatchesTerm(entry, term))) {
+          !terms.every((term) => _entryMatchesTerm(entry, term, localNow))) {
         continue;
       }
       final task = entry.task;

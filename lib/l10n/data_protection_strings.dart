@@ -99,6 +99,10 @@ const _strings = <String, List<String>>{
   'encryptedBackup': ['加密备份', 'Encrypted', '暗号化'],
   'plainBackup': ['普通备份', 'Unencrypted', '暗号化なし'],
   'mediaCount': ['附件', 'Attachments', '添付'],
+  'taskCount': ['事项', 'Tasks', 'タスク'],
+  'backupNeverExported': ['尚未导出过备份', 'Not backed up yet', '未バックアップ'],
+  'backupToday': ['今日已备份', 'Backed up today', '本日バックアップ済み'],
+  'backupDaysAgo': ['{days} 天前已备份', 'Backed up {days}d ago', '{days}日前に保存済み'],
   'close': ['关闭', 'Close', '閉じる'],
   'backupHint': [
     '完整备份任务与附件，可选密码加密。单附件最多 512 MiB，附件合计 2 GiB；旧 JSON 备份仍可导入。所有导出均排除模型密钥。加密仅用于导出文件，本机内容与自动恢复副本未加密。',

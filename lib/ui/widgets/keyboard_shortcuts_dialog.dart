@@ -58,6 +58,7 @@ class KeyboardShortcutsDialog extends StatelessWidget {
         rows: [
           (t('starterTimeLabel'), t('syntaxTime')),
           ('@ / # / !1', t('syntaxMeta')),
+          ('is:overdue / has:media', t('syntaxOperators')),
           ('- [ ]', t('syntaxChecklist')),
           ('$mod + / - / 0', t('uiZoom')),
           (',', t('openSettings')),

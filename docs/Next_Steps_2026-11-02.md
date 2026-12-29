@@ -2,6 +2,17 @@
 
 ## 当前执行顺序（2026-12-29）
 
+### 12 月 30 日 · 阶段 57（四版本迭代 4/4）· `v1.8.36（build 129）` 全方面迭代升级优化（本地验收完成，已推送触发五平台 CI）
+
+- **源码**　将版本推进至 `1.8.36+129`（[发行说明](Release_Notes_v1.8.36.md)；同步完整刷新 [Changelog.md](Changelog.md)；保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 及 DPAPI／Keystore／`DFBK2` 格式不变，中／英／日三语对齐）：
+  - **高级检索算子扩展与全角冒号兼容**：[task_search_index.dart](../lib/services/task_search_index.dart) 新增 `is:overdue`、`is:done`、`is:todo` 算子，并对全部 `is:`/`has:`/`no:` 算子支持中日全角冒号（`：`）自动归一化；[shortcuts_strings.dart](../lib/l10n/shortcuts_strings.dart) 与 [keyboard_shortcuts_dialog.dart](../lib/ui/widgets/keyboard_shortcuts_dialog.dart) 同步补充检索算子速查条目。
+  - **单条事项顺延 5 秒一键「撤销」**：[task_card_actions.dart](../lib/ui/widgets/task_card_actions.dart) 为 `_choosePostpone()` 成功提示补齐带 `DataGeneration` 与并发基线校验的「撤销」操作，一键无损还原原 `triggerTime`、`timeOrigin`、`detailsJson` 及原生提醒调度。
+  - **备份范围与健康状态实时概览**：[data_protection_strings.dart](../lib/l10n/data_protection_strings.dart) 与 [portable_backup_panel.dart](../lib/ui/widgets/portable_backup_panel.dart) 在「完整备份」卡片顶部新增实时工作区摘要胶囊（本机事项数、附件数与最近备份时效状态），适配中／英／日三语与 `320px @ 2.0x` 大字号无障碍排版。
+- **自动化**　固定 Flutter `3.44.9` 严格校验通过，`prepare_platform_release.read_release_notes('1.8.36', include_ios=True)` 通过，`flutter analyze --no-pub` **0 问题**；Python 门禁 **197 项运行，191 通过、6 跳过、0 失败**；12 套关联 Flutter 回归套件（含新增 [test/v1_8_36_comprehensive_release_test.dart](../test/v1_8_36_comprehensive_release_test.dart) 与备份套件）**162/162 全部通过（0 失败）**。远端五平台全量 CI 待本次推送运行验证。
+- **安装包**　本地构建 `DontForget_Setup_v1.8.36.exe`（`13,579,518 B`，SHA-256 `e102ab8e...`）与 `DontForget_Windows_Portable_v1.8.36.zip`（`15,991,369 B`，SHA-256 `a8196b93...`，`MaterialIcons-Regular.otf` `33,696 B`）。五平台 CI 候选包与公开 Release 待远端流水线完成。
+- **实机**　① **Windows 本地运行中覆盖升级通过**：可见运行态公开 `1.8.35+128 PID 33912` 先在 `%LOCALAPPDATA%\DontForgetRecovery\upgrade-129-local-2026-12-29` 完成受限 ACL 备份与基线快照，随后零强杀静默安装本地 `1.8.36+129`（`418 ms` 优雅释放单实例互斥锁、`RestartManager` 0 占用、退出码 `0`、`27/27` 载荷一致、PE `1.8.36+129`），经开始菜单正常重开（`PID 1956`，`HWND 8784562`），前后 `schema 17`、`DELETE`、`integrity_check = ok`、`34/10/1` 业务记录、`10` 份录音与 `1` 份 DPAPI 凭据 100% 一致，[本地覆盖回执](benchmarks/windows-upgrade-129-local-2026-12-29.json)；② **公开正式包覆盖**待 CI 7/7 通过并发布 `v1.8.36` 后复验；③ **Pixel 8 Pro** 当前夜间锁屏 `unauthorized`，留待解锁后补验。
+- **下一步**　监控 `v1.8.36+129` 五平台 CI → 正式发布 `v1.8.36` 并独立校验 20 个附件 → 执行公开包 Windows 运行中覆盖升级 → 收官总结全部 4 个版本的源码／自动化／安装包／实机交付清单。
+
 ### 12 月 30 日 · 阶段 56（四版本迭代 3/4）· [v1.8.35（build 128）](https://github.com/yarnway/dontforget/releases/tag/v1.8.35) 已正式发布并设为 Latest（易用性与美观性）
 
 - **源码**　正式标签指向主线提交 `24fbf0e`（[发行说明](Release_Notes_v1.8.35.md)，已刷新 [README.md](../README.md) 下载入口；保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 及 DPAPI／Keystore／`DFBK2` 格式不变，中／英／日三语对齐）：

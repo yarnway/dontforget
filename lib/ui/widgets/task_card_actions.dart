@@ -526,25 +526,29 @@ extension _TaskCardActions on _TaskCardState {
     final base = isFuture ? currentTrigger : now;
     final target = await pickSnoozeUntil(context, choice, now: now, base: base);
     if (!mounted || target == null) return;
+    final originalTask = widget.task;
+    final database = ref.read(databaseHelperProvider);
+    final generation = database.captureGeneration();
+    final feedback = InlineFeedback.of(context);
     _updateState(() => _isUpdating = true);
     try {
       final notifier = ref.read(remindersProvider.notifier);
       final ReminderActionResult result;
       if (isFuture) {
-        final data = Map<String, dynamic>.from(widget.task.details.data)
+        final data = Map<String, dynamic>.from(originalTask.details.data)
           ..remove('reminder_lead_minutes');
-        final updated = widget.task.copyWith(
+        final updated = originalTask.copyWith(
           triggerTime: target,
           timeOrigin: ReminderTimeOrigin.manual,
           detailsJson:
-              widget.task.details.data.containsKey('reminder_lead_minutes')
-              ? widget.task.details.patch({'data': data}).encode()
-              : widget.task.detailsJson,
+              originalTask.details.data.containsKey('reminder_lead_minutes')
+              ? originalTask.details.patch({'data': data}).encode()
+              : originalTask.detailsJson,
         );
-        result = await notifier.updateReminder(updated, baseline: widget.task);
+        result = await notifier.updateReminder(updated, baseline: originalTask);
       } else {
         result = await notifier.snoozeOccurrence(
-          widget.task,
+          originalTask,
           now: now,
           duration: target.difference(now),
         );
@@ -561,10 +565,67 @@ extension _TaskCardActions on _TaskCardState {
           tone: FeedbackTone.warning,
         );
       } else {
-        final savedTime = result.reminder?.triggerTime ?? target;
-        _showMessage(
-          '${l10n.get('reminderDelayedTo')} ${formatLocalDateTime(savedTime)}',
+        final savedTask = result.reminder;
+        final savedTime = savedTask?.triggerTime ?? target;
+        feedback.showSnackBar(
+          SnackBar(
+            content: Text(
+              '${l10n.get('reminderDelayedTo')} ${formatLocalDateTime(savedTime)}',
+            ),
+            action: savedTask == null
+                ? null
+                : SnackBarAction(
+                    label: l10n.get('undo'),
+                    onPressed: () async {
+                      try {
+                        if (!database.isCurrent(generation)) return;
+                        final restored = await database.runOperation(
+                          generation,
+                          () => notifier.updateReminderForGeneration(
+                            savedTask.copyWith(
+                              triggerTime: originalTask.triggerTime,
+                              timeOrigin: originalTask.timeOrigin,
+                              detailsJson: originalTask.detailsJson,
+                            ),
+                            generation,
+                            baseline: savedTask,
+                          ),
+                        );
+                        if (!feedback.mounted) return;
+                        if (restored.nativeSyncFailed) {
+                          feedback.showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                l10n.get('reminderNativeSyncFailed'),
+                              ),
+                            ),
+                            tone: FeedbackTone.warning,
+                          );
+                        } else if (!restored.accepted) {
+                          feedback.showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                l10n.get('reminderOccurrenceChanged'),
+                              ),
+                            ),
+                            tone: FeedbackTone.warning,
+                          );
+                        }
+                      } catch (_) {
+                        if (feedback.mounted) {
+                          feedback.showSnackBar(
+                            SnackBar(
+                              content: Text(l10n.get('reminderUpdateFailed')),
+                            ),
+                            tone: FeedbackTone.error,
+                          );
+                        }
+                      }
+                    },
+                  ),
+          ),
           tone: FeedbackTone.success,
+          dismissAfter: const Duration(seconds: 5),
         );
       }
     } catch (_) {

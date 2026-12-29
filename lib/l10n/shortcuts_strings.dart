@@ -27,6 +27,7 @@ String shortcutsText(String language, String key) {
     'syntaxTime': ['自然语言时间（如：明天 09:00、3天后 14点）', 'Natural dates (e.g. tomorrow 09:00, in 3 days)', '自然な日時表現（例：明日 09:00、3日後）'],
     'syntaxMeta': ['内联项目、标签与象限（支持全角 ＠＃！）', 'Inline project, tags & priority (@ # !1..4)', 'プロジェクト・タグ・優先度（全角 ＠＃！対応）'],
     'syntaxChecklist': ['首行标题 + 多行列表项自动生成清单', 'Title + bullet lines auto-builds a checklist', '見出し＋箇条書き行でチェックリストを自動生成'],
+    'syntaxOperators': ['高级检索算子（支持全角冒号 ：）', 'Search operators (is:overdue / is:done / has:media)', '高度な検索演算子（全角コロン ： 対応）'],
     'uiZoom': ['缩放界面 / 恢复默认 100%', 'Zoom interface / Reset 100%', '表示倍率の変更 / 100%に戻す'],
     'openSettings': ['打开偏好设置', 'Open preferences', '設定を開く'],
     'showHelp': ['打开本快捷键说明', 'Show this shortcut guide', 'このショートカット一覧を表示'],

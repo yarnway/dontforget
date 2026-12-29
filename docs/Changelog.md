@@ -4,6 +4,47 @@
 
 ---
 
+## v1.8.36（build129，四版本演进 4/4：全方面综合迭代升级）- 2026-12-30
+
+- **高级结构化检索算子扩展与全角冒号兼容（`task_search_index.dart`、`keyboard_shortcuts_dialog.dart`）**：新增 `is:overdue`、`is:done`、`is:todo` 离线检索算子，并对全部 `is:`/`has:`/`no:` 算子支持中文／日文全角冒号（`：`）自动归一化；同步更新 `?` 快捷键与语法速查表。
+- **单条事项顺延 5 秒一键撤销（`task_card_actions.dart`）**：卡片顺延成功提示补齐带 `DataGeneration` 与基线校验的「撤销」按钮，一键还原原 `triggerTime`、`timeOrigin`、`detailsJson` 及原生通知。
+- **备份范围与健康状态概览（`portable_backup_panel.dart`、`data_protection_strings.dart`）**：完整备份卡片顶部新增实时事项数、附件数与备份时效状态胶囊（支持中／英／日三语与 `320px @ 2.0x` 大字号无障碍排版）。
+- **跨平台综合回归验证**：新增 `test/v1_8_36_comprehensive_release_test.dart`，全程保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 与 DPAPI／Keystore／`DFBK2` 格式不变。
+
+---
+
+## v1.8.35（build128，四版本演进 3/4：易用性与美观性精修）- 2026-12-30
+
+- **跨平台「快捷键与录入语法」速查面板（`keyboard_shortcuts_dialog.dart`、`shortcuts_strings.dart`、`home_screen_tools.dart`）**：非输入态按 `?` 或通过命令面板一键唤出，自动区分 macOS（`⌘`）与 Windows／Linux（`Ctrl+`）实体键帽，支持 `Esc` 快捷关闭并适配窄屏 `2.0x` 大字号滚动阅读。
+- **空工作区一键智能语法引导胶囊（`task_workspace_overview.dart`、`global_capture_provider.dart`、`input_bottom_bar.dart`）**：空白「今天／未来／全部」视图（非矮视口）提供「明天 09:00」「@项目 #标签」「!1 重要紧急」一键无损插入引导，并升级空状态双层凝脂碧玉同心微光徽章。
+- **视觉质感与平台细节打磨（`preferences_screen.dart`、`preferences_strings.dart`、`command_palette_dialog.dart`、`task_card.dart`）**：偏好设置界面缩放提示按 macOS（`⌘`）与 Windows／Linux（`Ctrl`）原生分端；命令面板实体键帽补充底座微影；独立任务卡片悬停描边按象限语义色呼应，左侧象限竖标升级为 `18px` 胶囊比例（深色 Q1 柔和微光）。
+
+---
+
+## v1.8.34（build127，四版本演进 2/4：全平台兼容性与运行时性能优化）- 2026-12-29
+
+- **全局共享分钟时钟与热路径减负（`shared_minute_clock.dart`、`task_workspace_overview.dart`、`task_board.dart`、`task_search_panel.dart`、`task_statistics_provider.dart`、`task_card.dart`）**：合并三路独立计时器为单一按需启停的共享分钟时钟，后台／托盘态零唤醒、切回前台立即同步；持久化 `taskStatisticsProvider` 缓存；为搜索面板新增有界 `(index, query)` 命中缓存；为任务卡片摘要去重增加等值短路路径。
+- **国际键盘 `AltGr` 防护、全角标点与几何兜底（`platform_shortcuts.dart`、`quick_reminder_parser.dart`、`task_search_index.dart`、`workspace_frame.dart`、`desktop_window_service.dart`）**：统一跨平台主命令修饰键并排除欧陆／国际键盘 `AltGr`（`Ctrl+Alt`）误触；支持 Windows `CRLF`/`CR` 多行清单与全角 `＃`/`＠`/全角空格（`\u3000`）；加固显示器断连／最小化时的零尺寸与 `NaN` 几何边界防护。
+
+---
+
+## v1.8.33（build126，四版本演进 1/4：功能可用性与稳定性升级）- 2026-12-29
+
+- **离线自然语言扩展与多行清单提取（`quick_reminder_parser.dart`、`home_controller.dart`、`input_bottom_bar.dart`）**：新增 `大后天`、`N天后` / `in N days` + 明确时刻解析与「标题行 + 多行列表项」自动转为可勾选清单（完整保留原文）；输入栏合并缓存解析与桌面测量并实时展示周期与清单项数预览。
+- **结构化检索与全能命令面板（`task_search_index.dart`、`task_search_panel.dart`、`command_palette_dialog.dart`、`home_screen_tools.dart`）**：新增 `is:pinned`/`is:recurring`/`has:media`/`has:checklist`/`has:due`/`no:due` 算子、单遍惰性缓存快捷筛选胶囊与键盘高亮直达；命令面板升级分组结构并支持实时检索工作区事项直达详情及收纳情境模式切换。
+- **精准降噪与热路径隔离（`task_card_actions.dart`、`task_card.dart`、`task_workspace_overview.dart`、`task_detail_screen.dart`）**：精简已完成卡片菜单、新增带代际校验的「复制为新事项」、新增「今日进度脉搏条」、为任务卡片补充 `RepaintBoundary` 隔离重绘。
+
+---
+
+## v1.8.24 – v1.8.32（build100 – build125，多端视觉重塑、系统通知一键开关、Windows 10/11 兼容加固与商业化稳定性收口）- 2026-11-25 – 2026-12-29
+
+- **v1.8.32（build125）**：崩溃日志自动脱敏与限频、Release 态容错边界、Windows `WM_ENDSESSION` 关机落盘与多显示器工作区适配、便携模式协议隔离、AI `402`／瞬时故障有界重试、跨平台保留文件名净化与本地推理模型真实清单探测（杜绝虚构模型 ID）。
+- **v1.8.31（build124）**：Windows 10 便携版原生 `sqlite3.dll` 预锁定加载、`PerMonitorV2` 与长路径清单、暗色标题栏 Win10 兼容、`portable_data` 显式恢复；新增内联 `@项目`/`!1..4` 离线解析与看板排期脉搏洞察。
+- **v1.8.29 – v1.8.30（build122 – build123）**：系统通知默认开启与一键总开关、精简通知设置页并补齐 TalkBack 独立语义节点；新增 `#标签` 离线提取与卡片联动筛选、逾期分组批量顺延与倒计时动态徽标。
+- **v1.8.24 – v1.8.28（build100 – build121）**：上滑右转按住期间即时语音转写、S2「凝脂浅白」全平台 LOGO 与浅色/深色主题视觉重塑、窗口放大／还原动态 1↔2↔3 列自适应与全端 `80%–150%` 界面缩放、已完成事项单删／批量清理、当前页标记完成静默无弹窗与系统通知权限一键引导优化。
+
+---
+
 ## v1.8.23（build94，核心功能稳定性、性能、易用性与美观性深度优化与架构重构）- 2026-11-22
 
 - **核心链路稳定性、数据安全与后台并发加固（`notification_service.dart`、`database_helper.dart`、`llm_service.dart`、`lan_sync_service.dart`、`providers.dart`、`task_management.dart`、`content_cleanup_service.dart`、`home_controller.dart`、`context_trigger_service.dart`、`preferences_screen.dart`）**：

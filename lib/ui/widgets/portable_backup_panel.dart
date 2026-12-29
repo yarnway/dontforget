@@ -496,9 +496,57 @@ class _PortableBackupPanelState extends ConsumerState<PortableBackupPanel> {
     final raw = ref.watch(
       workspaceDraftsProvider.select((d) => d['lastPortableBackup']),
     );
+    final taskTotal = ref.watch(remindersProvider.select((list) => list.length));
+    final mediaTotal = ref.watch(
+      mediaRecordsProvider.select((list) => list.length),
+    );
     final history = BackupExportHistory.read(raw);
     final last = history.firstOrNull;
+    final lastAt = last == null ? null : DateTime.tryParse('${last['at']}');
+    final daysSinceBackup = lastAt == null
+        ? null
+        : DateTime.now().difference(lastAt.toLocal()).inDays;
+    final backupRecencyLabel = daysSinceBackup == null
+        ? t('backupNeverExported')
+        : daysSinceBackup <= 0
+        ? t('backupToday')
+        : t('backupDaysAgo').replaceAll('{days}', '$daysSinceBackup');
+    final backupStale = daysSinceBackup == null || daysSinceBackup >= 14;
     final colors = Theme.of(context).colorScheme;
+    Widget summaryChip(IconData icon, String text, {bool highlight = false}) =>
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: highlight
+                ? colors.secondaryContainer.withValues(alpha: 0.72)
+                : colors.surfaceContainer,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 14,
+                color: highlight
+                    ? colors.onSecondaryContainer
+                    : colors.onSurfaceVariant,
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  text,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: highlight
+                        ? colors.onSecondaryContainer
+                        : colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
     Widget card(Key key, List<Widget> children) => Card.outlined(
       key: key,
       clipBehavior: Clip.antiAlias,
@@ -540,7 +588,27 @@ class _PortableBackupPanelState extends ConsumerState<PortableBackupPanel> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          Wrap(
+            key: const ValueKey('backup-workspace-summary'),
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              summaryChip(Icons.checklist_rounded, '${t('taskCount')} $taskTotal'),
+              summaryChip(
+                Icons.attach_file_rounded,
+                '${t('mediaCount')} $mediaTotal',
+              ),
+              summaryChip(
+                backupStale
+                    ? Icons.shield_outlined
+                    : Icons.verified_user_outlined,
+                backupRecencyLabel,
+                highlight: !backupStale,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           TextField(
             key: const ValueKey('backup-name'),
             controller: _name,
