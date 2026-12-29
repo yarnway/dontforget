@@ -136,8 +136,10 @@ void main() {
           findsOneWidget,
         );
         final ctx = tester.element(find.byType(PortableBackupPanel));
-        expect(find.textContaining(protectionText(ctx, 'taskCount')), findsOneWidget);
-        expect(find.textContaining(protectionText(ctx, 'mediaCount')), findsOneWidget);
+        expect(
+          find.textContaining(protectionText(ctx, 'backupNeverExported')),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull, reason: 'overflow for $lang');
       }
     });

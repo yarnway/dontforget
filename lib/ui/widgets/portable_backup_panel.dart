@@ -496,10 +496,14 @@ class _PortableBackupPanelState extends ConsumerState<PortableBackupPanel> {
     final raw = ref.watch(
       workspaceDraftsProvider.select((d) => d['lastPortableBackup']),
     );
-    final taskTotal = ref.watch(remindersProvider.select((list) => list.length));
-    final mediaTotal = ref.watch(
-      mediaRecordsProvider.select((list) => list.length),
-    );
+    // Read already-mounted workspace providers without triggering lazy
+    // RemindersNotifier / NotificationService startup in isolated contexts.
+    final taskTotal = ref.exists(remindersProvider)
+        ? ref.watch(remindersProvider.select((list) => list.length))
+        : null;
+    final mediaTotal = ref.exists(mediaRecordsProvider)
+        ? ref.watch(mediaRecordsProvider.select((list) => list.length))
+        : null;
     final history = BackupExportHistory.read(raw);
     final last = history.firstOrNull;
     final lastAt = last == null ? null : DateTime.tryParse('${last['at']}');
@@ -594,11 +598,16 @@ class _PortableBackupPanelState extends ConsumerState<PortableBackupPanel> {
             spacing: 8,
             runSpacing: 6,
             children: [
-              summaryChip(Icons.checklist_rounded, '${t('taskCount')} $taskTotal'),
-              summaryChip(
-                Icons.attach_file_rounded,
-                '${t('mediaCount')} $mediaTotal',
-              ),
+              if (taskTotal != null)
+                summaryChip(
+                  Icons.checklist_rounded,
+                  '${t('taskCount')} $taskTotal',
+                ),
+              if (mediaTotal != null)
+                summaryChip(
+                  Icons.attach_file_rounded,
+                  '${t('mediaCount')} $mediaTotal',
+                ),
               summaryChip(
                 backupStale
                     ? Icons.shield_outlined
