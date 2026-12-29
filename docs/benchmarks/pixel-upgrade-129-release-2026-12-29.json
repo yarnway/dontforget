@@ -1,0 +1,47 @@
+{
+  "timestamp_utc": "2026-12-29T19:23:10Z",
+  "device": {
+    "serial": "43201FDJG000M7",
+    "model": "Pixel 8 Pro (husky)",
+    "abi": "arm64-v8a"
+  },
+  "upgrade_path": "1.8.32 (125) -> 1.8.36 (129)",
+  "package": {
+    "source": "GitHub Release v1.8.36 (release_id=502892866, CI run 52585100525)",
+    "file": "DontForget_Android_arm64_v1.8.36.apk",
+    "bytes": 10729311,
+    "sha256": "22e7f44c7121d44abbaf25c969d560a5d773b3bbcd51da98d822fcde39efdd7c",
+    "installed_base_apk_sha256_match": true,
+    "signing_cert_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1",
+    "notification_icon_resource": "0x7f06001e drawable/ic_stat_dontforget",
+    "installed_native_libs": ["libapp.so", "libdartjni.so", "libflutter.so"]
+  },
+  "backups": {
+    "restricted_acl_dir": "%LOCALAPPDATA%\\DontForgetRecovery\\pixel-upgrade-129-2026-12-29",
+    "before_file": "dontforget-2026-12-30-032037490.dfbackup",
+    "before_bytes": 1190642,
+    "after_file": "dontforget-2026-12-30-032259346.dfbackup",
+    "after_bytes": 1190643,
+    "schema": 17,
+    "counts": {"reminders": 34, "media_records": 10, "settings": 1},
+    "verified_attachments": 10,
+    "transfer_and_media_digests_verified": true,
+    "backup_has_no_configured_api_credentials": true,
+    "business_rows_equal": {"reminders": true, "media_records": true},
+    "attachments_equal": true,
+    "settings_equal_excluding_export_history": true
+  },
+  "runtime_verification": {
+    "pid": 24913,
+    "logcat_error_count": 0,
+    "about_version_text": "当前版本 1.8.36 (129)",
+    "preferences_ai_badge": "已配置模型",
+    "preferences_notifications_badge": "已开启",
+    "observed_ui_features": [
+      "AppBar idle context profile button pruned (v1.8.33)",
+      "Empty Today view one-tap smart syntax starter chips rendered on single row: 明天 09:00 | @项目 #标签 | !1 重要紧急 (v1.8.35)",
+      "Data & Security full backup card workspace summary strip rendered: 事项 34 | 今日已备份 (v1.8.36)"
+    ],
+    "returned_to_home": true
+  }
+}
