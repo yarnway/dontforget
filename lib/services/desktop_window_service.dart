@@ -184,6 +184,14 @@ class DesktopWindowService {
   /// Clamps and validates window preferences against connected screen bounds.
   /// If the window top bar is off-screen (e.g. disconnected monitor or corrupt coordinates),
   /// falls back to centered on the primary display.
+  static bool _isUsableRect(Rect r) =>
+      r.left.isFinite &&
+      r.top.isFinite &&
+      r.width.isFinite &&
+      r.height.isFinite &&
+      r.width > 0 &&
+      r.height > 0;
+
   static WindowPreferences validateAndClamp({
     required WindowPreferences prefs,
     required List<Rect> displayBounds,
@@ -191,10 +199,19 @@ class DesktopWindowService {
     double minWidth = WindowPreferences.minWidth,
     double minHeight = WindowPreferences.minHeight,
   }) {
-    if (displayBounds.isEmpty) {
+    final validBounds = [
+      for (final rect in displayBounds)
+        if (_isUsableRect(rect)) rect,
+    ];
+    if (validBounds.isEmpty) {
       displayBounds = const [Rect.fromLTWH(0, 0, 1920, 1080)];
+    } else {
+      displayBounds = validBounds;
     }
-    final primary = primaryDisplayBounds ?? displayBounds.first;
+    final primary =
+        (primaryDisplayBounds != null && _isUsableRect(primaryDisplayBounds))
+        ? primaryDisplayBounds
+        : displayBounds.first;
 
     final maxAvailableWidth = displayBounds
         .map((d) => d.width)

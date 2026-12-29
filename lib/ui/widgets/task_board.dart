@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/providers.dart';
 import '../../services/dynamic_urgency_service.dart';
+import '../../services/shared_minute_clock.dart';
 import 'task_board_data.dart';
 import '../../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
@@ -30,13 +29,12 @@ class TaskBoard extends ConsumerStatefulWidget {
   ConsumerState<TaskBoard> createState() => _TaskBoardState();
 }
 
-class _TaskBoardState extends ConsumerState<TaskBoard>
-    with WidgetsBindingObserver {
+class _TaskBoardState extends ConsumerState<TaskBoard> {
   List<FocusNode>? _categoryFocus;
   List<FocusNode> get _categoryNodes =>
       _categoryFocus ??= List.generate(4, (_) => FocusNode());
   int? _manualCategory;
-  Timer? _refresh;
+  SharedMinuteClock? _minuteClock;
   int _refreshRevision = 0;
   TaskBoardData? _cachedData;
   List<Reminder>? _cachedReminders;
@@ -81,32 +79,18 @@ class _TaskBoardState extends ConsumerState<TaskBoard>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _startRefresh();
+    final clock = ref.read(sharedMinuteClockProvider);
+    clock.addListener(_onMinuteTick);
+    _minuteClock = clock;
   }
 
-  void _startRefresh() {
-    _refresh?.cancel();
-    // Time labels and the 48-hour memo fold need no page-wide heartbeat.
-    _refresh = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted) setState(() => _refreshRevision++);
-    });
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      if (mounted) setState(() => _refreshRevision++);
-      _startRefresh();
-    } else {
-      _refresh?.cancel();
-    }
+  void _onMinuteTick() {
+    if (mounted) setState(() => _refreshRevision++);
   }
 
   @override
   void dispose() {
-    _refresh?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
+    _minuteClock?.removeListener(_onMinuteTick);
     for (final node in _categoryFocus ?? const <FocusNode>[]) {
       node.dispose();
     }

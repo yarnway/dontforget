@@ -12,6 +12,9 @@ class WorkspaceFrame extends StatelessWidget {
   final Widget child;
 
   static double widthFor(double availableWidth) {
+    if (!availableWidth.isFinite || availableWidth <= 0) {
+      return AppTheme.workspaceMaxWidth;
+    }
     const compactWidth = AppTheme.workspaceMaxWidth;
     if (availableWidth <= compactWidth) return availableWidth;
     // Scale smoothly across 1440p, 1080p, 2K, and 4K monitors.
@@ -29,6 +32,7 @@ class WorkspaceFrame extends StatelessWidget {
     double baseWidth = 960.0,
     double maxExpandedWidth = 1680.0,
   }) {
+    if (!availableWidth.isFinite || availableWidth <= 0) return baseWidth;
     if (availableWidth <= baseWidth) return availableWidth;
     const expandThreshold = 1200.0;
     if (availableWidth <= expandThreshold) return baseWidth;
@@ -66,9 +70,12 @@ class WorkspaceFrame extends StatelessWidget {
     double viewportHeight = 900.0,
     double textScale = 1.0,
   }) {
-    final normalizedScale = textScale.clamp(1.0, 1.6);
+    if (!contentWidth.isFinite || contentWidth <= 0) return 1;
+    final safeScale = textScale.isFinite ? textScale : 1.0;
+    final safeHeight = viewportHeight.isFinite ? viewportHeight : 900.0;
+    final normalizedScale = safeScale.clamp(1.0, 1.6);
     final effectiveWidth = contentWidth / normalizedScale;
-    if (viewportHeight < 520.0 && effectiveWidth >= 700.0) {
+    if (safeHeight < 520.0 && effectiveWidth >= 700.0) {
       return 2;
     }
     if (effectiveWidth >= 1540.0) return 3;

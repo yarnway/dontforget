@@ -517,23 +517,25 @@ class QuickReminderParser {
   }
 
   static final _inlineTagPattern = RegExp(
-    r'(?:^|\s)#([\p{L}\p{N}_\-]{1,24})',
+    r'(?:^|[\s\u3000])[#＃]([\p{L}\p{N}_\-]{1,24})',
     unicode: true,
   );
   static final _inlineProjectPattern = RegExp(
-    r'(?:^|\s)@([\p{L}\p{N}_\-]{1,24})',
+    r'(?:^|[\s\u3000])[@＠]([\p{L}\p{N}_\-]{1,24})',
     unicode: true,
   );
   static final _inlinePriorityPattern = RegExp(
-    r'(?:^|\s)[!！]([1-4])(?=\s|$)',
+    r'(?:^|[\s\u3000])[!！]([1-4])(?=[\s\u3000]|$)',
   );
   static final _digitsOnlyPattern = RegExp(r'^\d+$');
 
-  /// Extracts up to [maxTags] deduplicated inline `#tag` tokens preceded by
-  /// start-of-string or whitespace. Skips pure numeric markers (e.g. `#123`)
-  /// and URL fragments without touching the original text.
+  /// Extracts up to [maxTags] deduplicated inline `#tag` (or full-width `＃tag`)
+  /// tokens preceded by start-of-string or whitespace. Skips pure numeric markers
+  /// (e.g. `#123`) and URL fragments without touching the original text.
   static List<String> extractTags(String text, {int maxTags = 5}) {
-    if (text.isEmpty || !text.contains('#') || maxTags <= 0) {
+    if (text.isEmpty ||
+        (!text.contains('#') && !text.contains('＃')) ||
+        maxTags <= 0) {
       return const [];
     }
     final seen = <String>{};
@@ -555,11 +557,13 @@ class QuickReminderParser {
     return tags;
   }
 
-  /// Extracts the first inline `@project` token preceded by start-of-string or
-  /// whitespace. Safely ignores email addresses (`user@domain`) and pure
-  /// numeric tokens (`@123`).
+  /// Extracts the first inline `@project` (or full-width `＠project`) token
+  /// preceded by start-of-string or whitespace. Safely ignores email addresses
+  /// (`user@domain`) and pure numeric tokens (`@123`).
   static String? extractProject(String text) {
-    if (text.isEmpty || !text.contains('@')) return null;
+    if (text.isEmpty || (!text.contains('@') && !text.contains('＠'))) {
+      return null;
+    }
     final sample = text.length > maxParseLength
         ? text.substring(0, maxParseLength)
         : text;
@@ -600,8 +604,11 @@ class QuickReminderParser {
     String text, {
     int maxItems = 20,
   }) {
-    if (maxItems <= 0 || !text.contains('\n')) return null;
-    final lines = text
+    if (maxItems <= 0 || (!text.contains('\n') && !text.contains('\r'))) {
+      return null;
+    }
+    final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    final lines = normalized
         .split('\n')
         .map((line) => line.trim())
         .where((line) => line.isNotEmpty)

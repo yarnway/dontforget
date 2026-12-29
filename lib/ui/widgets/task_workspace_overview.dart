@@ -8,6 +8,7 @@ import '../../providers/global_capture_provider.dart';
 import '../../providers/providers.dart';
 import '../../providers/workspace_drafts_provider.dart';
 import '../../services/quick_reminder_parser.dart';
+import '../../services/shared_minute_clock.dart';
 import '../../services/task_workspace_projection.dart';
 import '../formatters/local_date_time.dart';
 import '../theme/app_theme.dart';
@@ -46,10 +47,8 @@ class TaskWorkspaceOverview extends ConsumerStatefulWidget {
 }
 
 class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
-    with
-        WidgetsBindingObserver,
-        CompletedTaskSelectionMixin<TaskWorkspaceOverview> {
-  Timer? _timer;
+    with CompletedTaskSelectionMixin<TaskWorkspaceOverview> {
+  SharedMinuteClock? _minuteClock;
   String? _selected;
   bool _showCompleted = false;
   int _refreshRevision = 0;
@@ -168,8 +167,15 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
     if (widget.activeView != null) {
       _selected = widget.activeView;
     }
-    WidgetsBinding.instance.addObserver(this);
-    _startClock();
+    final clock = ref.read(sharedMinuteClockProvider);
+    clock.addListener(_onMinuteTick);
+    _minuteClock = clock;
+  }
+
+  void _onMinuteTick() {
+    if (mounted && _currentView != 'board') {
+      setState(() => _refreshRevision++);
+    }
   }
 
   @override
@@ -181,29 +187,9 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
     }
   }
 
-  void _startClock() {
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted && _currentView != 'board') {
-        setState(() => _refreshRevision++);
-      }
-    });
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      if (mounted) setState(() => _refreshRevision++);
-      _startClock();
-    } else {
-      _timer?.cancel();
-    }
-  }
-
   @override
   void dispose() {
-    _timer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
+    _minuteClock?.removeListener(_onMinuteTick);
     super.dispose();
   }
 

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/reminder.dart';
 import '../../providers/providers.dart';
 import '../../providers/task_search_provider.dart';
+import '../../services/shared_minute_clock.dart';
 import '../../services/task_search_index.dart';
 import '../screens/task_detail_screen.dart';
 import '../theme/app_theme.dart';
@@ -85,11 +85,11 @@ class TaskSearchPanel extends ConsumerStatefulWidget {
 }
 
 class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
-    with WidgetsBindingObserver, CompletedTaskSelectionMixin<TaskSearchPanel> {
+    with CompletedTaskSelectionMixin<TaskSearchPanel> {
   final _scrollController = ScrollController();
   TaskSearchFilter _filter = TaskSearchFilter.all;
   TaskSearchSort _sort = TaskSearchSort.source;
-  Timer? _refresh;
+  SharedMinuteClock? _minuteClock;
   TaskSearchIndex? _projectedIndex;
   String? _projectedQuery;
   TaskSearchFilter? _projectedFilter;
@@ -98,6 +98,25 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
   List<Reminder> _cachedResults = const [];
   Map<TaskSearchFilter, int> _cachedCounts = const {};
   Map<String, int> _cachedPositions = const {};
+  final Map<String, TaskSearchHit?> _cachedHitsById = {};
+  TaskSearchIndex? _hitCacheIndex;
+  String? _hitCacheQuery;
+
+  TaskSearchHit? _cachedHitFor(
+    TaskSearchIndex index,
+    String id,
+    List<String> terms,
+  ) {
+    if (terms.isEmpty) return null;
+    if (!identical(_hitCacheIndex, index) || _hitCacheQuery != widget.query) {
+      _hitCacheIndex = index;
+      _hitCacheQuery = widget.query;
+      _cachedHitsById.clear();
+    }
+    if (_cachedHitsById.containsKey(id)) return _cachedHitsById[id];
+    if (_cachedHitsById.length >= 256) _cachedHitsById.clear();
+    return _cachedHitsById[id] = index.hitFor(id, terms);
+  }
 
   @override
   void initState() {
@@ -106,11 +125,13 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
       _filter = widget.requestedFilter!;
     }
     widget.keyboardController?.addListener(_onKeyboardChanged);
-    WidgetsBinding.instance.addObserver(this);
-    if (WidgetsBinding.instance.lifecycleState == null ||
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-      _startRefresh();
-    }
+    final clock = ref.read(sharedMinuteClockProvider);
+    clock.addListener(_onMinuteTick);
+    _minuteClock = clock;
+  }
+
+  void _onMinuteTick() {
+    if (mounted) setState(() {});
   }
 
   void _onKeyboardChanged() {
@@ -174,30 +195,12 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
     };
   }
 
-  void _startRefresh() {
-    _refresh?.cancel();
-    _refresh = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      if (mounted) setState(() {});
-      _startRefresh();
-    } else {
-      _refresh?.cancel();
-    }
-  }
-
   @override
   void dispose() {
     widget.keyboardController?.removeListener(_onKeyboardChanged);
     widget.keyboardController?.syncCount(0, null);
-    _refresh?.cancel();
+    _minuteClock?.removeListener(_onMinuteTick);
     _scrollController.dispose();
-    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -442,7 +445,11 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
                               key: ValueKey(task.id),
                               task: task,
                               referenceNow: now,
-                              searchHit: searchIndex.hitFor(task.id, terms),
+                              searchHit: _cachedHitFor(
+                                searchIndex,
+                                task.id,
+                                terms,
+                              ),
                               selectionMode: inCompletedMode,
                               selected:
                                   inCompletedMode &&

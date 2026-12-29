@@ -119,16 +119,16 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
     _parsedCacheRecurrence = _parsedCacheTime != null
         ? QuickReminderParser.recurrence(trimmed)
         : null;
-    _parsedCacheTags = text.contains('#')
+    _parsedCacheTags = (text.contains('#') || text.contains('＃'))
         ? QuickReminderParser.extractTags(text)
         : const <String>[];
-    _parsedCacheProject = text.contains('@')
+    _parsedCacheProject = (text.contains('@') || text.contains('＠'))
         ? QuickReminderParser.extractProject(text)
         : null;
     _parsedCachePriority = (text.contains('!') || text.contains('！'))
         ? QuickReminderParser.extractPriority(text)
         : null;
-    _parsedCacheChecklistCount = text.contains('\n')
+    _parsedCacheChecklistCount = (text.contains('\n') || text.contains('\r'))
         ? (QuickReminderParser.extractChecklist(trimmed)?.items.length ?? 0)
         : 0;
   }

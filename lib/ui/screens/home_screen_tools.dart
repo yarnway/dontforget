@@ -611,9 +611,12 @@ extension _HomeScreenTools on _HomeScreenState {
       return;
     }
 
-    final isCtrl =
-        HardwareKeyboard.instance.isControlPressed ||
-        HardwareKeyboard.instance.isMetaPressed;
+    final isAlt = HardwareKeyboard.instance.isAltPressed;
+    final isCtrl = PlatformShortcuts.isPrimaryCommandModifier(
+      isControlPressed: HardwareKeyboard.instance.isControlPressed,
+      isMetaPressed: HardwareKeyboard.instance.isMetaPressed,
+      isAltPressed: isAlt,
+    );
 
     if (event.logicalKey == LogicalKeyboardKey.escape &&
         _activeTool != null &&
@@ -631,7 +634,7 @@ extension _HomeScreenTools on _HomeScreenState {
       return;
     }
 
-    // Ctrl+K -> Command Palette
+    // Ctrl+K / Cmd+K -> Command Palette
     if (isCtrl && event.logicalKey == LogicalKeyboardKey.keyK) {
       _openCommandPalette();
       return;
@@ -641,7 +644,12 @@ extension _HomeScreenTools on _HomeScreenState {
       return;
     }
 
-    if (isTyping || isCtrl || HardwareKeyboard.instance.isAltPressed) return;
+    if (isTyping ||
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed ||
+        isAlt) {
+      return;
+    }
 
     if (event.logicalKey == LogicalKeyboardKey.slash) {
       _openSearch();

@@ -53,6 +53,7 @@ import '../widgets/workspace_tool_panel.dart';
 import '../widgets/agent_goal_panel.dart';
 import '../widgets/study_plan_panel.dart';
 import '../../services/context_trigger_service.dart';
+import '../../services/platform_shortcuts.dart';
 import '../../services/spaced_repetition_service.dart';
 import '../../services/task_search_index.dart';
 import 'knowledge_graph_screen.dart';

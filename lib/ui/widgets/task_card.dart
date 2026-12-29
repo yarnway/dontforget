@@ -117,11 +117,13 @@ class _TaskCardState extends ConsumerState<TaskCard> {
         !isOverdue &&
         task.triggerTime != null &&
         task.triggerTime!.difference(now) <= const Duration(hours: 24);
+    final trimmedTitle = task.taskTitle.trim();
     final showSummary =
         summary != null &&
         summary.isNotEmpty &&
+        summary != trimmedTitle &&
         summary.replaceAll(_whitespace, ' ') !=
-            task.taskTitle.trim().replaceAll(_whitespace, ' ');
+            trimmedTitle.replaceAll(_whitespace, ' ');
     final sharedTime =
         task.eventTime != null &&
         task.triggerTime != null &&

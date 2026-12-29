@@ -115,7 +115,7 @@ class TaskSearchIndex {
   final List<_Entry> _entries = [];
   final Map<String, _Entry> _byId = {};
   TaskSearchFacets? _cachedFacets;
-  static final _whitespace = RegExp(r'\s+');
+  static final _whitespace = RegExp(r'[\s\u3000]+');
 
   /// Single-pass lazily cached facet counts for quick-filter chips.
   TaskSearchFacets get facets => _cachedFacets ??= _computeFacets();
@@ -260,25 +260,31 @@ class TaskSearchIndex {
       }.contains(term);
 
   static bool _fieldMatchesTerm(_Field field, String term) {
-    if (term.length > 1 && term.startsWith('@')) {
+    if (term.length > 1 && (term.startsWith('@') || term.startsWith('＠'))) {
+      final needle = term.substring(1);
       if (field.kind == TaskSearchField.project) {
-        return field.text.contains(term.substring(1));
+        return field.text.contains(needle);
       }
+      final canonical = '@$needle';
       // Match a standalone mention anywhere, not only the first occurrence:
       // `mail@team @team` still contains the `@team` token.
-      for (
-        var idx = field.text.indexOf(term);
-        idx != -1;
-        idx = field.text.indexOf(term, idx + 1)
-      ) {
-        if (idx == 0 || _whitespace.hasMatch(field.text[idx - 1])) return true;
+      for (final variant in term.startsWith('＠') ? [canonical, term] : [term]) {
+        for (
+          var idx = field.text.indexOf(variant);
+          idx != -1;
+          idx = field.text.indexOf(variant, idx + 1)
+        ) {
+          if (idx == 0 || _whitespace.hasMatch(field.text[idx - 1])) {
+            return true;
+          }
+        }
       }
       return false;
     }
     if (field.text.contains(term)) return true;
     if (field.kind == TaskSearchField.tag &&
         term.length > 1 &&
-        term.startsWith('#')) {
+        (term.startsWith('#') || term.startsWith('＃'))) {
       return field.text.contains(term.substring(1));
     }
     return false;

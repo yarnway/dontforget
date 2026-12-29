@@ -33,6 +33,7 @@ import '../services/dynamic_urgency_service.dart';
 import '../services/bidirectional_link_service.dart';
 import '../services/capture_automation_policy.dart';
 import '../services/scheduled_task_reminder.dart';
+import '../services/shared_minute_clock.dart';
 import '../services/shared_text_inbox.dart';
 import 'database_provider.dart';
 import 'focus_context_providers.dart';
@@ -58,6 +59,14 @@ final departureWeatherProvider = Provider<DepartureWeatherService>((ref) {
   final service = DepartureWeatherService();
   ref.onDispose(service.dispose);
   return service;
+});
+
+/// Single shared minute-aligned foreground clock for workspace overview, board,
+/// and search views. Eliminates duplicate drifting 1-minute timers.
+final sharedMinuteClockProvider = Provider<SharedMinuteClock>((ref) {
+  final clock = SharedMinuteClock();
+  ref.onDispose(clock.dispose);
+  return clock;
 });
 
 final studyPlanServiceProvider = Provider<StudyPlanService>((ref) {
