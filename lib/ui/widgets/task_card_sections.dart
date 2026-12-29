@@ -32,8 +32,11 @@ extension _TaskCardSections on _TaskCardState {
     // Bound span creation to the opening portion of these 2–3 line previews.
     if (lower.length == text.length) {
       final ranges = <(int, int)>[];
-      for (final term in terms.toSet()) {
-        if (term.isEmpty) continue;
+      // TaskSearchIndex.termsFor() already deduplicates terms; skip operators.
+      for (final term in terms) {
+        if (term.isEmpty || TaskSearchIndex.isStructuredOperator(term)) {
+          continue;
+        }
         for (
           var start = lower.indexOf(term);
           start >= 0 && start < 1024;

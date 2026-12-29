@@ -75,17 +75,107 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
   String? _parsedCacheText;
   int? _parsedCacheMinute;
   DateTime? _parsedCacheTime;
+  String? _parsedCacheRecurrence;
+  List<String> _parsedCacheTags = const [];
+  String? _parsedCacheProject;
+  int? _parsedCachePriority;
+  int _parsedCacheChecklistCount = 0;
 
-  DateTime? _cachedParsedTime(String text) {
-    if (text.trim().isEmpty) return null;
+  // Cached WindowsComposerLayout inputs to avoid redundant TextPainter.layout
+  // calls during unrelated rebuilds (focus, hover, background badge ticks).
+  ({
+    String text,
+    double width,
+    double availableHeight,
+    TextStyle style,
+    TextScaler textScaler,
+    TextDirection direction,
+    Locale? locale,
+    bool showSummary,
+  })?
+  _cachedWinLayoutKey;
+  WindowsComposerLayout? _cachedWinLayout;
+
+  void _ensureParsedInputCache(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      _parsedCacheText = text;
+      _parsedCacheMinute = null;
+      _parsedCacheTime = null;
+      _parsedCacheRecurrence = null;
+      _parsedCacheTags = const [];
+      _parsedCacheProject = null;
+      _parsedCachePriority = null;
+      _parsedCacheChecklistCount = 0;
+      return;
+    }
     final minute = DateTime.now().millisecondsSinceEpoch ~/ 60000;
     if (_parsedCacheText == text && _parsedCacheMinute == minute) {
-      return _parsedCacheTime;
+      return;
     }
     _parsedCacheText = text;
     _parsedCacheMinute = minute;
-    return _parsedCacheTime = QuickReminderParser.parse(text);
+    _parsedCacheTime = QuickReminderParser.parse(text);
+    _parsedCacheRecurrence = _parsedCacheTime != null
+        ? QuickReminderParser.recurrence(trimmed)
+        : null;
+    _parsedCacheTags = text.contains('#')
+        ? QuickReminderParser.extractTags(text)
+        : const <String>[];
+    _parsedCacheProject = text.contains('@')
+        ? QuickReminderParser.extractProject(text)
+        : null;
+    _parsedCachePriority = (text.contains('!') || text.contains('！'))
+        ? QuickReminderParser.extractPriority(text)
+        : null;
+    _parsedCacheChecklistCount = text.contains('\n')
+        ? (QuickReminderParser.extractChecklist(trimmed)?.items.length ?? 0)
+        : 0;
   }
+
+  WindowsComposerLayout _measureWindowsLayout({
+    required String text,
+    required double width,
+    required double availableHeight,
+    required TextStyle style,
+    required TextScaler textScaler,
+    required TextDirection direction,
+    required Locale? locale,
+    required bool showSummary,
+  }) {
+    final key = (
+      text: text,
+      width: width,
+      availableHeight: availableHeight,
+      style: style,
+      textScaler: textScaler,
+      direction: direction,
+      locale: locale,
+      showSummary: showSummary,
+    );
+    if (_cachedWinLayout != null && _cachedWinLayoutKey == key) {
+      return _cachedWinLayout!;
+    }
+    _cachedWinLayoutKey = key;
+    return _cachedWinLayout = WindowsComposerLayout.measure(
+      text: text,
+      width: width,
+      availableHeight: availableHeight,
+      style: style,
+      textScaler: textScaler,
+      direction: direction,
+      locale: locale,
+      showSummary: showSummary,
+    );
+  }
+
+  String? _recurrenceLabel(AppLocalizations l10n, String? rule) =>
+      switch (rule) {
+        'daily' => l10n.get('repeatDaily'),
+        'workday' => l10n.get('repeatWorkday'),
+        'weekly' => l10n.get('repeatWeekly'),
+        _ => null,
+      };
 
   void _showToast(String message, {FeedbackTone tone = FeedbackTone.info}) {
     if (!mounted) return;
@@ -246,20 +336,16 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
         platform == TargetPlatform.iOS || platform == TargetPlatform.android;
     final isWindows = platform == TargetPlatform.windows;
     final voiceMode = isMobile && _voiceMode;
-    final displayedTime = _memoOnly
-        ? null
-        : (_quickTime ?? _cachedParsedTime(_textController.text));
     final rawInputText = _textController.text;
-    final detectedTags = rawInputText.contains('#')
-        ? QuickReminderParser.extractTags(rawInputText)
-        : const <String>[];
-    final detectedProject = rawInputText.contains('@')
-        ? QuickReminderParser.extractProject(rawInputText)
-        : null;
-    final detectedPriority =
-        (rawInputText.contains('!') || rawInputText.contains('！'))
-        ? QuickReminderParser.extractPriority(rawInputText)
-        : null;
+    _ensureParsedInputCache(rawInputText);
+    final displayedTime = _memoOnly ? null : (_quickTime ?? _parsedCacheTime);
+    final detectedRecurrence = _memoOnly || _quickTime != null
+        ? null
+        : _recurrenceLabel(l10n, _parsedCacheRecurrence);
+    final detectedTags = _parsedCacheTags;
+    final detectedProject = _parsedCacheProject;
+    final detectedPriority = _parsedCachePriority;
+    final detectedChecklistCount = _parsedCacheChecklistCount;
     final idleVoiceTarget =
         (voiceMode || (_textController.text.isEmpty && !_focusNode.hasFocus)) &&
         !_isTranscribing;
@@ -314,7 +400,7 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
             );
     final frameWidth = WorkspaceFrame.widthLimitOf(context);
     final windowsLayout = isWindows
-        ? WindowsComposerLayout.measure(
+        ? _measureWindowsLayout(
             text: _textController.text,
             width: math.max(
               1,
@@ -342,6 +428,8 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
             showSummary:
                 displayedTime != null ||
                 _memoOnly ||
+                detectedRecurrence != null ||
+                detectedChecklistCount > 0 ||
                 detectedTags.isNotEmpty ||
                 detectedProject != null ||
                 detectedPriority != null,
@@ -944,7 +1032,9 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
                         ),
                       ),
                     ),
-                  if (detectedPriority != null ||
+                  if (detectedRecurrence != null ||
+                      detectedChecklistCount > 0 ||
+                      detectedPriority != null ||
                       detectedProject != null ||
                       detectedTags.isNotEmpty)
                     Flexible(
@@ -952,6 +1042,14 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
                         padding: const EdgeInsets.only(left: 6),
                         child: Text(
                           [
+                            if (detectedRecurrence != null) detectedRecurrence,
+                            if (detectedChecklistCount > 0)
+                              l10n
+                                  .get('inlineChecklistPreview')
+                                  .replaceAll(
+                                    '{count}',
+                                    '$detectedChecklistCount',
+                                  ),
                             if (detectedPriority != null)
                               l10n.get('priorityShort$detectedPriority'),
                             if (detectedProject != null) '@$detectedProject',
@@ -1082,6 +1180,14 @@ class _InputBottomBarState extends ConsumerState<InputBottomBar> {
                             : displayedTime != null
                             ? '${l10n.get('reminderTimeShort')}: ${formatLocalDateTime(displayedTime)}'
                             : l10n.get('captureNoTime'),
+                        if (detectedRecurrence != null) detectedRecurrence,
+                        if (detectedChecklistCount > 0)
+                          l10n
+                              .get('inlineChecklistPreview')
+                              .replaceAll(
+                                '{count}',
+                                '$detectedChecklistCount',
+                              ),
                         if (detectedPriority != null)
                           l10n.get('priorityShort$detectedPriority'),
                         if (detectedProject != null) '@$detectedProject',

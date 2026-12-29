@@ -4,13 +4,60 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/reminder.dart';
+import '../../providers/providers.dart';
 import '../../providers/task_search_provider.dart';
 import '../../services/task_search_index.dart';
+import '../screens/task_detail_screen.dart';
 import '../theme/app_theme.dart';
 import 'completed_tasks_toolbar.dart';
 import 'task_card.dart';
 import 'task_filter_bar.dart';
 import 'workspace_frame.dart';
+
+/// Lightweight desktop keyboard navigation bridge between the search bar and
+/// [TaskSearchPanel] results without duplicating search projection state.
+class TaskSearchKeyboardController extends ChangeNotifier {
+  int _highlightedIndex = -1;
+  int _resultCount = 0;
+  VoidCallback? _openCallback;
+
+  int get highlightedIndex => _highlightedIndex;
+
+  void syncCount(int count, VoidCallback? openCallback) {
+    _resultCount = count;
+    _openCallback = openCallback;
+    if (_highlightedIndex >= count) {
+      _highlightedIndex = count == 0 ? -1 : count - 1;
+    }
+  }
+
+  bool move(int delta) {
+    if (_resultCount <= 0) return false;
+    final next = _highlightedIndex < 0
+        ? (delta >= 0 ? 0 : _resultCount - 1)
+        : (_highlightedIndex + delta) % _resultCount;
+    if (next == _highlightedIndex) return false;
+    _highlightedIndex = next;
+    notifyListeners();
+    return true;
+  }
+
+  void reset() {
+    if (_highlightedIndex == -1) return;
+    _highlightedIndex = -1;
+    notifyListeners();
+  }
+
+  bool openHighlighted() {
+    if (_highlightedIndex < 0 ||
+        _highlightedIndex >= _resultCount ||
+        _openCallback == null) {
+      return false;
+    }
+    _openCallback!();
+    return true;
+  }
+}
 
 /// Search and browsing share one lazy list, including an empty search query.
 class TaskSearchPanel extends ConsumerStatefulWidget {
@@ -22,6 +69,7 @@ class TaskSearchPanel extends ConsumerStatefulWidget {
     this.onSelectQuery,
     this.requestedFilter,
     this.filterRequestRevision = 0,
+    this.keyboardController,
   });
 
   final String query;
@@ -30,6 +78,7 @@ class TaskSearchPanel extends ConsumerStatefulWidget {
   final ValueChanged<String>? onSelectQuery;
   final TaskSearchFilter? requestedFilter;
   final int filterRequestRevision;
+  final TaskSearchKeyboardController? keyboardController;
 
   @override
   ConsumerState<TaskSearchPanel> createState() => _TaskSearchPanelState();
@@ -56,6 +105,7 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
     if (widget.requestedFilter != null) {
       _filter = widget.requestedFilter!;
     }
+    widget.keyboardController?.addListener(_onKeyboardChanged);
     WidgetsBinding.instance.addObserver(this);
     if (WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
@@ -63,18 +113,28 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
     }
   }
 
+  void _onKeyboardChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void didUpdateWidget(TaskSearchPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(widget.keyboardController, oldWidget.keyboardController)) {
+      oldWidget.keyboardController?.removeListener(_onKeyboardChanged);
+      widget.keyboardController?.addListener(_onKeyboardChanged);
+    }
     if (widget.filterRequestRevision != oldWidget.filterRequestRevision &&
         widget.requestedFilter != null) {
       _filter = widget.requestedFilter!;
       resetCompletedSelection();
+      widget.keyboardController?.reset();
       _scrollToTop();
       return;
     }
     if (oldWidget.query != widget.query) {
       resetCompletedSelection();
+      widget.keyboardController?.reset();
       _scrollToTop();
     }
   }
@@ -133,10 +193,36 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
 
   @override
   void dispose() {
+    widget.keyboardController?.removeListener(_onKeyboardChanged);
+    widget.keyboardController?.syncCount(0, null);
     _refresh?.cancel();
     _scrollController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _openTask(Reminder task) {
+    if (!mounted) return;
+    final fresh = ref.read(remindersByIdProvider)[task.id];
+    final target = fresh ?? task;
+    if (!target.isVisible) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => TaskDetailScreen(
+          task: target,
+          onPlayMedia: target.recordId == null
+              ? null
+              : () => widget.onPlayMedia(target.recordId!),
+        ),
+      ),
+    );
+  }
+
+  void _toggleFacet(String token) {
+    final onSelect = widget.onSelectQuery;
+    if (onSelect == null) return;
+    onSelect(TaskSearchIndex.toggleQueryToken(widget.query, token));
   }
 
   void _selectFilter(TaskSearchFilter value) {
@@ -170,6 +256,15 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
     final filterCounts = _cachedCounts;
     final results = _cachedResults;
     final positions = _cachedPositions;
+    final facets = searchIndex.facets;
+    final keyboardCtrl = widget.keyboardController;
+    keyboardCtrl?.syncCount(results.length, () {
+      final idx = keyboardCtrl.highlightedIndex;
+      if (idx >= 0 && idx < results.length) {
+        _openTask(results[idx]);
+      }
+    });
+    final highlightedIndex = keyboardCtrl?.highlightedIndex ?? -1;
     final hasConditions =
         widget.query.trim().isNotEmpty ||
         _filter != TaskSearchFilter.all ||
@@ -221,6 +316,14 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
                           },
                           onReset: hasConditions ? _reset : null,
                         ),
+                        if (constraints.maxHeight >= 360 * textScale &&
+                            !facets.isEmpty &&
+                            widget.onSelectQuery != null)
+                          _QuickFacetStrip(
+                            facets: facets,
+                            query: widget.query,
+                            onToggle: _toggleFacet,
+                          ),
                         if (_filter == TaskSearchFilter.completed &&
                             results.isNotEmpty) ...[
                           const SizedBox(height: 4),
@@ -331,32 +434,50 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
                           final inCompletedMode =
                               _filter == TaskSearchFilter.completed &&
                               selectingCompleted;
-                          Widget buildResultCard(Reminder task) => TaskCard(
-                            key: ValueKey(task.id),
-                            task: task,
-                            referenceNow: now,
-                            searchHit: searchIndex.hitFor(task.id, terms),
-                            selectionMode: inCompletedMode,
-                            selected:
-                                inCompletedMode &&
-                                selectedCompletedIds.contains(task.id),
-                            onToggleSelected: inCompletedMode
-                                ? () => toggleCompletedSelection(task.id)
-                                : null,
-                            onTagTap: widget.onSelectQuery == null
-                                ? null
-                                : (tag) => widget.onSelectQuery!('#$tag'),
-                            onProjectTap: widget.onSelectQuery == null
-                                ? null
-                                : (proj) => widget.onSelectQuery!('@$proj'),
-                            onPlayMedia: () {
-                              if (task.recordId != null) {
-                                widget.onPlayMedia(task.recordId!);
-                              }
-                            },
-                          );
+                          Widget buildResultCard(Reminder task, int flatIndex) {
+                            final isHighlighted =
+                                highlightedIndex >= 0 &&
+                                flatIndex == highlightedIndex;
+                            final card = TaskCard(
+                              key: ValueKey(task.id),
+                              task: task,
+                              referenceNow: now,
+                              searchHit: searchIndex.hitFor(task.id, terms),
+                              selectionMode: inCompletedMode,
+                              selected:
+                                  inCompletedMode &&
+                                  selectedCompletedIds.contains(task.id),
+                              onToggleSelected: inCompletedMode
+                                  ? () => toggleCompletedSelection(task.id)
+                                  : null,
+                              onTagTap: widget.onSelectQuery == null
+                                  ? null
+                                  : (tag) => _toggleFacet('#$tag'),
+                              onProjectTap: widget.onSelectQuery == null
+                                  ? null
+                                  : (proj) => _toggleFacet('@$proj'),
+                              onPlayMedia: () {
+                                if (task.recordId != null) {
+                                  widget.onPlayMedia(task.recordId!);
+                                }
+                              },
+                            );
+                            if (!isHighlighted) return card;
+                            return DecoratedBox(
+                              key: ValueKey('search-highlighted-${task.id}'),
+                              position: DecorationPosition.foreground,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: colors.primary,
+                                  width: 2,
+                                ),
+                              ),
+                              child: card,
+                            );
+                          }
                           if (resultCols <= 1) {
-                            return buildResultCard(results[index]);
+                            return buildResultCard(results[index], index);
                           }
                           final start = index * resultCols;
                           return Row(
@@ -367,7 +488,10 @@ class _TaskSearchPanelState extends ConsumerState<TaskSearchPanel>
                                 if (col > 0) const SizedBox(width: 12),
                                 Expanded(
                                   child: start + col < results.length
-                                      ? buildResultCard(results[start + col])
+                                      ? buildResultCard(
+                                          results[start + col],
+                                          start + col,
+                                        )
                                       : const SizedBox.shrink(),
                                 ),
                               ],
@@ -545,6 +669,116 @@ class _SearchToolbar extends StatelessWidget {
           children: [filters, controls],
         );
       },
+    );
+  }
+}
+
+class _QuickFacetStrip extends StatelessWidget {
+  const _QuickFacetStrip({
+    required this.facets,
+    required this.query,
+    required this.onToggle,
+  });
+
+  final TaskSearchFacets facets;
+  final String query;
+  final ValueChanged<String> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final items = <({String token, String label, IconData icon})>[
+      if (facets.priority1Count > 0)
+        (
+          token: '!1',
+          label: l10n.get('priorityShort1'),
+          icon: Icons.priority_high_rounded,
+        ),
+      if (facets.pinnedCount > 0)
+        (
+          token: 'is:pinned',
+          label: l10n.get('searchFacetPinned'),
+          icon: Icons.push_pin_outlined,
+        ),
+      if (facets.mediaCount > 0)
+        (
+          token: 'has:media',
+          label: l10n.get('searchFacetMedia'),
+          icon: Icons.attach_file_rounded,
+        ),
+      if (facets.checklistCount > 0)
+        (
+          token: 'has:checklist',
+          label: l10n.get('searchFacetChecklist'),
+          icon: Icons.checklist_rounded,
+        ),
+      if (facets.recurringCount > 0)
+        (
+          token: 'is:recurring',
+          label: l10n.get('searchFacetRecurring'),
+          icon: Icons.autorenew_rounded,
+        ),
+      for (final project in facets.projects)
+        (
+          token: '@${project.label}',
+          label: '@${project.label}',
+          icon: Icons.folder_outlined,
+        ),
+      for (final tag in facets.tags)
+        (
+          token: '#${tag.label}',
+          label: '#${tag.label}',
+          icon: Icons.tag_rounded,
+        ),
+    ];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 2),
+      child: SingleChildScrollView(
+        key: const ValueKey('search-quick-facets'),
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Builder(
+                builder: (context) {
+                  final item = items[i];
+                  final selected = TaskSearchIndex.hasQueryToken(
+                    query,
+                    item.token,
+                  );
+                  return FilterChip(
+                    key: ValueKey('search-facet-${item.token}'),
+                    selected: selected,
+                    showCheckmark: false,
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    avatar: Icon(
+                      item.icon,
+                      size: 15,
+                      color: selected
+                          ? colors.onPrimaryContainer
+                          : colors.onSurfaceVariant,
+                    ),
+                    label: Text(
+                      item.label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
+                    ),
+                    onSelected: (_) => onToggle(item.token),
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

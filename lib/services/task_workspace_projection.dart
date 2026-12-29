@@ -11,6 +11,7 @@ class TaskWorkspaceProjection {
     required this.completedIndexByTaskId,
     required this.completedCount,
     required this.todayCount,
+    required this.todayCompletedCount,
     required this.futureCount,
     required this.activeAllCount,
   });
@@ -22,6 +23,7 @@ class TaskWorkspaceProjection {
   final Map<String, int> completedIndexByTaskId;
   final int completedCount;
   final int todayCount;
+  final int todayCompletedCount;
   final int futureCount;
   final int activeAllCount;
 
@@ -127,6 +129,7 @@ class TaskWorkspaceProjection {
 
     var completedCount = 0;
     var todayCount = 0;
+    var todayCompletedCount = 0;
     var futureCount = 0;
     var activeAllCount = 0;
 
@@ -135,6 +138,12 @@ class TaskWorkspaceProjection {
       if (r.isCompleted) {
         if (r.details.data['learning_archive'] != true) {
           completedCount++;
+          final completedAt = r.details.completedAt;
+          if (completedAt != null &&
+              !completedAt.isBefore(todayStart) &&
+              completedAt.isBefore(tomorrow)) {
+            todayCompletedCount++;
+          }
           if (includeCompletedList) {
             completedList.add(r);
           }
@@ -220,6 +229,7 @@ class TaskWorkspaceProjection {
       completedIndexByTaskId: completedIndexByTaskId,
       completedCount: completedCount,
       todayCount: todayCount,
+      todayCompletedCount: todayCompletedCount,
       futureCount: futureCount,
       activeAllCount: activeAllCount,
     );

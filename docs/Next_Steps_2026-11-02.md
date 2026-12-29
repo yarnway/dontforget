@@ -2,6 +2,16 @@
 
 ## 当前执行顺序（2026-12-29）
 
+### 12 月 29 日 · 阶段 54（四版本迭代 1/4）· `v1.8.33（build 126）` 功能可用性与稳定性迭代（本地构建与运行中覆盖已验，推送触发五平台 CI 中）
+
+- **源码**　版本推进至 `1.8.33+126`（[发行说明](Release_Notes_v1.8.33.md)，保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 及 DPAPI／Keystore／`DFBK2` 格式不变，中／英／日三语对齐）：
+  - **智能快速录入与解析升级**：[quick_reminder_parser.dart](../lib/services/quick_reminder_parser.dart) 新增 `大后天` 与 `N天后` / `in N days` / `N days later`（需明确时刻、范围 `1–365` 天，严守模糊表达不猜测时刻），并新增 `extractChecklist()` 离线识别「标题行 + ≥2 条列表项」多行文本自动生成可勾选清单；[home_controller.dart](../lib/providers/home_controller.dart) 接入内联清单提取同时完整保留 `sourceText`；[input_bottom_bar.dart](../lib/ui/widgets/input_bottom_bar.dart) 实时展示重复周期与清单项数预览，并合并缓存全量离线解析与 `WindowsComposerLayout.measure`。
+  - **搜索算子、快捷胶囊与全能命令面板**：[task_search_index.dart](../lib/services/task_search_index.dart) 新增 `is:pinned`、`is:recurring`、`has:media`、`has:checklist`、`has:due`、`no:due` 算子、单遍惰性缓存 `TaskSearchFacets` 及去重 `termsFor`；[task_search_panel.dart](../lib/ui/widgets/task_search_panel.dart) 新增仅渲染非空维度的可横滑快捷筛选胶囊条与 `TaskSearchKeyboardController` 桌面键盘高亮直达（带活跃记录校验）；[command_palette_dialog.dart](../lib/ui/widgets/command_palette_dialog.dart) 与 [home_screen_tools.dart](../lib/ui/screens/home_screen_tools.dart) 升级为分组命令 + 键入同时匹配工作区事项直达详情，并收纳「情境环境模式」切换器。
+  - **精准降噪裁剪、复制为新事项、今日进度条与热路径优化**：[task_card_actions.dart](../lib/ui/widgets/task_card_actions.dart) 精简已完成事项菜单（移除「移动分类」「微习惯拆解」「记忆卡片」）、新增带代际与活跃校验的「复制为新事项（重置清单与提醒状态）」；[home_screen.dart](../lib/ui/screens/home_screen.dart) 顶栏在默认标准模式且无情境触发／摘要时收敛情境图标；[task_workspace_projection.dart](../lib/services/task_workspace_projection.dart) 与 [task_workspace_overview.dart](../lib/ui/widgets/task_workspace_overview.dart) 新增「今日进度脉搏条」；[task_card.dart](../lib/ui/widgets/task_card.dart) 增补 `RepaintBoundary` 隔离单卡悬停重绘，[task_detail_screen.dart](../lib/ui/screens/task_detail_screen.dart) 复用 `taskStatisticsProvider` 消除每次打开编辑器的全表重算。
+- **自动化**　固定 Flutter `3.44.9` 严格校验通过，`flutter analyze --no-pub` **0 问题**；Python 门禁 **197 项运行，191 通过、6 跳过、0 失败**；`prepare_platform_release.read_release_notes('1.8.33', include_ios=True)` 通过；新增 [test/v1_8_33_product_iteration_test.dart](../test/v1_8_33_product_iteration_test.dart)（12 项全过），全量回归 + 修复后定向 suites 全部通过（0 失败）。
+- **安装包与本机实机**　本地构建 `DontForget_Setup_v1.8.33.exe`（`13,565,060 B`，SHA-256 `e4aa2335...`）与 `DontForget_Windows_Portable_v1.8.33.zip`（`15,966,650 B`，`MaterialIcons-Regular.otf` 裁剪至 `33,216 B`）。在可见运行态 `1.8.32+125`（`PID 7140`）备份后零强杀优雅覆盖（`618 ms` 释放互斥锁、退出码 `0`、`27/27` 文件一致、PE `1.8.33+126`），经开始菜单正常重开（`PID 10396`）后 `34/10/1` 业务记录、`10` 份录音、`1` 份 DPAPI 凭据与 `schema 17` 100% 一致、`0` 报错日志。[Windows 126 本地覆盖回执](benchmarks/windows-upgrade-126-local-2026-12-29.json)
+- **待续步骤**　等待 `v1.8.33+126` 五平台 CI 7/7 通过 → 正式发布 `v1.8.33` + 20 附件独立读回 + 公开 Windows 运行中覆盖升级 → 按序推进 `v1.8.34+127`（2/4 兼容性与性能）、`v1.8.35+128`（3/4 易用性与美观性）、`v1.8.36+129`（4/4 全方面综合升级）；当前 Pixel 8 Pro 锁屏未授权（`unauthorized`），待后续解锁时再补验 Android 实机覆盖。
+
 ### 12 月 29 日 · 阶段 53 · [v1.8.32（build 125）](https://github.com/yarnway/dontforget/releases/tag/v1.8.32) 已正式发布并设为 Latest
 
 - **源码**　正式标签指向主线提交 `1686c42`（整合 `1bfb8f5` 商业化稳定性／多显示器工作区／Windows `WM_ENDSESSION` 关机落盘／崩溃日志脱敏与限频／AI 容错重试／跨平台文件卫生、`a499b9c` 本地推理模型探测不虚构模型 ID 及校验通过的 [发行说明](Release_Notes_v1.8.32.md)）。已刷新 [README.md](../README.md) 下载链接与徽章。保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 及 DPAPI／Keystore／`DFBK2` 凭据格式不变。

@@ -19,9 +19,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/reminder.dart';
-import '../../models/task_statistics.dart';
 import '../../models/vocabulary_entry.dart';
 import '../../providers/providers.dart';
+import '../../providers/task_statistics_provider.dart';
 import '../../services/context_trigger_service.dart';
 import '../../services/notification_permission_service.dart';
 import '../../services/notification_schedule_reader.dart';
@@ -158,11 +158,7 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
     _savedMetadata = _metadataIdentity(_detailsDraft);
     try {
       if (ref.exists(remindersProvider)) {
-        final stats = TaskStatistics.from(
-          ref
-              .read(remindersProvider)
-              .where((r) => r.isWorkspaceItem),
-        );
+        final stats = ref.read(taskStatisticsProvider);
         _suggestedTags = [for (final entry in stats.topTags) entry.label];
         _suggestedProjects = [
           for (final entry in stats.topProjects) entry.label,

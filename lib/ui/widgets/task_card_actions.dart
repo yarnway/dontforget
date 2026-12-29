@@ -309,55 +309,151 @@ extension _TaskCardActions on _TaskCardState {
     return true;
   }
 
-  List<PopupMenuEntry<String>> _menuItems(AppLocalizations l10n) => [
-    _menuItem('edit', Icons.edit_outlined, l10n.get('editTask')),
-    if (!widget.task.isCompleted)
+  List<PopupMenuEntry<String>> _menuItems(AppLocalizations l10n) {
+    final completed = widget.task.isCompleted;
+    return [
+      _menuItem('edit', Icons.edit_outlined, l10n.get('editTask')),
+      if (!completed)
+        _menuItem(
+          'pin',
+          Icons.push_pin_outlined,
+          l10n.get(widget.task.isPinned ? 'unpinToday' : 'pinToday'),
+        ),
+      if (!completed)
+        _menuItem(
+          'move_category',
+          Icons.drive_file_move_outlined,
+          l10n.get('moveCategory'),
+        ),
+      if (_canQuickPostpone)
+        _menuItem('postpone', Icons.snooze_outlined, l10n.get('quickPostpone')),
+      if (widget.task.canSkipOccurrence)
+        _menuItem('skip', Icons.skip_next_outlined, l10n.get('skipOccurrence')),
       _menuItem(
-        'pin',
-        Icons.push_pin_outlined,
-        l10n.get(widget.task.isPinned ? 'unpinToday' : 'pinToday'),
+        'duplicate',
+        Icons.content_copy_outlined,
+        l10n.get('duplicateTask'),
       ),
-    _menuItem(
-      'move_category',
-      Icons.drive_file_move_outlined,
-      l10n.get('moveCategory'),
-    ),
-    if (_canQuickPostpone)
-      _menuItem('postpone', Icons.snooze_outlined, l10n.get('quickPostpone')),
-    if (widget.task.canSkipOccurrence)
-      _menuItem('skip', Icons.skip_next_outlined, l10n.get('skipOccurrence')),
-    if (widget.task.sourceText != null)
-      _menuItem('source', Icons.notes_outlined, l10n.get('sourceText')),
-    _menuItem(
-      'toggle',
-      widget.task.isCompleted
-          ? Icons.radio_button_unchecked
-          : Icons.check_circle_outline,
-      widget.task.details.kind == 'medication' && !widget.task.isCompleted
-          ? planningText(context, 'taken')
-          : l10n.get(widget.task.isCompleted ? 'markUndone' : 'markDone'),
-    ),
-    if (!widget.task.isCompleted)
+      if (widget.task.sourceText != null)
+        _menuItem('source', Icons.notes_outlined, l10n.get('sourceText')),
       _menuItem(
-        'decompose',
-        Icons.psychology_outlined,
-        l10n.get('breakdownHabits'),
+        'toggle',
+        completed
+            ? Icons.radio_button_unchecked
+            : Icons.check_circle_outline,
+        widget.task.details.kind == 'medication' && !completed
+            ? planningText(context, 'taken')
+            : l10n.get(completed ? 'markUndone' : 'markDone'),
       ),
-    _menuItem(
-      'toggle_review',
-      Icons.school_outlined,
-      widget.task.spacedRepetitionLevel > 0
-          ? l10n.get('removeReviewCard')
-          : l10n.get('convertCard'),
-    ),
-    const PopupMenuDivider(),
-    _menuItem(
-      'delete',
-      Icons.delete_outline,
-      l10n.get('deleteTask'),
-      destructive: true,
-    ),
-  ];
+      if (!completed)
+        _menuItem(
+          'decompose',
+          Icons.psychology_outlined,
+          l10n.get('breakdownHabits'),
+        ),
+      if (!completed)
+        _menuItem(
+          'toggle_review',
+          Icons.school_outlined,
+          widget.task.spacedRepetitionLevel > 0
+              ? l10n.get('removeReviewCard')
+              : l10n.get('convertCard'),
+        ),
+      const PopupMenuDivider(),
+      _menuItem(
+        'delete',
+        Icons.delete_outline,
+        l10n.get('deleteTask'),
+        destructive: true,
+      ),
+    ];
+  }
+
+  Future<void> _duplicateTask() async {
+    if (_isBusy) return;
+    final l10n = AppLocalizations.of(context);
+    final database = ref.read(databaseHelperProvider);
+    final gate = ref.read(runtimeRecoveryGateProvider);
+    if (_checklistGeneration == null ||
+        !database.isCurrent(_checklistGeneration!) ||
+        !gate.isCurrent(_checklistToken)) {
+      _showMessage(l10n.get('reminderOccurrenceChanged'));
+      return;
+    }
+    final latest = ref.read(remindersByIdProvider)[widget.task.id];
+    final task = (latest != null && latest.isVisible) ? latest : null;
+    if (task == null) {
+      _showMessage(l10n.get('reminderOccurrenceChanged'));
+      return;
+    }
+    _updateState(() => _isUpdating = true);
+    final feedback = InlineFeedback.of(context);
+    try {
+      final generation = database.captureGeneration();
+      const uuid = Uuid();
+      final sourceDetails = task.details;
+      final resetChecklist = [
+        for (final item in sourceDetails.checklist)
+          ChecklistItem(uuid.v4(), item.label, done: false),
+      ];
+      final hasMeta =
+          sourceDetails.project.isNotEmpty ||
+          sourceDetails.tags.isNotEmpty ||
+          resetChecklist.isNotEmpty;
+      final cloned = Reminder(
+        id: uuid.v4(),
+        createdAt: DateTime.now(),
+        taskTitle: task.taskTitle,
+        taskSummary: task.taskSummary,
+        sourceText: task.sourceText,
+        quadrantLevel: task.quadrantLevel,
+        subTasks: task.subTasks,
+        detailsJson: hasMeta
+            ? TaskDetails(
+                project: sourceDetails.project,
+                tags: List<String>.of(sourceDetails.tags),
+                checklist: resetChecklist,
+              ).encode()
+            : null,
+      );
+      await ref
+          .read(remindersProvider.notifier)
+          .addReminderForGeneration(cloned, generation);
+      database.checkGeneration(generation);
+      if (!feedback.mounted) return;
+      feedback.showSnackBar(
+        SnackBar(
+          content: Text('${l10n.get('taskDuplicated')}: ${cloned.taskTitle}'),
+          action: mounted
+              ? SnackBarAction(
+                  label: l10n.get('editTask'),
+                  onPressed: () {
+                    if (!mounted) return;
+                    final latest = ref.read(remindersByIdProvider)[cloned.id];
+                    if (latest == null || !latest.isVisible) return;
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => TaskEditScreen(
+                          task: Reminder.fromJson(latest.toJson()),
+                          originGeneration: _checklistGeneration,
+                          originToken: _checklistToken,
+                        ),
+                      ),
+                    );
+                  },
+                )
+              : null,
+        ),
+        tone: FeedbackTone.success,
+        dismissAfter: const Duration(seconds: 5),
+      );
+    } catch (_) {
+      _showMessage(l10n.get('reminderUpdateFailed'), tone: FeedbackTone.error);
+    } finally {
+      if (mounted) _updateState(() => _isUpdating = false);
+    }
+  }
 
   Future<void> _showContextMenu(Offset position) async {
     if (_isBusy) return;
@@ -482,6 +578,8 @@ extension _TaskCardActions on _TaskCardState {
     if (_isBusy) return;
     if (action == 'edit') {
       _openEditor();
+    } else if (action == 'duplicate') {
+      await _duplicateTask();
     } else if (action == 'move_category') {
       await _chooseCategory();
     } else if (action == 'postpone') {

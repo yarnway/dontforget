@@ -11,6 +11,7 @@ class CommandPaletteAction {
   final String subtitle;
   final IconData icon;
   final String? shortcut;
+  final String? section;
   final VoidCallback onExecute;
 
   const CommandPaletteAction({
@@ -19,22 +20,30 @@ class CommandPaletteAction {
     required this.subtitle,
     required this.icon,
     this.shortcut,
+    this.section,
     required this.onExecute,
   });
 }
 
 class CommandPaletteDialog extends StatefulWidget {
   final List<CommandPaletteAction> actions;
-  const CommandPaletteDialog({super.key, required this.actions});
+  final List<CommandPaletteAction> Function(String query)? searchTasks;
+  const CommandPaletteDialog({
+    super.key,
+    required this.actions,
+    this.searchTasks,
+  });
 
   static Future<void> show(
     BuildContext context,
-    List<CommandPaletteAction> actions,
-  ) {
+    List<CommandPaletteAction> actions, {
+    List<CommandPaletteAction> Function(String query)? searchTasks,
+  }) {
     return showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.55),
-      builder: (_) => CommandPaletteDialog(actions: actions),
+      builder: (_) =>
+          CommandPaletteDialog(actions: actions, searchTasks: searchTasks),
     );
   }
 
@@ -51,8 +60,12 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
   String _query = '';
   static final _whitespace = RegExp(r'\s+');
   late List<CommandPaletteAction> _filteredActions;
+  late List<({String? header, CommandPaletteAction? action, int actionIndex})>
+  _displayEntries;
+  bool _hasSectionHeaders = false;
   late List<({String title, String shortcut, String full})> _searchIndex;
   double _itemExtent = 76;
+  static const double _headerExtent = 28;
 
   @override
   void initState() {
@@ -64,7 +77,10 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
   @override
   void didUpdateWidget(CommandPaletteDialog oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(widget.actions, oldWidget.actions)) _indexActions();
+    if (!identical(widget.actions, oldWidget.actions) ||
+        !identical(widget.searchTasks, oldWidget.searchTasks)) {
+      _indexActions();
+    }
   }
 
   void _indexActions() {
@@ -79,6 +95,33 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
         ),
     ];
     _filter();
+  }
+
+  void _rebuildDisplayEntries() {
+    final hasSections = _filteredActions.any(
+      (action) => action.section != null && action.section!.isNotEmpty,
+    );
+    _hasSectionHeaders = hasSections;
+    if (!hasSections) {
+      _displayEntries = [
+        for (var i = 0; i < _filteredActions.length; i++)
+          (header: null, action: _filteredActions[i], actionIndex: i),
+      ];
+      return;
+    }
+    final entries =
+        <({String? header, CommandPaletteAction? action, int actionIndex})>[];
+    String? lastSection;
+    for (var i = 0; i < _filteredActions.length; i++) {
+      final action = _filteredActions[i];
+      final section = action.section;
+      if (section != null && section.isNotEmpty && section != lastSection) {
+        entries.add((header: section, action: null, actionIndex: -1));
+        lastSection = section;
+      }
+      entries.add((header: null, action: action, actionIndex: i));
+    }
+    _displayEntries = entries;
   }
 
   void _filter() {
@@ -96,8 +139,12 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
             (entry.shortcut.isNotEmpty && entry.shortcut.startsWith(_query));
         (prefixMatch ? primary : secondary).add(widget.actions[i]);
       }
-      _filteredActions = [...primary, ...secondary];
+      final taskMatches = widget.searchTasks == null
+          ? const <CommandPaletteAction>[]
+          : widget.searchTasks!(_query);
+      _filteredActions = [...primary, ...secondary, ...taskMatches];
     }
+    _rebuildDisplayEntries();
     _selectedIndex = 0;
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
   }
@@ -108,7 +155,16 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
     setState(() => _selectedIndex = clamped);
     if (_scrollController.hasClients) {
       final position = _scrollController.position;
-      final start = _selectedIndex * _itemExtent;
+      double start;
+      if (!_hasSectionHeaders) {
+        start = _selectedIndex * _itemExtent;
+      } else {
+        start = 0;
+        for (final entry in _displayEntries) {
+          if (entry.actionIndex == _selectedIndex) break;
+          start += entry.header != null ? _headerExtent : _itemExtent;
+        }
+      }
       final end = start + _itemExtent;
       final target = start < position.pixels
           ? start
@@ -228,7 +284,11 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                       textAlignVertical: TextAlignVertical.center,
                       contextMenuBuilder: buildEditableTextMenu,
                       decoration: InputDecoration(
-                        hintText: loc.get('commandSearchHint'),
+                        hintText: loc.get(
+                          widget.searchTasks != null
+                              ? 'commandSearchHintWithTasks'
+                              : 'commandSearchHint',
+                        ),
                         filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -318,13 +378,40 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                     )
                   : ListView.builder(
                       controller: _scrollController,
-                      itemExtent: _itemExtent,
-                      itemCount: _filteredActions.length,
-                      itemBuilder: (context, index) {
-                        final action = _filteredActions[index];
+                      itemExtent: _hasSectionHeaders ? null : _itemExtent,
+                      itemCount: _displayEntries.length,
+                      itemBuilder: (context, displayIndex) {
+                        final entry = _displayEntries[displayIndex];
+                        if (entry.header != null) {
+                          return SizedBox(
+                            height: _headerExtent,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(18, 6, 18, 2),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  entry.header!,
+                                  key: ValueKey(
+                                    'command-section-${entry.header}',
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.4,
+                                      ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+                        final action = entry.action!;
+                        final index = entry.actionIndex;
                         final selected = index == _selectedIndex;
                         final shortcut = action.shortcut?.trim();
-                        return Semantics(
+                        final row = Semantics(
                           selected: selected,
                           button: true,
                           label: '${action.title}, ${action.subtitle}',
@@ -446,6 +533,9 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                             ),
                           ),
                         );
+                        return _hasSectionHeaders
+                            ? SizedBox(height: _itemExtent, child: row)
+                            : row;
                       },
                     ),
             ),

@@ -19,6 +19,36 @@ typedef TaskSearchHit = ({
   Set<TaskSearchField> extraFields,
 });
 
+/// Cached summary of non-empty quick-filter facets present in a [TaskSearchIndex].
+class TaskSearchFacets {
+  const TaskSearchFacets({
+    required this.projects,
+    required this.tags,
+    required this.priority1Count,
+    required this.pinnedCount,
+    required this.mediaCount,
+    required this.checklistCount,
+    required this.recurringCount,
+  });
+
+  final List<({String label, int count})> projects;
+  final List<({String label, int count})> tags;
+  final int priority1Count;
+  final int pinnedCount;
+  final int mediaCount;
+  final int checklistCount;
+  final int recurringCount;
+
+  bool get isEmpty =>
+      projects.isEmpty &&
+      tags.isEmpty &&
+      priority1Count == 0 &&
+      pinnedCount == 0 &&
+      mediaCount == 0 &&
+      checklistCount == 0 &&
+      recurringCount == 0;
+}
+
 typedef _Field = ({TaskSearchField kind, String text});
 typedef _Entry = ({Reminder task, List<_Field> fields, int position});
 
@@ -84,11 +114,117 @@ class TaskSearchIndex {
 
   final List<_Entry> _entries = [];
   final Map<String, _Entry> _byId = {};
+  TaskSearchFacets? _cachedFacets;
   static final _whitespace = RegExp(r'\s+');
+
+  /// Single-pass lazily cached facet counts for quick-filter chips.
+  TaskSearchFacets get facets => _cachedFacets ??= _computeFacets();
+
+  TaskSearchFacets _computeFacets() {
+    final projectCounts = <String, ({String label, int count})>{};
+    final tagCounts = <String, ({String label, int count})>{};
+    var priority1 = 0;
+    var pinned = 0;
+    var media = 0;
+    var checklist = 0;
+    var recurring = 0;
+    for (final entry in _entries) {
+      final task = entry.task;
+      final details = task.details;
+      if (!task.isCompleted && task.quadrantLevel == 1) priority1++;
+      if (task.isPinned) pinned++;
+      if ((task.recordId != null && task.recordId!.isNotEmpty) ||
+          details.attachmentIds.isNotEmpty) {
+        media++;
+      }
+      if (details.checklist.isNotEmpty) checklist++;
+      if (task.isRecurring || details.data['ordinary_occurrence'] == true) {
+        recurring++;
+      }
+      final project = details.project.trim();
+      if (project.isNotEmpty) {
+        final key = project.toLowerCase();
+        final prev = projectCounts[key];
+        projectCounts[key] = (
+          label: prev?.label ?? project,
+          count: (prev?.count ?? 0) + 1,
+        );
+      }
+      for (final rawTag in details.tags) {
+        final tag = rawTag.trim();
+        if (tag.isEmpty) continue;
+        final key = tag.toLowerCase();
+        final prev = tagCounts[key];
+        tagCounts[key] = (
+          label: prev?.label ?? tag,
+          count: (prev?.count ?? 0) + 1,
+        );
+      }
+    }
+    List<({String label, int count})> topEntries(
+      Map<String, ({String label, int count})> source,
+    ) {
+      final list = source.values.toList()
+        ..sort((a, b) {
+          final cmp = b.count.compareTo(a.count);
+          return cmp != 0
+              ? cmp
+              : a.label.toLowerCase().compareTo(b.label.toLowerCase());
+        });
+      return list.length > 4 ? list.sublist(0, 4) : list;
+    }
+
+    return TaskSearchFacets(
+      projects: topEntries(projectCounts),
+      tags: topEntries(tagCounts),
+      priority1Count: priority1,
+      pinnedCount: pinned,
+      mediaCount: media,
+      checklistCount: checklist,
+      recurringCount: recurring,
+    );
+  }
+
+  /// Adds or removes [token] (case-insensitive exact token match) in [query].
+  static String toggleQueryToken(String query, String token) {
+    final target = token.trim();
+    if (target.isEmpty) return query.trim();
+    final targetLower = target.toLowerCase();
+    final existing = query
+        .trim()
+        .split(_whitespace)
+        .where((part) => part.isNotEmpty)
+        .toList();
+    var removed = false;
+    final next = <String>[];
+    for (final part in existing) {
+      if (part.toLowerCase() == targetLower) {
+        removed = true;
+      } else {
+        next.add(part);
+      }
+    }
+    if (!removed) next.add(target);
+    return next.join(' ');
+  }
+
+  static bool hasQueryToken(String query, String token) {
+    final targetLower = token.trim().toLowerCase();
+    if (targetLower.isEmpty) return false;
+    return termsFor(query).contains(targetLower);
+  }
 
   static List<String> termsFor(String query) {
     final normalized = query.trim().toLowerCase();
-    return normalized.isEmpty ? const [] : normalized.split(_whitespace);
+    if (normalized.isEmpty) return const [];
+    final seen = <String>{};
+    final result = <String>[];
+    for (final part in normalized.split(_whitespace)) {
+      if (part.isNotEmpty && seen.add(part)) {
+        result.add(part);
+      }
+    }
+    return result;
   }
 
   static int? _priorityQuadrantForTerm(String term) {
@@ -98,6 +234,30 @@ class TaskSearchIndex {
     }
     return null;
   }
+
+  static bool? _operatorMatches(Reminder task, String term) => switch (term) {
+    'is:pinned' => task.isPinned,
+    'is:recurring' =>
+      task.isRecurring || task.details.data['ordinary_occurrence'] == true,
+    'has:media' =>
+      (task.recordId != null && task.recordId!.isNotEmpty) ||
+          task.details.attachmentIds.isNotEmpty,
+    'has:checklist' => task.details.checklist.isNotEmpty,
+    'has:due' => task.triggerTime != null || task.eventTime != null,
+    'no:due' => task.triggerTime == null && task.eventTime == null,
+    _ => null,
+  };
+
+  static bool isStructuredOperator(String term) =>
+      _priorityQuadrantForTerm(term) != null ||
+      const {
+        'is:pinned',
+        'is:recurring',
+        'has:media',
+        'has:checklist',
+        'has:due',
+        'no:due',
+      }.contains(term);
 
   static bool _fieldMatchesTerm(_Field field, String term) {
     if (term.length > 1 && term.startsWith('@')) {
@@ -127,6 +287,8 @@ class TaskSearchIndex {
   static bool _entryMatchesTerm(_Entry entry, String term) {
     final priority = _priorityQuadrantForTerm(term);
     if (priority != null) return entry.task.quadrantLevel == priority;
+    final op = _operatorMatches(entry.task, term);
+    if (op != null) return op;
     return entry.fields.any((field) => _fieldMatchesTerm(field, term));
   }
 
@@ -138,7 +300,7 @@ class TaskSearchIndex {
     if (entry == null) return null;
     final extra = <TaskSearchField>{};
     for (final term in terms) {
-      if (_priorityQuadrantForTerm(term) != null) continue;
+      if (isStructuredOperator(term)) continue;
       for (final field in entry.fields) {
         if (!_fieldMatchesTerm(field, term)) continue;
         if (field.kind != TaskSearchField.title &&

@@ -552,12 +552,22 @@ class HomeController extends _HomeControllerBase
     final extractedTags = QuickReminderParser.extractTags(trimmed);
     final extractedProject = QuickReminderParser.extractProject(trimmed);
     final extractedPriority = QuickReminderParser.extractPriority(trimmed);
+    final extractedChecklist = QuickReminderParser.extractChecklist(trimmed);
+    final checklistItems = extractedChecklist == null
+        ? const <ChecklistItem>[]
+        : [
+            for (final label in extractedChecklist.items)
+              ChecklistItem(const Uuid().v4(), label),
+          ];
     final hasInlineMetadata =
-        extractedTags.isNotEmpty || extractedProject != null;
+        extractedTags.isNotEmpty ||
+        extractedProject != null ||
+        checklistItems.isNotEmpty;
     final baseDetails = hasInlineMetadata
         ? TaskDetails(
             project: extractedProject ?? '',
             tags: extractedTags,
+            checklist: checklistItems,
           )
         : const TaskDetails();
     final detailsJson = reminderTime == null && time != null
@@ -568,10 +578,11 @@ class HomeController extends _HomeControllerBase
         : hasInlineMetadata
         ? baseDetails.encode()
         : null;
+    final rawTitle = extractedChecklist?.title ?? trimmed;
     final local = Reminder(
       id: captureId ?? const Uuid().v4(),
       createdAt: now,
-      taskTitle: String.fromCharCodes(trimmed.runes.take(80)),
+      taskTitle: String.fromCharCodes(rawTitle.runes.take(80)),
       taskSummary: text,
       sourceText: text,
       quadrantLevel: extractedPriority ?? 2,

@@ -291,6 +291,63 @@ extension _HomeScreenTools on _HomeScreenState {
     );
   }
 
+  String _contextProfileLabel(AppLocalizations l10n, ContextProfile profile) =>
+      l10n.get(switch (profile) {
+        ContextProfile.general => 'profileGeneral',
+        ContextProfile.office => 'profileOffice',
+        ContextProfile.deepWork => 'profileDeepWork',
+        ContextProfile.home => 'profileHome',
+        ContextProfile.commute => 'profileCommute',
+      });
+
+  Future<void> _showContextProfilePicker() async {
+    if (!mounted || !_runtimeActive || _toolBlocked) return;
+    final l10n = AppLocalizations.of(context);
+    final currentProfile = ref.read(contextProfileProvider);
+    final selected = await showDialog<ContextProfile>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        key: const ValueKey('context-profile-picker-dialog'),
+        title: Text(l10n.get('contextProfileSwitch')),
+        children: [
+          for (final profile in ContextProfile.values)
+            SimpleDialogOption(
+              key: ValueKey('pick-profile-${profile.name}'),
+              onPressed: () => Navigator.pop(dialogContext, profile),
+              child: Row(
+                children: [
+                  Icon(
+                    _getContextProfileIcon(profile),
+                    size: 18,
+                    color: profile == currentProfile
+                        ? Theme.of(dialogContext).colorScheme.primary
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(_contextProfileLabel(l10n, profile))),
+                  if (profile == currentProfile)
+                    Icon(
+                      Icons.check_rounded,
+                      size: 18,
+                      color: Theme.of(dialogContext).colorScheme.primary,
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || !_runtimeActive || selected == null) return;
+    try {
+      await ref.read(contextProfileProvider.notifier).setProfile(selected);
+    } catch (_) {
+      if (!mounted || !_runtimeActive) return;
+      InlineFeedback.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.get('reminderUpdateFailed'))));
+    }
+  }
+
   bool _openCommandPalette() {
     if (!_runtimeActive ||
         _toolBlocked ||
@@ -301,152 +358,231 @@ extension _HomeScreenTools on _HomeScreenState {
     _commandPaletteOpen = true;
     final l10n = AppLocalizations.of(context);
     final isImmersive = ref.read(immersiveModeProvider);
+    final currentProfile = ref.read(contextProfileProvider);
     final pendingSharedCount = SharedTextInbox.count(
       ref.read(workspaceDraftsProvider),
     );
     final lang = l10n.locale.languageCode;
+    final secWorkflow = l10n.get('commandSectionWorkflow');
+    final secPlanning = l10n.get('commandSectionPlanning');
+    final secMaintenance = l10n.get('commandSectionMaintenance');
+    final secTasks = l10n.get('commandSectionTasks');
 
-    CommandPaletteDialog.show(context, [
-      // Core everyday workflow actions
-      CommandPaletteAction(
-        id: 'quick_capture',
-        title: l10n.get('quickCaptureAction'),
-        subtitle: l10n.get('commandQuickCaptureDesc'),
-        icon: Icons.add_task_rounded,
-        shortcut: 'N',
-        onExecute: () => ref.read(captureInputCommandProvider).focus?.call(),
-      ),
-      CommandPaletteAction(
-        id: 'search',
-        title: l10n.get('searchResults'),
-        subtitle: l10n.get('searchHint'),
-        icon: Icons.search_rounded,
-        shortcut: '/',
-        onExecute: _openSearch,
-      ),
-      CommandPaletteAction(
-        id: 'focus',
-        title: l10n.get('focusTitle'),
-        subtitle: l10n.get(isImmersive ? 'focusOn' : 'focusOff'),
-        icon: isImmersive ? Icons.shield_rounded : Icons.shield_outlined,
-        shortcut: 'F',
-        onExecute: _openFocusMode,
-      ),
-      CommandPaletteAction(
-        id: 'planning',
-        title: planningText(context, 'planning'),
-        subtitle: planningText(context, 'planningHint'),
-        icon: Icons.event_repeat_rounded,
-        shortcut: '/plans',
-        onExecute: () => _selectTool(_WorkspaceTool.planning),
-      ),
-      CommandPaletteAction(
-        id: 'agent',
-        title: l10n.get('multiAgentTitle'),
-        subtitle: l10n.get('multiAgentDesc'),
-        icon: Icons.auto_awesome_outlined,
-        shortcut: '/agent',
-        onExecute: _showMultiAgentGoalDialog,
-      ),
-      CommandPaletteAction(
-        id: 'scan_urgency',
-        title: l10n.get('scanDynamicUrgency'),
-        subtitle: l10n.get('scanDynamicUrgencyDesc'),
-        icon: Icons.bolt_outlined,
-        shortcut: 'U',
-        onExecute: () => unawaited(_runDynamicUrgencyScan()),
-      ),
-      CommandPaletteAction(
-        id: 'dashboard',
-        title: l10n.get('dashboardTitle'),
-        subtitle: l10n.get('taskCompletion'),
-        icon: Icons.bar_chart_rounded,
-        shortcut: 'B',
-        onExecute: () => _selectTool(_WorkspaceTool.dashboard),
-      ),
-      // Structured study, review, and knowledge tools
-      CommandPaletteAction(
-        id: 'study',
-        title: l10n.get('studyTitle'),
-        subtitle: l10n.get('studyIntro'),
-        icon: Icons.auto_stories_outlined,
-        shortcut: '/study',
-        onExecute: () => _selectTool(_WorkspaceTool.study),
-      ),
-      CommandPaletteAction(
-        id: 'learning-queue',
-        title: l10n.get('learningQueueTitle'),
-        subtitle: l10n.get('learningBudgetHint'),
-        icon: Icons.menu_book_outlined,
-        onExecute: () => _selectTool(_WorkspaceTool.learning),
-      ),
-      CommandPaletteAction(
-        id: 'cards',
-        title: l10n.get('spacedRepetitionTitle'),
-        subtitle: l10n.get('spacedRepetitionSubtitle'),
-        icon: Icons.school_outlined,
-        shortcut: 'R',
-        onExecute: _openSpacedRepetitionSheet,
-      ),
-      CommandPaletteAction(
-        id: 'graph',
-        title: l10n.get('knowledgeGraphTitle'),
-        subtitle: l10n.get('knowledgeGraphSubtitle'),
-        icon: Icons.hub_outlined,
-        shortcut: 'G',
-        onExecute: () => _selectTool(_WorkspaceTool.graph),
-      ),
-      CommandPaletteAction(
-        id: 'digest',
-        title: l10n.get('contextDigestTitle'),
-        subtitle: l10n.get('contextDigestDesc'),
-        icon: Icons.summarize_outlined,
-        shortcut: 'C',
-        onExecute: _openContextDigest,
-      ),
-      CommandPaletteAction(
-        id: 'shared_drafts',
-        title: sharedTextLabel(lang, 'title'),
-        subtitle: pendingSharedCount > 0
-            ? l10n
-                  .get('pendingSharedDrafts')
-                  .replaceAll('{count}', '$pendingSharedCount')
-            : sharedTextLabel(lang, 'hint'),
-        icon: Icons.inbox_outlined,
-        onExecute: () => openSharedTextInbox(context, ref),
-      ),
-      // Maintenance, export, and system settings
-      CommandPaletteAction(
-        id: 'export',
-        title: l10n.get('exportExcel'),
-        subtitle: l10n.get('exportExcelDesc'),
-        icon: Icons.table_chart_outlined,
-        shortcut: 'E',
-        onExecute: _exportCsvData,
-      ),
-      CommandPaletteAction(
-        id: 'clear_notices',
-        title: l10n.get('clearAllNotices'),
-        subtitle: l10n.get('commandClearNoticesDesc'),
-        icon: Icons.notifications_off_outlined,
-        onExecute: _clearAllNotices,
-      ),
-      CommandPaletteAction(
-        id: 'clear_completed',
-        title: l10n.get('clearCompletedTitle'),
-        subtitle: l10n.get('clearCompleted'),
-        icon: Icons.cleaning_services_outlined,
-        onExecute: _confirmClearCompleted,
-      ),
-      CommandPaletteAction(
-        id: 'settings',
-        title: l10n.get('settings'),
-        subtitle: l10n.get('commandSettingsDesc'),
-        icon: Icons.settings_outlined,
-        shortcut: ',',
-        onExecute: _openSettings,
-      ),
-    ]).whenComplete(() {
+    List<CommandPaletteAction> searchWorkspaceTasks(String query) {
+      final matches = ref
+          .read(taskSearchIndexProvider)
+          .search(query, includeAllWhenEmpty: false);
+      if (matches.isEmpty) return const [];
+      return [
+        for (final task in matches.take(8))
+          CommandPaletteAction(
+            id: 'task:${task.id}',
+            title: task.taskTitle,
+            subtitle: [
+              if (task.details.project.isNotEmpty) '@${task.details.project}',
+              if (task.triggerTime != null)
+                formatLocalDateTime(task.triggerTime!),
+              if (task.details.tags.isNotEmpty)
+                task.details.tags.take(2).map((t) => '#$t').join(' '),
+              if (task.details.project.isEmpty &&
+                  task.triggerTime == null &&
+                  task.details.tags.isEmpty)
+                l10n.get('cat${task.quadrantLevel}'),
+            ].join(' · '),
+            icon: task.isCompleted
+                ? Icons.task_alt_rounded
+                : AppTheme.quadrantIcon(task.quadrantLevel),
+            section: secTasks,
+            onExecute: () {
+              if (!mounted || !_runtimeActive) return;
+              final fresh = ref.read(remindersByIdProvider)[task.id];
+              if (fresh == null || !fresh.isVisible) return;
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => TaskDetailScreen(
+                    task: fresh,
+                    onPlayMedia: fresh.recordId == null
+                        ? null
+                        : () => _playMedia(fresh.recordId!),
+                  ),
+                ),
+              );
+            },
+          ),
+      ];
+    }
+
+    CommandPaletteDialog.show(
+      context,
+      [
+        // Core everyday workflow actions
+        CommandPaletteAction(
+          id: 'quick_capture',
+          title: l10n.get('quickCaptureAction'),
+          subtitle: l10n.get('commandQuickCaptureDesc'),
+          icon: Icons.add_task_rounded,
+          shortcut: 'N',
+          section: secWorkflow,
+          onExecute: () => ref.read(captureInputCommandProvider).focus?.call(),
+        ),
+        CommandPaletteAction(
+          id: 'search',
+          title: l10n.get('searchResults'),
+          subtitle: l10n.get('searchHint'),
+          icon: Icons.search_rounded,
+          shortcut: '/',
+          section: secWorkflow,
+          onExecute: _openSearch,
+        ),
+        CommandPaletteAction(
+          id: 'focus',
+          title: l10n.get('focusTitle'),
+          subtitle: l10n.get(isImmersive ? 'focusOn' : 'focusOff'),
+          icon: isImmersive ? Icons.shield_rounded : Icons.shield_outlined,
+          shortcut: 'F',
+          section: secWorkflow,
+          onExecute: _openFocusMode,
+        ),
+        CommandPaletteAction(
+          id: 'scan_urgency',
+          title: l10n.get('scanDynamicUrgency'),
+          subtitle: l10n.get('scanDynamicUrgencyDesc'),
+          icon: Icons.bolt_outlined,
+          shortcut: 'U',
+          section: secWorkflow,
+          onExecute: () => unawaited(_runDynamicUrgencyScan()),
+        ),
+        CommandPaletteAction(
+          id: 'context_profile',
+          title: l10n.get('contextProfileSwitch'),
+          subtitle: _contextProfileLabel(l10n, currentProfile),
+          icon: _getContextProfileIcon(currentProfile),
+          section: secWorkflow,
+          onExecute: () => unawaited(_showContextProfilePicker()),
+        ),
+        CommandPaletteAction(
+          id: 'dashboard',
+          title: l10n.get('dashboardTitle'),
+          subtitle: l10n.get('taskCompletion'),
+          icon: Icons.bar_chart_rounded,
+          shortcut: 'B',
+          section: secWorkflow,
+          onExecute: () => _selectTool(_WorkspaceTool.dashboard),
+        ),
+        CommandPaletteAction(
+          id: 'agent',
+          title: l10n.get('multiAgentTitle'),
+          subtitle: l10n.get('multiAgentDesc'),
+          icon: Icons.auto_awesome_outlined,
+          shortcut: '/agent',
+          section: secWorkflow,
+          onExecute: _showMultiAgentGoalDialog,
+        ),
+        // Structured planning, study, review, and knowledge tools
+        CommandPaletteAction(
+          id: 'planning',
+          title: planningText(context, 'planning'),
+          subtitle: planningText(context, 'planningHint'),
+          icon: Icons.event_repeat_rounded,
+          shortcut: '/plans',
+          section: secPlanning,
+          onExecute: () => _selectTool(_WorkspaceTool.planning),
+        ),
+        CommandPaletteAction(
+          id: 'study',
+          title: l10n.get('studyTitle'),
+          subtitle: l10n.get('studyIntro'),
+          icon: Icons.auto_stories_outlined,
+          shortcut: '/study',
+          section: secPlanning,
+          onExecute: () => _selectTool(_WorkspaceTool.study),
+        ),
+        CommandPaletteAction(
+          id: 'learning-queue',
+          title: l10n.get('learningQueueTitle'),
+          subtitle: l10n.get('learningBudgetHint'),
+          icon: Icons.menu_book_outlined,
+          section: secPlanning,
+          onExecute: () => _selectTool(_WorkspaceTool.learning),
+        ),
+        CommandPaletteAction(
+          id: 'cards',
+          title: l10n.get('spacedRepetitionTitle'),
+          subtitle: l10n.get('spacedRepetitionSubtitle'),
+          icon: Icons.school_outlined,
+          shortcut: 'R',
+          section: secPlanning,
+          onExecute: _openSpacedRepetitionSheet,
+        ),
+        CommandPaletteAction(
+          id: 'graph',
+          title: l10n.get('knowledgeGraphTitle'),
+          subtitle: l10n.get('knowledgeGraphSubtitle'),
+          icon: Icons.hub_outlined,
+          shortcut: 'G',
+          section: secPlanning,
+          onExecute: () => _selectTool(_WorkspaceTool.graph),
+        ),
+        CommandPaletteAction(
+          id: 'digest',
+          title: l10n.get('contextDigestTitle'),
+          subtitle: l10n.get('contextDigestDesc'),
+          icon: Icons.summarize_outlined,
+          shortcut: 'C',
+          section: secPlanning,
+          onExecute: _openContextDigest,
+        ),
+        CommandPaletteAction(
+          id: 'shared_drafts',
+          title: sharedTextLabel(lang, 'title'),
+          subtitle: pendingSharedCount > 0
+              ? l10n
+                    .get('pendingSharedDrafts')
+                    .replaceAll('{count}', '$pendingSharedCount')
+              : sharedTextLabel(lang, 'hint'),
+          icon: Icons.inbox_outlined,
+          section: secPlanning,
+          onExecute: () => openSharedTextInbox(context, ref),
+        ),
+        // Maintenance, export, and system settings
+        CommandPaletteAction(
+          id: 'export',
+          title: l10n.get('exportExcel'),
+          subtitle: l10n.get('exportExcelDesc'),
+          icon: Icons.table_chart_outlined,
+          shortcut: 'E',
+          section: secMaintenance,
+          onExecute: _exportCsvData,
+        ),
+        CommandPaletteAction(
+          id: 'clear_notices',
+          title: l10n.get('clearAllNotices'),
+          subtitle: l10n.get('commandClearNoticesDesc'),
+          icon: Icons.notifications_off_outlined,
+          section: secMaintenance,
+          onExecute: _clearAllNotices,
+        ),
+        CommandPaletteAction(
+          id: 'clear_completed',
+          title: l10n.get('clearCompletedTitle'),
+          subtitle: l10n.get('clearCompleted'),
+          icon: Icons.cleaning_services_outlined,
+          section: secMaintenance,
+          onExecute: _confirmClearCompleted,
+        ),
+        CommandPaletteAction(
+          id: 'settings',
+          title: l10n.get('settings'),
+          subtitle: l10n.get('commandSettingsDesc'),
+          icon: Icons.settings_outlined,
+          shortcut: ',',
+          section: secMaintenance,
+          onExecute: _openSettings,
+        ),
+      ],
+      searchTasks: searchWorkspaceTasks,
+    ).whenComplete(() {
       _commandPaletteOpen = false;
     });
     return true;
@@ -601,8 +737,26 @@ extension _HomeScreenTools on _HomeScreenState {
     return true;
   }
 
+  void _setSearchQueryInPlace(String query) {
+    if (!mounted || !_runtimeActive) return;
+    final trimmed = query.trim();
+    _searchDebounce?.cancel();
+    _pendingSearch = null;
+    _searchController.value = TextEditingValue(
+      text: trimmed,
+      selection: TextSelection.collapsed(offset: trimmed.length),
+    );
+    _searchKeyboard.reset();
+    _updateState(() {
+      _activeTool = null;
+      _isSearchOpen = true;
+      _searchQuery = trimmed;
+    });
+  }
+
   void _clearSearch() {
     _searchController.clear();
+    _searchKeyboard.reset();
     _searchFocus.requestFocus();
   }
 
@@ -610,6 +764,7 @@ extension _HomeScreenTools on _HomeScreenState {
     if (!mounted || !_runtimeActive) return;
     _searchDebounce?.cancel();
     _pendingSearch = null;
+    _searchKeyboard.reset();
     _updateState(() {
       _isSearchOpen = false;
       _searchController.clear();
@@ -668,7 +823,36 @@ extension _HomeScreenTools on _HomeScreenState {
       child: WorkspaceFrame(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: TextField(
+          child: Focus(
+            skipTraversal: true,
+            onKeyEvent: (_, event) {
+              if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+                return KeyEventResult.ignored;
+              }
+              if (isImeComposing(_searchController)) {
+                return KeyEventResult.ignored;
+              }
+              final key = event.logicalKey;
+              if (key == LogicalKeyboardKey.arrowDown) {
+                return _searchKeyboard.move(1)
+                    ? KeyEventResult.handled
+                    : KeyEventResult.ignored;
+              }
+              if (key == LogicalKeyboardKey.arrowUp) {
+                return _searchKeyboard.move(-1)
+                    ? KeyEventResult.handled
+                    : KeyEventResult.ignored;
+              }
+              if ((key == LogicalKeyboardKey.enter ||
+                      key == LogicalKeyboardKey.numpadEnter) &&
+                  _searchKeyboard.highlightedIndex >= 0) {
+                return _searchKeyboard.openHighlighted()
+                    ? KeyEventResult.handled
+                    : KeyEventResult.ignored;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: TextField(
             key: const ValueKey('task-search-field'),
             controller: _searchController,
             focusNode: _searchFocus,
@@ -714,7 +898,14 @@ extension _HomeScreenTools on _HomeScreenState {
                 ),
               ),
             ),
-            onSubmitted: (_) => _commitSearch(),
+            onSubmitted: (_) {
+              if (_searchKeyboard.highlightedIndex >= 0) {
+                _searchKeyboard.openHighlighted();
+              } else {
+                _commitSearch();
+              }
+            },
+          ),
           ),
         ),
       ),

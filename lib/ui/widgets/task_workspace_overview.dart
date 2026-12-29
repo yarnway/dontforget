@@ -70,6 +70,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
   Map<String, int> _cachedGridIndexByKey = const {};
   int _cachedCompletedCount = 0;
   int _cachedTodayCount = 0;
+  int _cachedTodayCompletedCount = 0;
   int _cachedFutureCount = 0;
   int _cachedActiveAllCount = 0;
   String _currentView = 'today';
@@ -104,6 +105,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
     _cachedCompletedIndexByTaskId = projection.completedIndexByTaskId;
     _cachedCompletedCount = projection.completedCount;
     _cachedTodayCount = projection.todayCount;
+    _cachedTodayCompletedCount = projection.todayCompletedCount;
     _cachedFutureCount = projection.futureCount;
     _cachedActiveAllCount = projection.activeAllCount;
   }
@@ -716,6 +718,20 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                 : CustomScrollView(
                                 key: PageStorageKey<String>('workspace-$view'),
                                 slivers: [
+                                  if (view == 'today' &&
+                                      !shortViewport &&
+                                      _cachedTodayCompletedCount > 0)
+                                    SliverToBoxAdapter(
+                                      child: _TodayProgressStrip(
+                                        completedToday:
+                                            _cachedTodayCompletedCount,
+                                        totalToday:
+                                            _cachedTodayCompletedCount +
+                                            _cachedTodayCount,
+                                        onTapCompleted: () =>
+                                            _select('completed'),
+                                      ),
+                                    ),
                                   if (view == 'missed' &&
                                       !_bulkPostponing &&
                                       _eligibleOverdueInList(
@@ -1464,6 +1480,102 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
           ],
         );
       },
+    );
+  }
+}
+
+class _TodayProgressStrip extends StatelessWidget {
+  const _TodayProgressStrip({
+    required this.completedToday,
+    required this.totalToday,
+    required this.onTapCompleted,
+  });
+
+  final int completedToday;
+  final int totalToday;
+  final VoidCallback onTapCompleted;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final progress = totalToday <= 0
+        ? 0.0
+        : (completedToday / totalToday).clamp(0.0, 1.0);
+    final percent = (progress * 100).round();
+    final label = loc
+        .get('todayProgressLabel')
+        .replaceAll('{done}', '$completedToday')
+        .replaceAll('{total}', '$totalToday');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+      child: Material(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          key: const ValueKey('today-progress-strip'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTapCompleted,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: colors.outlineVariant.withValues(alpha: 0.42),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.task_alt_rounded,
+                      size: 16,
+                      color: colors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: colors.onSurface,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '$percent%',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colors.primary,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 3.5,
+                    backgroundColor: colors.surfaceContainerHighest,
+                    color: colors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

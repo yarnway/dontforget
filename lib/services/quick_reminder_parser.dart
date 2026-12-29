@@ -58,7 +58,11 @@ class QuickReminderParser {
   static final _relativeClockPrefix = RegExp(r'\d\s*[:：.点時]\s*$');
   static final _hoursUnit = RegExp(r'小时|小時|時間|hour|hr', caseSensitive: false);
   static final _dayMarker = RegExp(
-    r'今天|明天|后天|今晚|明晚|明早|今早|明日|今日|today|tomorrow',
+    r'今天|明天|大后天|后天|今晚|明晚|明早|今早|明日|今日|today|tomorrow',
+    caseSensitive: false,
+  );
+  static final _relativeDaysPattern = RegExp(
+    r'(?:(?<![\d])(\d{1,3}|[一二两三四五六七八九十]{1,3})\s*天(?:后|後)|\bin\s+(\d{1,3})\s+days?\b|\b(\d{1,3})\s+days?\s+later\b)',
     caseSensitive: false,
   );
   static final _periodOnlyMarker = RegExp(r'上午|早上|早晨|下午|晚上|中午|午前|午後');
@@ -255,6 +259,8 @@ class QuickReminderParser {
     }
     final exact = _calendar(text, local);
     if (exact.matched) return exact.time;
+    final relativeDays = _parseRelativeDays(text, local);
+    if (relativeDays != null) return relativeDays;
     final day = _dayMarker.firstMatch(text);
     if (day == null &&
         !_periodOnlyMarker.hasMatch(text) &&
@@ -264,6 +270,8 @@ class QuickReminderParser {
     final marker = day?.group(0)?.toLowerCase() ?? '今天';
     final offset = ['明天', '明早', '明晚', '明日', 'tomorrow'].contains(marker)
         ? 1
+        : marker == '大后天'
+        ? 3
         : marker == '后天'
         ? 2
         : 0;
@@ -465,6 +473,49 @@ class QuickReminderParser {
     return DateTime(local.year, local.month, local.day + offset, 9);
   }
 
+  static DateTime? _parseRelativeDays(String text, DateTime local) {
+    final match = _relativeDaysPattern.firstMatch(text);
+    if (match == null) return null;
+    final raw = match.group(1) ?? match.group(2) ?? match.group(3);
+    if (raw == null || raw.isEmpty) return null;
+    final days = _parseSmallCjkOrAsciiInt(raw);
+    if (days == null || days < 1 || days > 365) return null;
+    final clock =
+        _readClock(text.substring(match.end)) ??
+        _readClock(text.substring(0, match.start), requireMarker: true);
+    if (clock == null) return null;
+    final date = DateTime.utc(local.year, local.month, local.day + days);
+    return _futureWallClock(date, clock, local);
+  }
+
+  static int? _parseSmallCjkOrAsciiInt(String value) {
+    final ascii = int.tryParse(value);
+    if (ascii != null) return ascii;
+    const digits = {
+      '零': 0,
+      '〇': 0,
+      '一': 1,
+      '二': 2,
+      '两': 2,
+      '三': 3,
+      '四': 4,
+      '五': 5,
+      '六': 6,
+      '七': 7,
+      '八': 8,
+      '九': 9,
+    };
+    if (!value.contains('十')) {
+      return value.length == 1 ? digits[value] : null;
+    }
+    final parts = value.split('十');
+    if (parts.length != 2) return null;
+    final tens = parts.first.isEmpty ? 1 : digits[parts.first];
+    final ones = parts.last.isEmpty ? 0 : digits[parts.last];
+    if (tens == null || ones == null) return null;
+    return tens * 10 + ones;
+  }
+
   static final _inlineTagPattern = RegExp(
     r'(?:^|\s)#([\p{L}\p{N}_\-]{1,24})',
     unicode: true,
@@ -534,5 +585,48 @@ class QuickReminderParser {
     final match = _inlinePriorityPattern.firstMatch(sample);
     if (match == null) return null;
     return int.tryParse(match.group(1)!);
+  }
+
+  static final _checklistBulletPattern = RegExp(
+    r'^(?:[-*•▪▫]\s+(?:\[\s*\]\s+)?|\[\s*\]\s+|\d{1,2}[.、)]\s+)(.+)$',
+  );
+  static final _trailingColonPattern = RegExp(r'[:：]\s*$');
+
+  /// Extracts a clean title and inline checklist items when a multi-line note
+  /// starts with a non-bullet heading followed by at least 2 bullet/numbered
+  /// lines (e.g. `- 牛奶\n- 鸡蛋`). Single-line inputs or ordinary paragraphs
+  /// return `null` without altering capture behavior.
+  static ({String title, List<String> items})? extractChecklist(
+    String text, {
+    int maxItems = 20,
+  }) {
+    if (maxItems <= 0 || !text.contains('\n')) return null;
+    final lines = text
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList(growable: false);
+    if (lines.length < 3) return null;
+    if (_checklistBulletPattern.hasMatch(lines.first)) return null;
+    final title = lines.first.replaceFirst(_trailingColonPattern, '').trim();
+    if (title.isEmpty) return null;
+    final items = <String>[];
+    final seen = <String>{};
+    for (var i = 1; i < lines.length; i++) {
+      final match = _checklistBulletPattern.firstMatch(lines[i]);
+      if (match == null) return null;
+      final rawItem = match.group(1)!.trim();
+      if (rawItem.isEmpty) continue;
+      final clamped = rawItem.runes.length > 120
+          ? String.fromCharCodes(rawItem.runes.take(120)).trim()
+          : rawItem;
+      if (clamped.isEmpty) continue;
+      if (seen.add(clamped.toLowerCase())) {
+        items.add(clamped);
+        if (items.length >= maxItems) break;
+      }
+    }
+    if (items.length < 2) return null;
+    return (title: title, items: items);
   }
 }

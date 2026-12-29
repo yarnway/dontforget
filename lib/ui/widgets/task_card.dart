@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../data/database_helper.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/planning_strings.dart';
 import '../../models/reminder.dart';
+import '../../models/task_details.dart';
 import '../../providers/home_controller.dart';
 import '../../providers/providers.dart';
 import '../../services/recovery/runtime_gate.dart';
@@ -152,7 +154,8 @@ class _TaskCardState extends ConsumerState<TaskCard> {
         ? embeddedRadius
         : BorderRadius.circular(16);
 
-    return Dismissible(
+    return RepaintBoundary(
+      child: Dismissible(
       key: ValueKey(task.id),
       direction: _isBusy || widget.selectionMode
           ? DismissDirection.none
@@ -549,6 +552,7 @@ class _TaskCardState extends ConsumerState<TaskCard> {
           ),
         ),
       ),
+    ),
     );
   }
 }

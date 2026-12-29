@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../../models/reminder.dart';
 import '../../providers/providers.dart';
+import '../../providers/task_search_provider.dart';
 import '../../providers/ui_scale_provider.dart';
 import '../../providers/global_capture_provider.dart';
 import '../../providers/home_controller.dart';
@@ -462,6 +463,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _studyDraft.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
+    _searchKeyboard.dispose();
     _searchDebounce?.cancel();
     _noticeClock.dispose();
     _noticeOperations.dispose();
@@ -567,6 +569,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   bool _confirmClearCompletedOpen = false;
   bool _openingMediaPreview = false;
   bool _commandPaletteOpen = false;
+  final _searchKeyboard = TaskSearchKeyboardController();
 
   @override
   Widget build(BuildContext context) {
@@ -825,7 +828,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         final currentProfile = ref.watch(
                           contextProfileProvider,
                         );
+                        final showProfileButton =
+                            currentProfile != ContextProfile.general ||
+                            suppressedCount > 0 ||
+                            reminders.any(
+                              (r) => (r.contextTrigger?.isNotEmpty ?? false),
+                            );
+                        if (!showProfileButton) return const SizedBox.shrink();
                         return PopupMenuButton<ContextProfile>(
+                          key: const ValueKey('home-context-profile-button'),
                           icon: Icon(
                             _getContextProfileIcon(currentProfile),
                             size: 20,
@@ -1180,9 +1191,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   query: _searchQuery,
                                   onClearQuery: _clearSearch,
                                   onPlayMedia: _playMedia,
-                                  onSelectQuery: _openSearchWithQuery,
+                                  onSelectQuery: _setSearchQueryInPlace,
                                   requestedFilter: _requestedSearchFilter,
                                   filterRequestRevision: _searchFilterRevision,
+                                  keyboardController: _searchKeyboard,
                                 )
                               : _buildWorkspaceOverview(reminders),
                         ),
