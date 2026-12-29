@@ -1,0 +1,101 @@
+{
+  "timestamp_utc": "2026-12-29T15:19:51Z",
+  "version": "1.8.33+126",
+  "previous_version": "1.8.33+126",
+  "mode": "running-overlay",
+  "package_origin": "GitHub Release v1.8.33 public Windows package",
+  "source": "7794244197d790fa2121a37c83788af4154dfd3b",
+  "ci_run": 52536215020,
+  "release_workflow": 52546792927,
+  "launched_previous_for_test": false,
+  "running_at_install_pid": 10396,
+  "running_at_install_hwnd": 2623652,
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "pre_upgrade_backup_verified": true,
+  "before_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "journal_mode": "delete",
+    "integrity_check": "ok",
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  },
+  "installer_exit": 0,
+  "installer_elapsed_ms": 12507,
+  "graceful_release_logged": true,
+  "graceful_release_ms": 414,
+  "restart_manager_locked_apps": 0,
+  "previous_pid_exited": true,
+  "matching_files": 27,
+  "installed_product_version": "1.8.33+126",
+  "after_install": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "journal_mode": "delete",
+    "integrity_check": "ok",
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  },
+  "ordinary_start_menu_launch": true,
+  "new_window": {
+    "Id": 19600,
+    "SessionId": 1,
+    "HWND": 99618688,
+    "Title": "DontForget"
+  },
+  "after_reopen": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 34,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "journal_mode": "delete",
+    "integrity_check": "ok",
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  },
+  "error_logs_present": {
+    "local": false,
+    "roaming": false
+  },
+  "artifacts": [
+    {
+      "file": "DontForget_Setup_v1.8.33.exe",
+      "bytes": 13540564,
+      "sha256": "0b0d67829324a5c5e42be3f1679280143da885b858358c68f18ba511666e9ef3"
+    },
+    {
+      "file": "DontForget_Windows_Portable_v1.8.33.zip",
+      "bytes": 15935073,
+      "sha256": "c82f964ebc0b56dfb95497df69370df06c0aaefecaa3aa1360bcd57b98585ae5"
+    }
+  ]
+}
