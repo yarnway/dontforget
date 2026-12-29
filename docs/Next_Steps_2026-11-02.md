@@ -2,16 +2,16 @@
 
 ## 当前执行顺序（2026-12-29）
 
-### 12 月 30 日 · 阶段 56（四版本迭代 3/4）· `v1.8.35（build 128）` 易用性与美观性（本地验收完成，已推送触发五平台 CI）
+### 12 月 30 日 · 阶段 56（四版本迭代 3/4）· [v1.8.35（build 128）](https://github.com/yarnway/dontforget/releases/tag/v1.8.35) 已正式发布并设为 Latest（易用性与美观性）
 
-- **源码**　将版本推进至 `1.8.35+128`（[发行说明](Release_Notes_v1.8.35.md)；保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 及 DPAPI／Keystore／`DFBK2` 格式不变，中／英／日三语对齐）：
+- **源码**　正式标签指向主线提交 `24fbf0e`（[发行说明](Release_Notes_v1.8.35.md)，已刷新 [README.md](../README.md) 下载入口；保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 及 DPAPI／Keystore／`DFBK2` 格式不变，中／英／日三语对齐）：
   - **跨平台「快捷键与录入语法」速查面板（`?` / 命令面板）**：新增 [shortcuts_strings.dart](../lib/l10n/shortcuts_strings.dart) 与 [keyboard_shortcuts_dialog.dart](../lib/ui/widgets/keyboard_shortcuts_dialog.dart)，接入 [home_screen.dart](../lib/ui/screens/home_screen.dart) 与 [home_screen_tools.dart](../lib/ui/screens/home_screen_tools.dart)；非输入态按 `?` 或经命令面板底部入口打开，自动区分 macOS（`⌘`）与 Windows／Linux（`Ctrl+`）键帽，支持 `Esc` 关闭并完整适配 `320px @ 2.0x` 大字号无障碍阅读。
   - **空工作区一键智能语法引导胶囊与无损插入**：[global_capture_provider.dart](../lib/providers/global_capture_provider.dart) 新增 `insertSnippet`，[input_bottom_bar.dart](../lib/ui/widgets/input_bottom_bar.dart) 支持聚焦并无损追加模板至既有草稿；[task_workspace_overview.dart](../lib/ui/widgets/task_workspace_overview.dart) 在空白「今天／未来／全部」视图（非矮视口）提供「明天 09:00」「@项目 #标签」「!1 重要紧急」三枚引导胶囊，同时升级空状态双层同心凝脂碧玉图标徽章。
   - **全端视觉美学与微交互精修**：[preferences_strings.dart](../lib/l10n/preferences_strings.dart) 与 [preferences_screen.dart](../lib/ui/screens/preferences_screen.dart) 区分 macOS `⌘ + 滚轮` 与 Windows／Linux `Ctrl + 滚轮` 缩放提示，并为「界面缩放」补齐一致的主色微染圆角图标容器；[command_palette_dialog.dart](../lib/ui/widgets/command_palette_dialog.dart) 升级实体键帽底座微影质感；[task_card.dart](../lib/ui/widgets/task_card.dart) 精修卡片悬停象限色描边呼应及 `18px` 圆角象限指示条（深色 Q1 柔和微光）。
-- **自动化**　固定 Flutter `3.44.9` 严格校验通过，`prepare_platform_release.read_release_notes('1.8.35', include_ios=True)` 通过，`flutter analyze --no-pub` **0 问题**；Python 门禁 **197 项运行，191 通过、6 跳过、0 失败**；新增 [test/v1_8_35_ux_and_aesthetics_test.dart](../test/v1_8_35_ux_and_aesthetics_test.dart)（5 项全过）及关联核心回归套件全部通过（0 失败）。远端五平台全量 CI 待本次推送运行验证。
-- **安装包**　本地构建 `DontForget_Setup_v1.8.35.exe`（`13,577,386 B`，SHA-256 `bcc516ce...`）与 `DontForget_Windows_Portable_v1.8.35.zip`（`15,988,034 B`，SHA-256 `13cbdd48...`，`MaterialIcons-Regular.otf` `33,560 B`）。五平台 CI 候选包与公开 Release 待远端流水线完成。
-- **实机**　① **Windows 本地运行中覆盖升级通过**：可见运行态公开 `1.8.34+127 PID 21828` 先在 `%LOCALAPPDATA%\DontForgetRecovery\upgrade-128-local-2026-12-29` 完成受限 ACL 备份与基线快照，随后零强杀静默安装本地 `1.8.35+128`（`405 ms` 优雅释放单实例互斥锁、`RestartManager` 0 占用、退出码 `0`、`27/27` 载荷一致、PE `1.8.35+128`），经开始菜单正常重开（`PID 22408`，`HWND 6425090`），前后 `schema 17`、`DELETE`、`integrity_check = ok`、`34/10/1` 业务记录、`10` 份录音与 `1` 份 DPAPI 凭据 100% 一致，[本地覆盖回执](benchmarks/windows-upgrade-128-local-2026-12-29.json)；② **公开正式包覆盖**待 CI 7/7 通过并发布 `v1.8.35` 后复验；③ **Pixel 8 Pro** 当前夜间锁屏 `unauthorized`，留待解锁后补验。
-- **下一步**　监控 `v1.8.35+128` 五平台 CI → 正式发布 `v1.8.35` 并独立校验 20 个附件 → 执行公开包 Windows 运行中覆盖升级 → 进入四版本迭代 4/4：**`v1.8.36（build 129）` 全方面迭代升级优化**。
+- **自动化**　固定 Flutter `3.44.9` 严格校验通过，`flutter analyze --no-pub` **0 问题**；Python 门禁 **197 项运行，191 通过、6 跳过、0 失败**；[主线 CI 52568613729](https://github.com/yarnway/dontforget/actions/runs/52568613729)（`24fbf0e`，`attempt = 1`）**7/7 全部一次通过**（含新增 [test/v1_8_35_ux_and_aesthetics_test.dart](../test/v1_8_35_ux_and_aesthetics_test.dart)）。
+- **安装包与发布读回**　[发布工作流 52574369821](https://github.com/yarnway/dontforget/actions/runs/52574369821) 一次成功，`v1.8.35`（`release_id = 502757184`）已公开并设为 **Latest**。全部 **20 个公开附件**已独立下载并逐一校验大小、`SHA256SUMS.txt` 与 `release-provenance.json` 一致。[发布读回回执](benchmarks/github-release-v1.8.35-2026-12-29.json)
+- **实机**　① **Windows 本地与公开正式包双轮运行中覆盖均通过**：本地 `1.8.34+127 PID 21828 → 本地 1.8.35+128 PID 22408`（`405 ms` 优雅退出，[本地回执](benchmarks/windows-upgrade-128-local-2026-12-29.json)）及可见运行态 `PID 22408 → 公开正式包 1.8.35+128 PID 33912`（`412 ms` 优雅退出、`RestartManager` 0 占用、退出码 `0`、`27/27` 载荷逐字节一致、PE `1.8.35+128`、`HWND 12390326`、`34/10/1` 业务记录／`10` 录音／`1` 份 DPAPI 凭据／`schema 17` 100% 一致、`0` 报错日志，[正式包回执](benchmarks/windows-upgrade-128-release-2026-12-29.json)）；② **Pixel 8 Pro** 当前夜间锁屏 `unauthorized`，留待解锁后补验。
+- **下一步**　立即进入四版本迭代 4/4：**`v1.8.36（build 129）` 全方面迭代升级优化**。
 
 ### 12 月 29 日 · 阶段 55（四版本迭代 2/4）· [v1.8.34（build 127）](https://github.com/yarnway/dontforget/releases/tag/v1.8.34) 已正式发布并设为 Latest（兼容性与性能）
 
