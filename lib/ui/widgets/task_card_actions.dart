@@ -78,8 +78,7 @@ extension _TaskCardActions on _TaskCardState {
     DataGeneration? generationForFeedback;
     void showNativeFailure() {
       final gen = generationForFeedback;
-      if (host.mounted &&
-          (gen == null || databaseForFeedback.isCurrent(gen))) {
+      if (host.mounted && (gen == null || databaseForFeedback.isCurrent(gen))) {
         host.showSnackBar(
           SnackBar(
             content: Text(l10n.get('reminderNativeSyncFailed')),
@@ -154,7 +153,10 @@ extension _TaskCardActions on _TaskCardState {
       }
     } catch (_) {
       if (!gate.paused) {
-        _showMessage(l10n.get('reminderUpdateFailed'), tone: FeedbackTone.error);
+        _showMessage(
+          l10n.get('reminderUpdateFailed'),
+          tone: FeedbackTone.error,
+        );
       }
     } finally {
       if (mounted) _updateState(() => _isUpdating = false);
@@ -338,9 +340,7 @@ extension _TaskCardActions on _TaskCardState {
         _menuItem('source', Icons.notes_outlined, l10n.get('sourceText')),
       _menuItem(
         'toggle',
-        completed
-            ? Icons.radio_button_unchecked
-            : Icons.check_circle_outline,
+        completed ? Icons.radio_button_unchecked : Icons.check_circle_outline,
         widget.task.details.kind == 'medication' && !completed
             ? planningText(context, 'taken')
             : l10n.get(completed ? 'markUndone' : 'markDone'),
@@ -521,38 +521,24 @@ extension _TaskCardActions on _TaskCardState {
     final choice = await showTaskPostponeDialog(context, widget.task);
     if (!mounted || choice == null) return;
     final now = DateTime.now();
-    final currentTrigger = widget.task.triggerTime!;
-    final isFuture = currentTrigger.isAfter(now);
-    final base = isFuture ? currentTrigger : now;
-    final target = await pickSnoozeUntil(context, choice, now: now, base: base);
-    if (!mounted || target == null) return;
     final originalTask = widget.task;
+    final currentTrigger = originalTask.triggerTime;
+    if (currentTrigger == null) return;
+    final base = currentTrigger.isAfter(now) ? currentTrigger : now;
     final database = ref.read(databaseHelperProvider);
     final generation = database.captureGeneration();
+    final target = await pickSnoozeUntil(context, choice, now: now, base: base);
+    if (!mounted || target == null || !database.isCurrent(generation)) return;
     final feedback = InlineFeedback.of(context);
     _updateState(() => _isUpdating = true);
     try {
       final notifier = ref.read(remindersProvider.notifier);
-      final ReminderActionResult result;
-      if (isFuture) {
-        final data = Map<String, dynamic>.from(originalTask.details.data)
-          ..remove('reminder_lead_minutes');
-        final updated = originalTask.copyWith(
-          triggerTime: target,
-          timeOrigin: ReminderTimeOrigin.manual,
-          detailsJson:
-              originalTask.details.data.containsKey('reminder_lead_minutes')
-              ? originalTask.details.patch({'data': data}).encode()
-              : originalTask.detailsJson,
-        );
-        result = await notifier.updateReminder(updated, baseline: originalTask);
-      } else {
-        result = await notifier.snoozeOccurrence(
-          originalTask,
-          now: now,
-          duration: target.difference(now),
-        );
-      }
+      final result = await notifier.postponeReminderForGeneration(
+        originalTask,
+        target,
+        generation,
+        now: now,
+      );
       if (!mounted) return;
       if (result.disposition == ReminderActionDisposition.stale) {
         _showMessage(
@@ -567,30 +553,20 @@ extension _TaskCardActions on _TaskCardState {
       } else {
         final savedTask = result.reminder;
         final savedTime = savedTask?.triggerTime ?? target;
+        final undo = result.postponeUndo;
         feedback.showSnackBar(
           SnackBar(
             content: Text(
               '${l10n.get('reminderDelayedTo')} ${formatLocalDateTime(savedTime)}',
             ),
-            action: savedTask == null
+            action: undo == null
                 ? null
                 : SnackBarAction(
                     label: l10n.get('undo'),
                     onPressed: () async {
                       try {
                         if (!database.isCurrent(generation)) return;
-                        final restored = await database.runOperation(
-                          generation,
-                          () => notifier.updateReminderForGeneration(
-                            savedTask.copyWith(
-                              triggerTime: originalTask.triggerTime,
-                              timeOrigin: originalTask.timeOrigin,
-                              detailsJson: originalTask.detailsJson,
-                            ),
-                            generation,
-                            baseline: savedTask,
-                          ),
-                        );
+                        final restored = await notifier.undoPostpone(undo);
                         if (!feedback.mounted) return;
                         if (restored.nativeSyncFailed) {
                           feedback.showSnackBar(
@@ -719,7 +695,10 @@ extension _TaskCardActions on _TaskCardState {
               .updateReminder(updated, baseline: widget.task);
         });
       } catch (_) {
-        _showMessage(l10n.get('reminderUpdateFailed'), tone: FeedbackTone.error);
+        _showMessage(
+          l10n.get('reminderUpdateFailed'),
+          tone: FeedbackTone.error,
+        );
       } finally {
         if (mounted) _updateState(() => _isUpdating = false);
       }

@@ -108,6 +108,7 @@ mixin _RemindersOccurrenceActions
     DateTime now, {
     Duration snoozeDuration = const Duration(minutes: 5),
     NotificationPayload? notificationPayload,
+    DataGeneration? postponeGeneration,
   }) => _enqueue(
     (generation) => _dbHelper.runOperation(generation, () async {
       if (!mounted) {
@@ -132,6 +133,9 @@ mixin _RemindersOccurrenceActions
           );
           final current = rows.isEmpty ? null : Reminder.fromJson(rows.single);
           if (current == null ||
+              (postponeGeneration != null &&
+                  (!mapEquals(current.toJson(), wanted.toJson()) ||
+                      !now.add(snoozeDuration).isAfter(DateTime.now()))) ||
               (notificationPayload != null &&
                   (!notificationPayload.matches(
                         current,
@@ -332,6 +336,10 @@ mixin _RemindersOccurrenceActions
             ReminderActionResult(
               ReminderActionDisposition.applied,
               reminder: next,
+              postponeUndo:
+                  postponeGeneration != null && action == _ReminderAction.snooze
+                  ? ReminderPostponeUndo._(current, next, generation)
+                  : null,
             ),
           );
         }
@@ -361,11 +369,13 @@ mixin _RemindersOccurrenceActions
           ReminderActionResult(
             result.disposition,
             reminder: result.reminder,
+            postponeUndo: result.postponeUndo,
             nativeSyncFailed: failed,
           ),
         );
       }
       return reconciled;
     }),
+    generation: postponeGeneration,
   );
 }

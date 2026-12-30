@@ -136,16 +136,27 @@ enum ReminderNoticePhase { upcoming, due }
 
 enum ReminderActionDisposition { applied, alreadyApplied, stale }
 
+/// An opaque, generation-bound receipt for exactly one card postponement.
+/// Only the mutation transaction can create it from its committed rows.
+class ReminderPostponeUndo {
+  const ReminderPostponeUndo._(this._before, this._after, this._generation);
+
+  final Reminder _before, _after;
+  final DataGeneration _generation;
+}
+
 class ReminderActionResult {
   const ReminderActionResult(
     this.disposition, {
     this.reminder,
     this.nativeSyncFailed = false,
+    this.postponeUndo,
   });
 
   final ReminderActionDisposition disposition;
   final Reminder? reminder;
   final bool nativeSyncFailed;
+  final ReminderPostponeUndo? postponeUndo;
   bool get accepted => disposition != ReminderActionDisposition.stale;
 }
 
@@ -566,6 +577,107 @@ class RemindersNotifier extends _RemindersNotifierBase
     Reminder? baseline,
   }) => _updateReminderForGeneration(reminder, generation, baseline: baseline);
 
+  /// Postpone through the existing future-edit or due-snooze path, but
+  /// capture the pre/post rows within the same transaction for one safe Undo.
+  Future<ReminderActionResult> postponeReminderForGeneration(
+    Reminder expected,
+    DateTime target,
+    DataGeneration generation, {
+    required DateTime now,
+  }) async {
+    final trigger = expected.triggerTime;
+    if (!_dbHelper.isCurrent(generation) ||
+        trigger == null ||
+        expected.isCompleted ||
+        !expected.isWorkspaceItem ||
+        expected.details.kind == 'medication' ||
+        (expected.details.kind == 'departure' &&
+            expected.details.planId != null) ||
+        !target.isAfter(now) ||
+        !target.isAfter(DateTime.now())) {
+      return const ReminderActionResult(ReminderActionDisposition.stale);
+    }
+    if (!trigger.isAfter(now)) {
+      return _actOnOccurrences(
+        [expected],
+        [_ReminderAction.snooze],
+        now,
+        snoozeDuration: target.difference(now),
+        postponeGeneration: generation,
+      ).then((results) => results.single);
+    }
+    final data = Map<String, dynamic>.from(expected.details.data)
+      ..remove('reminder_lead_minutes');
+    final updated = expected.copyWith(
+      triggerTime: target,
+      timeOrigin: ReminderTimeOrigin.manual,
+      detailsJson: expected.details.data.containsKey('reminder_lead_minutes')
+          ? expected.details.patch({'data': data}).encode()
+          : expected.detailsJson,
+    );
+    return _updateReminderForGeneration(
+      updated,
+      generation,
+      baseline: expected,
+      recordPostpone: true,
+    );
+  }
+
+  /// Reverse only the exact committed postponement. In particular, do not
+  /// bypass the normal independent-date edit guard for arbitrary callers.
+  /// Restore its prior schedule and metadata, but never reuse a notice revision.
+  Future<ReminderActionResult> undoPostpone(ReminderPostponeUndo undo) async {
+    final generation = undo._generation;
+    if (!_dbHelper.isCurrent(generation)) {
+      return const ReminderActionResult(ReminderActionDisposition.stale);
+    }
+    return _enqueue(
+      (ticket) => _dbHelper.runOperation(ticket, () async {
+        if (!mounted) {
+          return const ReminderActionResult(ReminderActionDisposition.stale);
+        }
+        final restored = await _dbHelper.writeTransaction(ticket, (txn) async {
+          final rows = await txn.query(
+            'Reminders',
+            where: 'id = ?',
+            whereArgs: [undo._after.id],
+          );
+          if (rows.isEmpty) return null;
+          final current = Reminder.fromJson(rows.single);
+          if (!mapEquals(current.toJson(), undo._after.toJson()) ||
+              !current.triggerTime!.isAfter(DateTime.now())) {
+            return null;
+          }
+          final next = undo._before.copyWith(
+            noticeRevision: current.noticeRevision + 1,
+          );
+          await txn.update(
+            'Reminders',
+            next.toJson()..remove('id'),
+            where: 'id = ?',
+            whereArgs: [next.id],
+          );
+          return next;
+        });
+        _dbHelper.checkGeneration(ticket);
+        if (restored == null) {
+          return const ReminderActionResult(ReminderActionDisposition.stale);
+        }
+        _publish([restored]);
+        return ReminderActionResult(
+          ReminderActionDisposition.applied,
+          reminder: restored,
+          nativeSyncFailed: await _synchronizeReminder(
+            restored,
+            ticket,
+            cancelOverdue: true,
+          ),
+        );
+      }),
+      generation: generation,
+    );
+  }
+
   Future<ReminderActionResult> adoptLanSyncText(
     LanSyncConflict conflict,
     DataGeneration generation,
@@ -594,6 +706,7 @@ class RemindersNotifier extends _RemindersNotifierBase
     DataGeneration generation, {
     Reminder? baseline,
     LanSyncConflict? expectedLanConflict,
+    bool recordPostpone = false,
   }) async {
     if (baseline != null && baseline.id != reminder.id) {
       throw ArgumentError('Reminder edit baseline does not match.');
@@ -619,6 +732,7 @@ class RemindersNotifier extends _RemindersNotifierBase
         }
         var needsNotificationSync = false;
         var cancelOverdue = false;
+        ReminderPostponeUndo? postponeUndo;
         final updated = await _dbHelper.writeTransaction(ticket, (txn) async {
           final rows = await txn.query(
             'Reminders',
@@ -626,10 +740,15 @@ class RemindersNotifier extends _RemindersNotifierBase
             whereArgs: [reminder.id],
           );
           if (rows.isEmpty) {
-            if (expectedLanConflict != null) return null;
+            if (expectedLanConflict != null || recordPostpone) return null;
             throw StateError('Task no longer exists.');
           }
           final current = Reminder.fromJson(rows.single);
+          if (recordPostpone &&
+              (!mapEquals(current.toJson(), before!.toJson()) ||
+                  !reminder.triggerTime!.isAfter(DateTime.now()))) {
+            return null;
+          }
           if (expectedLanConflict != null &&
               !expectedLanConflict.canAdoptText(current)) {
             return null;
@@ -757,6 +876,10 @@ class RemindersNotifier extends _RemindersNotifierBase
               whereArgs: [saved.id],
             );
           }
+          if (recordPostpone &&
+              !_sameTime(current.triggerTime, saved.triggerTime)) {
+            postponeUndo = ReminderPostponeUndo._(current, saved, ticket);
+          }
           return saved;
         });
         _dbHelper.checkGeneration(ticket);
@@ -769,6 +892,7 @@ class RemindersNotifier extends _RemindersNotifierBase
               ? ReminderActionDisposition.alreadyApplied
               : ReminderActionDisposition.applied,
           reminder: updated,
+          postponeUndo: postponeUndo,
           nativeSyncFailed: needsNotificationSync
               ? await _synchronizeReminder(
                   updated,
