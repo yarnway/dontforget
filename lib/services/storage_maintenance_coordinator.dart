@@ -32,18 +32,22 @@ class StorageMaintenanceCoordinator {
     required this.database,
     StorageHygieneService? hygieneService,
     Future<Directory?> Function()? tempDirectoryProvider,
+    Directory? Function()? systemTempDirectoryProvider,
     Directory? Function()? logsDirectoryProvider,
     DateTime Function()? clock,
     this.autoCompactThresholdBytes = 128 * 1024,
     this.idleTrimCooldown = const Duration(seconds: 30),
   }) : _hygiene = hygieneService ?? StorageHygieneService(clock: clock),
        _tempDirectoryProvider = tempDirectoryProvider ?? _defaultTempDir,
+       _systemTempDirectoryProvider =
+           systemTempDirectoryProvider ?? _defaultSystemTempDir,
        _logsDirectoryProvider = logsDirectoryProvider ?? _defaultLogsDir,
        _clock = clock ?? DateTime.now;
 
   final DatabaseHelper database;
   final StorageHygieneService _hygiene;
   final Future<Directory?> Function() _tempDirectoryProvider;
+  final Directory? Function() _systemTempDirectoryProvider;
   final Directory? Function() _logsDirectoryProvider;
   final DateTime Function() _clock;
   final int autoCompactThresholdBytes;
@@ -69,6 +73,14 @@ class StorageMaintenanceCoordinator {
   static Future<Directory?> _defaultTempDir() async {
     try {
       return await getTemporaryDirectory();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Directory? _defaultSystemTempDir() {
+    try {
+      return Directory.systemTemp;
     } catch (_) {
       return null;
     }
@@ -115,12 +127,14 @@ class StorageMaintenanceCoordinator {
       return const StartupMaintenanceSummary();
     }
     final tempDir = await _tempDirectoryProvider();
+    final systemTempDir = _systemTempDirectoryProvider();
     final logsDir = _logsDirectoryProvider();
     if (!isActive() || !database.isCurrent(generation)) {
       return const StartupMaintenanceSummary();
     }
     final hygiene = await _hygiene.sweep(
       tempDirectory: tempDir,
+      extraTempDirectories: [if (systemTempDir != null) systemTempDir],
       databaseDirectory: dbDir,
       logsDirectory: logsDir,
       isCurrent: () => isActive() && database.isCurrent(generation),

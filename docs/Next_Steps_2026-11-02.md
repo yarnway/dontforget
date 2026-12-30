@@ -2,6 +2,17 @@
 
 ## 当前执行顺序（2026-12-30）
 
+### 12 月 30 日 · 阶段 59 · `v1.8.38（build 131）` 通知引擎／状态层模块化拆分、大库 Isolate 备份与全链路存储瘦身（本地验收完成，已推送触发五平台 CI）
+
+- **源码**　将版本推进至 `1.8.38+131`（[发行说明](Release_Notes_v1.8.38.md)，同步更新 [Changelog.md](Changelog.md)；保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 及 DPAPI／Keystore／`DFBK2` 格式不变）：
+  - **架构层核心服务与状态管理拆分**：将 1,412 行的 [notification_service.dart](../lib/services/notification_service.dart) 拆分为核心生命周期／日志／并发底座（主文件缩减 ~760 行）、投递范围／专注静音／多语注册策略（[notification_policy.dart](../lib/services/notification_policy.dart)）与原生窗口对账／调度／桌面弹窗投递（[notification_delivery.dart](../lib/services/notification_delivery.dart)）；从 [providers.dart](../lib/providers/providers.dart) 抽离智能捕获与词汇复习打分（[reminders_capture_and_review.dart](../lib/providers/reminders_capture_and_review.dart)）与回收／删除／批量清理（[reminders_deletion.dart](../lib/providers/reminders_deletion.dart)），主文件缩减 ~480 行。
+  - **运行时性能优化**：[database_storage_maintenance.dart](../lib/data/database_storage_maintenance.dart) 在总记录数 `>= 64` 时通过顶层 `_encodeMirrorSnapshotOffMain`（`Isolate.run`）后台序列化 `ha_snapshot.json`，避免大工作区镜像落盘阻塞主界面渲染；`NotificationService._reconcileNativeWindow()` 单遍缓存 `_nativeSignature` 消除重复 `jsonEncode` 并跳过空窗口冗余拷贝；[reminder.dart](../lib/models/reminder.dart) 新增单时钟 `bitmaskAt(DateTime now)` 与可注入时钟的 `isStagnant({now})`。
+  - **存储空间占用深度收口**：[storage_hygiene_service.dart](../lib/services/storage_hygiene_service.dart) 新增回收过期 `dontforget-backup-inspection-*`、`dontforget-calendar-export-*`、`dontforget-template-export-*` 及异常遗留的 `notification-epoch/journal.json.<uuid>.tmp`，并支持去重后的多临时目录扫描；[storage_maintenance_coordinator.dart](../lib/services/storage_maintenance_coordinator.dart) 补齐 `Directory.systemTemp` 巡检；[reminders_deletion.dart](../lib/providers/reminders_deletion.dart) 单条删除重型事项产生 `>= 64 KiB` 空闲页时自动执行尽力而为的安全 `VACUUM` 紧缩。
+- **自动化**　固定 Flutter `3.44.9` 严格校验通过，`prepare_platform_release.read_release_notes('1.8.38', include_ios=True)` 通过，`flutter analyze --no-pub` **0 问题**；Python 门禁 **197 项运行，191 通过、6 跳过、0 失败**；新增 [test/v1_8_38_modular_perf_storage_test.dart](../test/v1_8_38_modular_perf_storage_test.dart)（6/6）及 28 套通知／存储／数据库／捕获／清理／顺延撤销回归共 **480 项全部通过（3 跳过、0 失败）**。远端五平台全量 CI 待本次推送验证。
+- **安装包**　本地构建 `DontForget_Setup_v1.8.38.exe`（`13,582,643 B`，SHA-256 `0d98718a...`）与 `DontForget_Windows_Portable_v1.8.38.zip`（`15,968,090 B`，较上版本地包减少 `21,352 B`，SHA-256 `dd0b9540...`，`MaterialIcons-Regular.otf` `33,696 B`）。五平台 CI 候选包与公开 Release 待远端流水线完成。
+- **实机**　① **Windows 本地运行中覆盖升级通过**：可见运行态公开 `1.8.37+130 PID 17320 (HWND 6687842)` 先完成受限 ACL 备份与基线快照，零强杀静默安装本地 `1.8.38+131`（`403 ms` 优雅释放单实例互斥锁、`RestartManager` 0 占用、退出码 `0`、`2,742 ms`、`27/27` 载荷一致、PE `1.8.38+131`），经开始菜单正常重开（`PID 34628`，`HWND 2427140`），前后 `schema 17`、`DELETE`、`integrity_check = ok`、`34/10/1` 业务记录、`10` 份录音与 `1` 份 DPAPI 凭据 100% 一致，[本地覆盖回执](benchmarks/windows-upgrade-131-local-2026-12-30.json)；② **公开正式包 Windows 与 Pixel 8 Pro 真机验收**待 CI 7/7 通过并发布 `v1.8.38` 后执行。
+- **下一步**　监控 `v1.8.38+131` 五平台 CI → 正式发布 `v1.8.38` 并核验 20 附件 → 执行 Windows 与 Pixel 8 Pro 公开正式包覆盖验收，随后推进阶段 60（`v1.8.39+132`）。
+
 ### 12 月 30 日 · 阶段 58 · [v1.8.37（build 130）](https://github.com/yarnway/dontforget/releases/tag/v1.8.37) 已正式发布并设为 Latest（架构分层重构、性能与存储空间深度优化）
 
 - **源码**　正式标签指向主线提交 `2271654`（基于 `2e0ae7d` 逾期顺延事务级撤销修复之上完成 `1.8.37+130` 架构、性能与存储优化，[发行说明](Release_Notes_v1.8.37.md)，已刷新 [README.md](../README.md) 下载入口与 [Changelog.md](Changelog.md)；保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 及 DPAPI／Keystore／`DFBK2` 格式不变）：

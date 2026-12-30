@@ -35,6 +35,11 @@ class DatabaseCompactionResult {
   }
 }
 
+/// Encodes a plain database snapshot map on a background isolate without
+/// capturing any [DatabaseHelper] or SQLite handle in the closure scope.
+Future<String> _encodeMirrorSnapshotOffMain(Map<String, Object?> snapshot) =>
+    Isolate.run(() => jsonEncode(snapshot));
+
 /// Isolated storage diagnostics, `VACUUM` compaction, idle RAM trimming, and
 /// transactional mirror backups for [DatabaseHelper].
 extension _DatabaseStorageMaintenance on DatabaseHelper {
@@ -179,7 +184,14 @@ extension _DatabaseStorageMaintenance on DatabaseHelper {
       await mirror.close();
       mirror = null;
       final snapshot = File(join(temporary.path, 'snapshot.json'));
-      await snapshot.writeAsString(jsonEncode(data), flush: true);
+      final totalRows =
+          (data['settings'] as List).length +
+          (data['media_records'] as List).length +
+          (data['reminders'] as List).length;
+      final encodedSnapshot = totalRows >= 64
+          ? await _encodeMirrorSnapshotOffMain(data)
+          : jsonEncode(data);
+      await snapshot.writeAsString(encodedSnapshot, flush: true);
       // Each artifact replaces its predecessor only after it is complete.
       await File(temporaryMirror).rename(mirrorPath);
       await snapshot.rename(snapshotPath);

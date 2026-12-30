@@ -164,16 +164,18 @@ class Reminder {
         : '${String.fromCharCodes(points.take(160))}…';
   }
 
-  int get bitmask {
+  int get bitmask => bitmaskAt(DateTime.now());
+
+  /// Computes the classification bitmask against a single reference timestamp
+  /// [now], avoiding repeated clock reads across overdue and stagnation checks.
+  int bitmaskAt(DateTime now) {
     int mask = 0;
     if (quadrantLevel == 1) mask |= TaskBitmask.quadrant1;
     if (quadrantLevel == 2) mask |= TaskBitmask.quadrant2;
     if (quadrantLevel == 3) mask |= TaskBitmask.quadrant3;
     if (quadrantLevel == 4) mask |= TaskBitmask.quadrant4;
     if (isCompleted) mask |= TaskBitmask.completed;
-    if (triggerTime != null &&
-        triggerTime!.isBefore(DateTime.now()) &&
-        !isCompleted) {
+    if (triggerTime != null && triggerTime!.isBefore(now) && !isCompleted) {
       mask |= TaskBitmask.overdue;
     }
     if (isRecurring) mask |= TaskBitmask.recurring;
@@ -185,7 +187,7 @@ class Reminder {
     if (subTasks != null && subTasks!.trim().isNotEmpty && subTasks != '[]') {
       mask |= TaskBitmask.hasSubtasks;
     }
-    if (isStagnant()) mask |= TaskBitmask.stagnant;
+    if (isStagnant(now: now)) mask |= TaskBitmask.stagnant;
     if (spacedRepetitionLevel > 0) mask |= TaskBitmask.spacedReview;
     if (isDynamicallyPromoted) mask |= TaskBitmask.dynamicallyPromoted;
     if (linkedTaskIds.isNotEmpty) mask |= TaskBitmask.hasLinks;
@@ -628,11 +630,11 @@ class Reminder {
     return [];
   }
 
-  bool isStagnant({int hours = 24}) {
+  bool isStagnant({int hours = 24, DateTime? now}) {
     if (isCompleted || quadrantLevel != 2) return false;
-    final now = DateTime.now();
+    final current = now ?? DateTime.now();
     if (createdAt != null) {
-      return now.difference(createdAt!).inHours >= hours;
+      return current.difference(createdAt!).inHours >= hours;
     }
     return false;
   }

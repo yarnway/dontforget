@@ -4,6 +4,21 @@
 
 ---
 
+## v1.8.38（build131，通知引擎／状态层模块化拆分、大库 Isolate 备份与全链路存储瘦身）- 2026-12-30
+
+- **架构层核心服务与状态管理拆分（`notification_service.dart`、`notification_policy.dart`、`notification_delivery.dart`、`providers.dart`、`reminders_capture_and_review.dart`、`reminders_deletion.dart`）**：
+  - 将 1,412 行 `NotificationService` 拆分为核心底座（`notification_service.dart`，缩减 ~760 行）、策略与多语（`notification_policy.dart`）和调度与投递（`notification_delivery.dart`）；
+  - 将 `RemindersNotifier` 中的智能捕获／词汇复习打分（`reminders_capture_and_review.dart`）与回收／删除／批量清理（`reminders_deletion.dart`）解耦拆出，`providers.dart` 缩减 ~480 行。
+- **运行时性能优化（`database_storage_maintenance.dart`、`notification_delivery.dart`、`reminder.dart`）**：
+  - `DatabaseHelper._backupDatabase()` 在记录总数 `>= 64` 时通过 `Isolate.run` 后台序列化 `ha_snapshot.json`，避免大库备份阻塞主线程；
+  - `NotificationService._reconcileNativeWindow()` 单遍缓存 `_nativeSignature` 并跳过空窗口无谓拷贝；
+  - `Reminder` 新增单时钟 `bitmaskAt(DateTime now)` 与 `isStagnant({now})`。
+- **存储空间占用优化（`storage_hygiene_service.dart`、`storage_maintenance_coordinator.dart`、`reminders_deletion.dart`）**：
+  - `StorageHygieneService` 扩展回收过期 `dontforget-backup-inspection-*`、`dontforget-calendar-export-*`、`dontforget-template-export-*` 及中断遗留的 `notification-epoch/journal.json.<uuid>.tmp`，`StorageMaintenanceCoordinator` 补齐去重后的 `Directory.systemTemp` 启动巡检；
+  - `_deleteReminder()` 在删除重型事项产生 `>= 64 KiB` 空闲页时自动执行尽力而为的安全 `VACUUM` 紧缩（保持 `schema 17` 与 `DELETE` 模式）。
+
+---
+
 ## v1.8.37（build130，架构层解耦重构、空闲内存／热路径性能优化与全链路存储瘦身）- 2026-12-30
 
 - **架构层模块化拆分（`database_schema.dart`、`database_storage_maintenance.dart`、`task_workspace_empty_state.dart`、`task_workspace_bulk_postpone.dart`、`storage_maintenance_coordinator.dart`）**：

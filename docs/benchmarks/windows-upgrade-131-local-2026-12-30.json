@@ -1,0 +1,44 @@
+{
+  "timestamp_utc": "2026-12-30T15:01:15Z",
+  "version": "1.8.38+131",
+  "previous_version": "1.8.37+130",
+  "mode": "running-overlay",
+  "running_at_install_pid": 17320,
+  "running_at_install_hwnd": 6687842,
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "pre_upgrade_backup_verified": true,
+  "backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-131-local-2026-12-30",
+  "installer_exit": 0,
+  "installer_elapsed_ms": 2742,
+  "graceful_release_logged": true,
+  "graceful_signal_logged": true,
+  "restart_manager_locked_apps": 0,
+  "previous_pid_exited": true,
+  "installed_product_version": "1.8.38+131",
+  "ordinary_start_menu_launch": true,
+  "new_window": {
+    "Id": 34628,
+    "SessionId": 1,
+    "HWND": 2427140,
+    "Title": "DontForget"
+  },
+  "post_install_compare_path": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-131-local-2026-12-30\\post_install_compare.json",
+  "post_reopen_compare_path": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-131-local-2026-12-30\\post_reopen_compare.json",
+  "error_logs_present": {
+    "local": false,
+    "roaming": false
+  },
+  "artifacts": [
+    {
+      "file": "DontForget_Setup_v1.8.38.exe",
+      "bytes": 13582643,
+      "sha256": "0d98718ad82817fb90fd34516e7101de07b29593dd3032fbb34ac193766478f6"
+    },
+    {
+      "file": "DontForget_Windows_Portable_v1.8.38.zip",
+      "bytes": 15968090,
+      "sha256": "dd0b954069c917192591581da85aa1cd17b425c728f48c12919cc687b0de7469"
+    }
+  ]
+}

@@ -48,7 +48,7 @@ class StorageHygieneService {
     r'^(audio|snap)_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\.(wav|m4a|aac)$',
   );
   static final RegExp _abandonedDbTempFilePattern = RegExp(
-    r'^(\.dontforget-write-probe-\d+\.tmp|device-[a-z-]+\.json\.[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\.tmp)$',
+    r'^(\.dontforget-write-probe-\d+\.tmp|(?:device-[a-z-]+|notification-(?:epoch|journal))\.json\.[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\.tmp)$',
   );
   static const Set<String> _allowedMirrorTempFiles = {
     'mirror.db',
@@ -60,11 +60,13 @@ class StorageHygieneService {
     'backup.dfbackup',
   };
 
-  /// Reclaims expired temporary artifacts under [tempDirectory], abandoned
+  /// Reclaims expired temporary artifacts under [tempDirectory] (and any
+  /// distinct [extraTempDirectories] such as [Directory.systemTemp]), abandoned
   /// `backup-*` staging folders under [databaseDirectory], and expired rotated
   /// crash logs (`error_log.txt.prev`) under [logsDirectory].
   Future<StorageHygieneReport> sweep({
     Directory? tempDirectory,
+    Iterable<Directory> extraTempDirectories = const [],
     Directory? databaseDirectory,
     Directory? logsDirectory,
     bool Function()? isCurrent,
@@ -90,9 +92,18 @@ class StorageHygieneService {
       reclaimedBytes += dbResult.reclaimedBytes;
     }
 
-    if (tempDirectory != null && active()) {
+    final seenTempDirs = <String>{};
+    final tempDirs = <Directory>[
+      if (tempDirectory != null) tempDirectory,
+      ...extraTempDirectories,
+    ];
+    for (final dir in tempDirs) {
+      if (!active()) break;
+      final normalized = p.normalize(dir.path);
+      final key = Platform.isWindows ? normalized.toLowerCase() : normalized;
+      if (!seenTempDirs.add(key)) continue;
       final tempResult = await _sweepTempDirectory(
-        tempDirectory,
+        dir,
         tempCutoff: tempCutoff,
         exportCutoff: exportCutoff,
         isCurrent: active,
@@ -239,9 +250,12 @@ class StorageHygieneService {
         }
         if (entity is Directory &&
             (name.startsWith('dontforget-inspect-') ||
+                name.startsWith('dontforget-backup-inspection-') ||
                 name.startsWith('dontforget-reference-read-') ||
                 name.startsWith('dontforget-share-') ||
-                name.startsWith('dontforget-export-'))) {
+                name.startsWith('dontforget-export-') ||
+                name.startsWith('dontforget-calendar-export-') ||
+                name.startsWith('dontforget-template-export-'))) {
           final res = await _removeExpiredTempTree(
             entity,
             cutoff: tempCutoff,
