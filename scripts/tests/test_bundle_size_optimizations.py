@@ -126,6 +126,7 @@ class BundleSizeOptimizationsTest(unittest.TestCase):
         self.assertIn('kotlin/*.kotlin_builtins', gradle)
         self.assertIn('ignoreAssetsPattern', gradle)
         self.assertIn('app_icon.ico', gradle)
+        self.assertIn('copyFlutterAssets', gradle)
         self.assertIn('record_web', gradle)
         self.assertNotIn('multiDexEnabled = true', gradle)
 

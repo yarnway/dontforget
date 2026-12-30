@@ -1,6 +1,19 @@
 # 后续阶段与任务（2026-11-02）
 
-## 当前执行顺序（2026-12-29）
+## 当前执行顺序（2026-12-30）
+
+### 12 月 30 日 · 阶段 58 · `v1.8.37（build 130）` 架构分层重构、性能与存储空间优化（本地验收完成，已推送触发五平台 CI）
+
+- **源码**　将版本推进至 `1.8.37+130`（[发行说明](Release_Notes_v1.8.37.md)，同步更新 [Changelog.md](Changelog.md)；保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 及 DPAPI／Keystore／`DFBK2` 格式不变）：
+  - **架构层模块化拆分**：将 [database_helper.dart](../lib/data/database_helper.dart) 拆离出 [database_schema.dart](../lib/data/database_schema.dart)（DDL 与 v4–v17 迁移校验）与 [database_storage_maintenance.dart](../lib/data/database_storage_maintenance.dart)（存储诊断、紧缩、空闲内存释放与事务镜像备份），主文件缩减 ~620 行；从 [task_workspace_overview.dart](../lib/ui/widgets/task_workspace_overview.dart) 拆离出 [task_workspace_empty_state.dart](../lib/ui/widgets/task_workspace_empty_state.dart) 与 [task_workspace_bulk_postpone.dart](../lib/ui/widgets/task_workspace_bulk_postpone.dart)（缩减 ~460 行并移除 3 项外部耦合导入）；新增 [storage_maintenance_coordinator.dart](../lib/services/storage_maintenance_coordinator.dart) 统一收口启动清理、自动碎片紧缩、全局图片缓存预算与空闲内存收缩，彻底解耦 [app.dart](../lib/app.dart)。
+  - **性能与空闲内存优化**：新增会话级 `DatabaseHelper.releaseIdleMemory()`（`PRAGMA shrink_memory`），在应用切后台、隐藏托盘及 `didHaveMemoryPressure()` 时连同 `imageCache`（启动预算 80 张 / 36 MiB）自动收缩；[reminder.dart](../lib/models/reminder.dart) 在 `copyWith()` 未改 `subTasks` 时沿用 `_subTasksView` 缓存消除重复 JSON 解码；`DatabaseHelper._close()` 在同写入序列已落盘镜像时跳过冗余双写。
+  - **存储空间与安装包瘦身**：启动维护自动在 SQLite 可回收空间 `>= 128 KiB` 时安全执行 `VACUUM` 紧缩；[storage_hygiene_service.dart](../lib/services/storage_hygiene_service.dart) 新增清理超 14 天的轮转崩溃日志 `error_log.txt.prev`（保留活跃 `error_log.txt`）及过期分享／导出临时目录；[android/app/build.gradle.kts](../android/app/build.gradle.kts) 增加 `copyFlutterAssets*` 后处理钩子彻底剔除 Android 打包中的 Windows 专用 `app_icon.ico`（~22.5 KiB）与 `packages/record_web`。
+- **自动化**　固定 Flutter `3.44.9` 严格校验通过，`prepare_platform_release.read_release_notes('1.8.37', include_ios=True)` 通过；变基合并主线 `2e0ae7d`（逾期单条顺延事务级撤销修复）后再次执行 `flutter analyze --no-pub` **0 问题**、`test/postpone_undo_test.dart` + [test/v1_8_37_architecture_perf_storage_test.dart](../test/v1_8_37_architecture_perf_storage_test.dart) **12/12 通过**，此前同套 `v1.8.37` 源码的 Python 门禁（更新冻结表结构校验至 `database_schema.dart` 并新增 Android 资产剥离契约）**197 项运行，191 通过、6 跳过、0 失败**、16 套 Flutter 关联回归共 **251 项全部通过（0 失败）**。远端五平台全量 CI 待本次推送验证。
+- **安装包**　变基前本地构建 `DontForget_Setup_v1.8.37.exe`（`13,582,210 B`，SHA-256 `2ffe85be...`）与 `DontForget_Windows_Portable_v1.8.37.zip`（`15,989,442 B`，较上版略减，SHA-256 `e18cdf21...`，`MaterialIcons-Regular.otf` `33,696 B`）。包含 `2e0ae7d` + `v1.8.37` 完整源码的五平台 CI 候选包（含验证 Android APK `app_icon.ico` 零残留）与公开 Release 待远端流水线完成。
+- **实机**　① **Windows 本地运行中覆盖升级通过**：可见运行态公开 `1.8.36+129 PID 34000` 先在 `%LOCALAPPDATA%\DontForgetRecovery\upgrade-130-local-2026-12-30` 完成受限 ACL 备份与基线快照，随后零强杀静默安装本地 `1.8.37+130`（`822 ms` 优雅释放单实例互斥锁、`RestartManager` 0 占用、退出码 `0`、`27/27` 载荷一致、PE `1.8.37+130`），经开始菜单正常重开（`PID 32432`，`HWND 10292408`），前后 `schema 17`、`DELETE`、`integrity_check = ok`、`34/10/1` 业务记录、`10` 份录音与 `1` 份 DPAPI 凭据 100% 一致，[本地覆盖回执](benchmarks/windows-upgrade-130-local-2026-12-30.json)；② **公开正式包 Windows 与 Pixel 8 Pro 真机验收**待 CI 7/7 通过并发布 `v1.8.37` 后执行。
+- **下一步**　监控 `v1.8.37+130` 五平台 CI → 正式发布 `v1.8.37` 并校验 20 附件（含验证 Android ARM64 APK 已剔除 `app_icon.ico`）→ 执行 Windows 与 Pixel 8 Pro 公开正式包覆盖验收。
+
+## 前序执行顺序（2026-12-29）
 
 ### 12 月 30 日 · 单条事项顺延撤销回归修复（主线源码，不是新版本发布）
 

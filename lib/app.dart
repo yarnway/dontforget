@@ -6,7 +6,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -36,7 +35,7 @@ import 'services/platform_share_service.dart';
 import 'services/recovery/runtime_gate.dart';
 import 'services/shared_text_inbox.dart';
 import 'services/startup_trace.dart';
-import 'services/storage_hygiene_service.dart';
+import 'services/storage_maintenance_coordinator.dart';
 import 'services/windows_protocol_service.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/screens/preferences_screen.dart';
@@ -66,6 +65,7 @@ class MyApp extends ConsumerStatefulWidget {
 class _MyAppState extends ConsumerState<MyApp>
     with WindowListener, TrayListener, WidgetsBindingObserver {
   late final DatabaseHelper _database;
+  late final StorageMaintenanceCoordinator _storageMaintenance;
   late final NotificationService _notifications;
   late final RecoveryCoordinator _recovery;
   late final RuntimeRecoveryGate _actionRuntimeGate;
@@ -144,6 +144,8 @@ class _MyAppState extends ConsumerState<MyApp>
   void initState() {
     super.initState();
     _database = ref.read(databaseHelperProvider);
+    _storageMaintenance = StorageMaintenanceCoordinator(database: _database);
+    StorageMaintenanceCoordinator.configureImageCacheBudget();
     _notifications = ref.read(notificationServiceProvider);
     _notifications.attachNotificationActionReceiver();
     unawaited(ref.read(uiScaleProvider.notifier).ensureLoaded());
@@ -352,22 +354,20 @@ class _MyAppState extends ConsumerState<MyApp>
 
   Future<void> _runStartupStorageHygiene(DataGeneration generation) async {
     try {
-      if (!mounted || !_database.isCurrent(generation)) return;
-      final dbDir = await _database.storageDirectory(generation);
-      if (!mounted || !_database.isCurrent(generation)) return;
-      Directory? tempDir;
-      try {
-        tempDir = await getTemporaryDirectory();
-      } catch (_) {}
-      if (!mounted || !_database.isCurrent(generation)) return;
-      await StorageHygieneService().sweep(
-        tempDirectory: tempDir,
-        databaseDirectory: dbDir,
-        isCurrent: () => mounted && _database.isCurrent(generation),
+      await _storageMaintenance.runStartupMaintenance(
+        generation,
+        isActive: () => mounted,
       );
     } catch (_) {
       // Background hygiene is strictly best-effort and never blocks startup.
     }
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    unawaited(
+      _storageMaintenance.trimIdleMemory(_routeDataGeneration, urgent: true),
+    );
   }
 
   @override
@@ -386,6 +386,9 @@ class _MyAppState extends ConsumerState<MyApp>
       if (_pendingProtocolRoute != null) {
         _scheduleProtocolRoute();
       }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      unawaited(_storageMaintenance.trimIdleMemory(_routeDataGeneration));
     }
   }
 
@@ -436,6 +439,7 @@ class _MyAppState extends ConsumerState<MyApp>
       if (isPreventClose) {
         _notifications.setAppActive(false);
         await windowManager.hide();
+        unawaited(_storageMaintenance.trimIdleMemory(_routeDataGeneration));
       }
     } catch (_) {}
   }

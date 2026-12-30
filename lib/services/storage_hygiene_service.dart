@@ -32,6 +32,7 @@ class StorageHygieneService {
     DateTime Function()? clock,
     this.orphanedTempRetention = const Duration(hours: 24),
     this.staleExportCacheRetention = const Duration(days: 7),
+    this.staleLogRetention = const Duration(days: 14),
     Set<String>? activeBackupDirectories,
   }) : _clock = clock ?? DateTime.now,
        _activeBackupDirectories =
@@ -40,6 +41,7 @@ class StorageHygieneService {
   final DateTime Function() _clock;
   final Duration orphanedTempRetention;
   final Duration staleExportCacheRetention;
+  final Duration staleLogRetention;
   final Set<String> _activeBackupDirectories;
 
   static final RegExp _ephemeralAudioPattern = RegExp(
@@ -58,16 +60,19 @@ class StorageHygieneService {
     'backup.dfbackup',
   };
 
-  /// Reclaims expired temporary artifacts under [tempDirectory] and abandoned
-  /// `backup-*` staging folders under [databaseDirectory].
+  /// Reclaims expired temporary artifacts under [tempDirectory], abandoned
+  /// `backup-*` staging folders under [databaseDirectory], and expired rotated
+  /// crash logs (`error_log.txt.prev`) under [logsDirectory].
   Future<StorageHygieneReport> sweep({
     Directory? tempDirectory,
     Directory? databaseDirectory,
+    Directory? logsDirectory,
     bool Function()? isCurrent,
   }) async {
     final now = _clock();
     final tempCutoff = now.subtract(orphanedTempRetention);
     final exportCutoff = now.subtract(staleExportCacheRetention);
+    final logCutoff = now.subtract(staleLogRetention);
     var removedFiles = 0;
     var removedDirs = 0;
     var reclaimedBytes = 0;
@@ -97,11 +102,54 @@ class StorageHygieneService {
       reclaimedBytes += tempResult.reclaimedBytes;
     }
 
+    if (logsDirectory != null && active()) {
+      final logResult = await _sweepExpiredRotatedLogs(
+        logsDirectory,
+        cutoff: logCutoff,
+        isCurrent: active,
+      );
+      removedFiles += logResult.removedFiles;
+      removedDirs += logResult.removedDirectories;
+      reclaimedBytes += logResult.reclaimedBytes;
+    }
+
     return StorageHygieneReport(
       removedFiles: removedFiles,
       removedDirectories: removedDirs,
       reclaimedBytes: reclaimedBytes,
     );
+  }
+
+  /// Reclaims rotated `error_log.txt.prev` archives older than [cutoff] while
+  /// always preserving the active `error_log.txt` for diagnostics.
+  Future<StorageHygieneReport> _sweepExpiredRotatedLogs(
+    Directory logsDirectory, {
+    required DateTime cutoff,
+    required bool Function() isCurrent,
+  }) async {
+    if (await FileSystemEntity.type(logsDirectory.path, followLinks: false) !=
+        FileSystemEntityType.directory) {
+      return const StorageHygieneReport();
+    }
+    if (!isCurrent()) return const StorageHygieneReport();
+    final prev = File(p.join(logsDirectory.path, 'error_log.txt.prev'));
+    try {
+      if (await FileSystemEntity.type(prev.path, followLinks: false) !=
+          FileSystemEntityType.file) {
+        return const StorageHygieneReport();
+      }
+      final stat = await prev.stat();
+      if (stat.type == FileSystemEntityType.file &&
+          stat.modified.isBefore(cutoff) &&
+          isCurrent()) {
+        await prev.delete();
+        return StorageHygieneReport(
+          removedFiles: 1,
+          reclaimedBytes: stat.size,
+        );
+      }
+    } catch (_) {}
+    return const StorageHygieneReport();
   }
 
   Future<StorageHygieneReport> _sweepAbandonedMirrorTempDirs(
@@ -191,7 +239,9 @@ class StorageHygieneService {
         }
         if (entity is Directory &&
             (name.startsWith('dontforget-inspect-') ||
-                name.startsWith('dontforget-reference-read-'))) {
+                name.startsWith('dontforget-reference-read-') ||
+                name.startsWith('dontforget-share-') ||
+                name.startsWith('dontforget-export-'))) {
           final res = await _removeExpiredTempTree(
             entity,
             cutoff: tempCutoff,

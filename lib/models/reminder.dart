@@ -447,6 +447,7 @@ class Reminder {
     Object? recurrenceAnchorTime = _unchanged,
   }) {
     final detailsUnchanged = identical(detailsJson, _unchanged);
+    final subTasksUnchanged = identical(subTasks, _unchanged);
     final copied = Reminder(
       id: id,
       recordId: identical(recordId, _unchanged)
@@ -539,6 +540,9 @@ class Reminder {
     );
     if (detailsUnchanged && _cachedDetails != null) {
       copied._cachedDetails = _cachedDetails;
+    }
+    if (subTasksUnchanged && _subTasksView != null) {
+      copied._subTasksView = _subTasksView;
     }
     return copied;
   }

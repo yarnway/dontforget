@@ -155,7 +155,8 @@ class ReminderAcceptanceFixtureTest(unittest.TestCase):
 
     def test_frozen_current_schema_matches_candidate_creation_sql(self):
         source = (ROOT / 'lib/data/database_helper.dart').read_text(encoding='utf-8')
-        creation = re.findall(r"await db.execute\('''\n(CREATE TABLE .*?)\n'''\)", source, re.S)
+        schema_source = (ROOT / 'lib/data/database_schema.dart').read_text(encoding='utf-8')
+        creation = re.findall(r"await db.execute\('''\n(CREATE TABLE .*?)\n'''\)", schema_source, re.S)
         version = re.search(r'static const schemaVersion = (\d+);', source)
         self.assertIsNotNone(version)
         schema = (ROOT / f'test/fixtures/schema_v{version.group(1)}.sql').read_text(encoding='utf-8')

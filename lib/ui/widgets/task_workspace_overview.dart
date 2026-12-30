@@ -3,21 +3,20 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/shortcuts_strings.dart';
 import '../../models/reminder.dart';
 import '../../providers/global_capture_provider.dart';
 import '../../providers/providers.dart';
 import '../../providers/workspace_drafts_provider.dart';
-import '../../services/quick_reminder_parser.dart';
 import '../../services/shared_minute_clock.dart';
 import '../../services/task_workspace_projection.dart';
-import '../formatters/local_date_time.dart';
 import '../theme/app_theme.dart';
 import 'completed_tasks_toolbar.dart';
 import 'inline_feedback.dart';
 import 'task_board.dart';
 import 'task_card.dart';
 import 'task_filter_bar.dart';
+import 'task_workspace_bulk_postpone.dart';
+import 'task_workspace_empty_state.dart';
 import 'workspace_frame.dart';
 
 /// Daily work and the existing priority board share the same persisted tasks.
@@ -221,172 +220,17 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
 
   bool _bulkPostponing = false;
 
-  static bool _isEligibleOverdueTask(Reminder row, DateTime now) =>
-      !row.isCompleted &&
-      !row.details.paused &&
-      row.triggerTime != null &&
-      row.triggerTime!.isBefore(now) &&
-      row.details.kind != 'medication' &&
-      !(row.details.kind == 'departure' && row.details.planId != null);
-
-  List<Reminder> _eligibleOverdueInList(
-    Iterable<Reminder> items,
-    DateTime now,
-  ) => [
-    for (final row in items)
-      if (_isEligibleOverdueTask(row, now)) row,
-  ];
-
-  List<Reminder> _eligibleOverdueInSection(
-    List<Object> rows,
-    String sectionKey,
-    DateTime now,
-  ) {
-    final result = <Reminder>[];
-    var inSection = false;
-    for (final row in rows) {
-      if (row is ({String key, int count})) {
-        if (row.key == sectionKey) {
-          inSection = true;
-          continue;
-        }
-        if (inSection) break;
-      } else if (inSection && row is Reminder) {
-        if (_isEligibleOverdueTask(row, now)) result.add(row);
-      }
-    }
-    return result;
-  }
-
-  Future<DateTime?> _pickCustomBulkPostponeTime() async {
-    final now = DateTime.now();
-    final initial = QuickReminderParser.tomorrowMorning(now);
-    final pickedDate = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: DateTime(now.year + 5, 12, 31),
-    );
-    if (!mounted || pickedDate == null) return null;
-    final pickedTime = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(initial),
-    );
-    if (!mounted || pickedTime == null) return null;
-    return DateTime(
-      pickedDate.year,
-      pickedDate.month,
-      pickedDate.day,
-      pickedTime.hour,
-      pickedTime.minute,
-    );
-  }
-
   Future<void> _bulkPostponeOverdue(List<Reminder> overdueTasks) async {
     if (_bulkPostponing || overdueTasks.length < 2) return;
     final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
-    final previewNow = DateTime.now();
-    final options = <(String key, String labelKey, IconData icon, DateTime? at)>[
-      (
-        'in30m',
-        'quickIn30m',
-        Icons.timelapse_rounded,
-        previewNow.add(const Duration(minutes: 30)),
-      ),
-      (
-        'in1h',
-        'quickIn1h',
-        Icons.hourglass_bottom_rounded,
-        previewNow.add(const Duration(hours: 1)),
-      ),
-      (
-        'evening',
-        'quickEvening',
-        Icons.nightlight_outlined,
-        QuickReminderParser.tonight(previewNow),
-      ),
-      (
-        'morning',
-        'quickMorning',
-        Icons.wb_sunny_outlined,
-        QuickReminderParser.tomorrowMorning(previewNow),
-      ),
-      (
-        'nextMonday',
-        'quickNextMonday',
-        Icons.date_range_outlined,
-        QuickReminderParser.nextMondayMorning(previewNow),
-      ),
-      (
-        'custom',
-        'quickChoose',
-        Icons.edit_calendar_outlined,
-        null,
-      ),
-    ];
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        key: const ValueKey('overdue-bulk-postpone-dialog'),
-        title: Text(l10n.get('bulkPostpone')),
-        children: [
-          for (final opt in options)
-            SimpleDialogOption(
-              key: ValueKey('bulk-postpone-${opt.$1}'),
-              onPressed: () => Navigator.pop(dialogContext, opt.$1),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Icon(opt.$3, size: 18, color: colors.primary),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 2,
-                        children: [
-                          Text(l10n.get(opt.$2)),
-                          if (opt.$4 != null)
-                            Text(
-                              formatLocalDateTime(opt.$4!),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colors.onSurfaceVariant,
-                                fontFeatures: AppTheme.tabularFigures,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+    final choice = await WorkspaceBulkPostpone.showPresetDialog(context);
     if (!mounted || choice == null) return;
-    DateTime? target;
+    final DateTime? target;
     if (choice == 'custom') {
-      target = await _pickCustomBulkPostponeTime();
+      target = await WorkspaceBulkPostpone.pickCustomTime(context);
       if (!mounted || target == null) return;
     } else {
-      final now = DateTime.now();
-      target = switch (choice) {
-        'in30m' => now.add(const Duration(minutes: 30)),
-        'in1h' => now.add(const Duration(hours: 1)),
-        'evening' => QuickReminderParser.tonight(now),
-        'morning' => QuickReminderParser.tomorrowMorning(now),
-        'nextMonday' => QuickReminderParser.nextMondayMorning(now),
-        _ => null,
-      };
+      target = WorkspaceBulkPostpone.resolvePreset(choice, DateTime.now());
     }
     final commitNow = DateTime.now();
     if (target == null || !target.isAfter(commitNow)) {
@@ -579,242 +423,34 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                       child: ConstrainedBox(
                         constraints: frameConstraints,
                         child: showEmptyState
-                                ? Center(
-                                    child: SingleChildScrollView(
-                                      padding: const EdgeInsets.all(24),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.all(6),
-                                            decoration: BoxDecoration(
-                                              color: colors.primaryContainer
-                                                  .withValues(alpha: 0.24),
-                                              borderRadius:
-                                                  BorderRadius.circular(24),
-                                              border: Border.all(
-                                                color: colors.primary
-                                                    .withValues(alpha: 0.08),
-                                              ),
-                                            ),
-                                            child: Container(
-                                              width: 58,
-                                              height: 58,
-                                              decoration: BoxDecoration(
-                                                color: colors.primaryContainer
-                                                    .withValues(alpha: 0.64),
-                                                borderRadius:
-                                                    BorderRadius.circular(18),
-                                                border: Border.all(
-                                                  color: colors.primary
-                                                      .withValues(alpha: 0.16),
-                                                ),
-                                              ),
-                                              child: Icon(
-                                                view == 'today'
-                                                    ? Icons.wb_sunny_outlined
-                                                    : view == 'missed'
-                                                    ? Icons
-                                                          .notifications_none_rounded
-                                                    : view == 'completed'
-                                                    ? Icons.task_alt_rounded
-                                                    : view == 'all'
-                                                    ? Icons.checklist_rounded
-                                                    : Icons
-                                                          .event_available_outlined,
-                                                size: 28,
-                                                color:
-                                                    colors.onPrimaryContainer,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 16),
-                                          Text(
-                                            loc.get(
-                                              view == 'today'
-                                                  ? 'emptyTodayTitle'
-                                                  : view == 'missed'
-                                                  ? 'emptyMissedTitle'
-                                                  : view == 'completed'
-                                                  ? 'emptyCompletedTitle'
-                                                  : view == 'all'
-                                                  ? 'emptyAllTitle'
-                                                  : 'emptyFutureTitle',
-                                            ),
-                                            textAlign: TextAlign.center,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleMedium
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.w700,
-                                                  letterSpacing: 0.1,
-                                                ),
-                                          ),
-                                          const SizedBox(height: 6),
-                                          ConstrainedBox(
-                                            constraints: const BoxConstraints(
-                                              maxWidth: 320,
-                                            ),
-                                            child: Text(
-                                              loc.get(
-                                                view == 'today'
-                                                    ? 'todayEmpty'
-                                                    : view == 'missed'
-                                                    ? 'emptyMissed'
-                                                    : view == 'completed'
-                                                    ? 'completedEmpty'
-                                                    : view == 'all'
-                                                    ? 'allTasksEmpty'
-                                                    : 'futureEmpty',
-                                              ),
-                                              textAlign: TextAlign.center,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodyMedium
-                                                  ?.copyWith(
-                                                    color:
-                                                        colors.onSurfaceVariant,
-                                                    height: 1.5,
-                                                  ),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 16),
-                                          Wrap(
-                                            spacing: 8,
-                                            runSpacing: 8,
-                                            alignment: WrapAlignment.center,
-                                            children: [
-                                              FilledButton.tonalIcon(
-                                                key: const ValueKey(
-                                                  'workspace-empty-add',
-                                                ),
-                                                onPressed: () => ref
-                                                    .read(
-                                                      captureInputCommandProvider,
-                                                    )
-                                                    .focus
-                                                    ?.call(),
-                                                icon: const Icon(
-                                                  Icons.add_rounded,
-                                                  size: 18,
-                                                ),
-                                                label: Text(
-                                                  loc.get('addFirstTask'),
-                                                ),
-                                              ),
-                                              if (view != 'all' && hasAnyTasks)
-                                                TextButton(
-                                                  onPressed: () =>
-                                                      _select('all'),
-                                                  child: Text(
-                                                    loc.get('viewAll'),
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                          if (!shortViewport &&
-                                              (view == 'today' ||
-                                                  view == 'future' ||
-                                                  view == 'all')) ...[
-                                            const SizedBox(height: 18),
-                                            Text(
-                                              shortcutsText(
-                                                loc.locale.languageCode,
-                                                'starterHint',
-                                              ),
-                                              textAlign: TextAlign.center,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .labelSmall
-                                                  ?.copyWith(
-                                                    color: colors
-                                                        .onSurfaceVariant,
-                                                  ),
-                                            ),
-                                            const SizedBox(height: 8),
-                                            Wrap(
-                                              spacing: 8,
-                                              runSpacing: 8,
-                                              alignment: WrapAlignment.center,
-                                              children: [
-                                                for (final entry in [
-                                                  (
-                                                    id: 'workspace-starter-time',
-                                                    icon: Icons.schedule_rounded,
-                                                    labelKey:
-                                                        'starterTimeLabel',
-                                                    snippetKey:
-                                                        'starterTimeSnippet',
-                                                  ),
-                                                  (
-                                                    id: 'workspace-starter-project',
-                                                    icon: Icons.tag_rounded,
-                                                    labelKey:
-                                                        'starterProjectLabel',
-                                                    snippetKey:
-                                                        'starterProjectSnippet',
-                                                  ),
-                                                  (
-                                                    id: 'workspace-starter-priority',
-                                                    icon: Icons
-                                                        .priority_high_rounded,
-                                                    labelKey:
-                                                        'starterPriorityLabel',
-                                                    snippetKey:
-                                                        'starterPrioritySnippet',
-                                                  ),
-                                                ])
-                                                  ActionChip(
-                                                    key: ValueKey(entry.id),
-                                                    visualDensity:
-                                                        VisualDensity.compact,
-                                                    avatar: Icon(
-                                                      entry.icon,
-                                                      size: 15,
-                                                      color: colors.primary,
-                                                    ),
-                                                    label: Text(
-                                                      shortcutsText(
-                                                        loc.locale.languageCode,
-                                                        entry.labelKey,
-                                                      ),
-                                                    ),
-                                                    onPressed: () {
-                                                      final snippet =
-                                                          shortcutsText(
-                                                            loc
-                                                                .locale
-                                                                .languageCode,
-                                                            entry.snippetKey,
-                                                          );
-                                                      final cmd = ref.read(
-                                                        captureInputCommandProvider,
-                                                      );
-                                                      if (cmd.insertSnippet !=
-                                                          null) {
-                                                        cmd.insertSnippet!(
-                                                          snippet,
-                                                        );
-                                                      } else {
-                                                        cmd.focus?.call();
-                                                      }
-                                                    },
-                                                  ),
-                                              ],
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ),
-                                  )
-                                : CustomScrollView(
+                            ? TaskWorkspaceEmptyState(
+                                view: view,
+                                hasAnyTasks: hasAnyTasks,
+                                shortViewport: shortViewport,
+                                onFocusCapture: () => ref
+                                    .read(captureInputCommandProvider)
+                                    .focus
+                                    ?.call(),
+                                onInsertSnippet: (snippet) {
+                                  final cmd = ref.read(
+                                    captureInputCommandProvider,
+                                  );
+                                  if (cmd.insertSnippet != null) {
+                                    cmd.insertSnippet!(snippet);
+                                  } else {
+                                    cmd.focus?.call();
+                                  }
+                                },
+                                onSelectAll: () => _select('all'),
+                              )
+                            : CustomScrollView(
                                 key: PageStorageKey<String>('workspace-$view'),
                                 slivers: [
                                   if (view == 'today' &&
                                       !shortViewport &&
                                       _cachedTodayCompletedCount > 0)
                                     SliverToBoxAdapter(
-                                      child: _TodayProgressStrip(
+                                      child: TodayProgressStrip(
                                         completedToday:
                                             _cachedTodayCompletedCount,
                                         totalToday:
@@ -826,7 +462,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                     ),
                                   if (view == 'missed' &&
                                       !_bulkPostponing &&
-                                      _eligibleOverdueInList(
+                                      WorkspaceBulkPostpone.eligibleInList(
                                             missedTasks,
                                             now,
                                           ).length >=
@@ -889,7 +525,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                               ),
                                               onPressed: () =>
                                                   _bulkPostponeOverdue(
-                                                    _eligibleOverdueInList(
+                                                    WorkspaceBulkPostpone.eligibleInList(
                                                       missedTasks,
                                                       now,
                                                     ),
@@ -1062,7 +698,7 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                             final eligibleOverdue =
                                                 supportsBulkPostpone &&
                                                     !_bulkPostponing
-                                                ? _eligibleOverdueInSection(
+                                                ? WorkspaceBulkPostpone.eligibleInSection(
                                                     rows,
                                                     row.key,
                                                     now,
@@ -1572,102 +1208,6 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
           ],
         );
       },
-    );
-  }
-}
-
-class _TodayProgressStrip extends StatelessWidget {
-  const _TodayProgressStrip({
-    required this.completedToday,
-    required this.totalToday,
-    required this.onTapCompleted,
-  });
-
-  final int completedToday;
-  final int totalToday;
-  final VoidCallback onTapCompleted;
-
-  @override
-  Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
-    final progress = totalToday <= 0
-        ? 0.0
-        : (completedToday / totalToday).clamp(0.0, 1.0);
-    final percent = (progress * 100).round();
-    final label = loc
-        .get('todayProgressLabel')
-        .replaceAll('{done}', '$completedToday')
-        .replaceAll('{total}', '$totalToday');
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
-      child: Material(
-        color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          key: const ValueKey('today-progress-strip'),
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTapCompleted,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: colors.outlineVariant.withValues(alpha: 0.42),
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.task_alt_rounded,
-                      size: 16,
-                      color: colors.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        label,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colors.onSurface,
-                              fontFeatures: AppTheme.tabularFigures,
-                            ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '$percent%',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colors.primary,
-                        fontFeatures: AppTheme.tabularFigures,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 3.5,
-                    backgroundColor: colors.surfaceContainerHighest,
-                    color: colors.primary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

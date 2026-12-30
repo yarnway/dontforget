@@ -110,3 +110,16 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Flutter's copyFlutterAssets* task copies pubspec assets into the merged
+// Android assets directory after ignoreAssetsPattern filtering; explicitly
+// strip Windows-only tray ICO and Web-only record_web assets before APK/AAB
+// packaging so they never bloat Android builds.
+tasks.matching { it.name.startsWith("copyFlutterAssets") }.configureEach {
+    doLast {
+        outputs.files.files.forEach { outDir ->
+            file("${outDir}/flutter_assets/assets/app_icon.ico").delete()
+            delete(file("${outDir}/flutter_assets/packages/record_web"))
+        }
+    }
+}

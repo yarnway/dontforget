@@ -4,6 +4,24 @@
 
 ---
 
+## v1.8.37（build130，架构层解耦重构、空闲内存／热路径性能优化与全链路存储瘦身）- 2026-12-30
+
+- **架构层模块化拆分（`database_schema.dart`、`database_storage_maintenance.dart`、`task_workspace_empty_state.dart`、`task_workspace_bulk_postpone.dart`、`storage_maintenance_coordinator.dart`）**：
+  - 将 `DatabaseHelper` 拆离 DDL／v4–v17 迁移（`database_schema.dart`）与存储诊断／紧缩／内存回收／镜像备份（`database_storage_maintenance.dart`），主文件缩减 ~620 行；
+  - 从 `TaskWorkspaceOverview` 拆离 `TaskWorkspaceEmptyState`、`TodayProgressStrip` 与 `WorkspaceBulkPostpone`，消除 3 项冗余依赖与深层嵌套；
+  - 新增 `StorageMaintenanceCoordinator` 统一收口启动清理、自动碎片紧缩、全局图片缓存预算（80 张 / 36 MiB）及后台／托盘／内存压力收缩，解耦 `MyApp`。
+- **性能与空闲内存优化（`database_storage_maintenance.dart`、`database_helper.dart`、`reminder.dart`、`app.dart`）**：
+  - 新增 `DatabaseHelper.releaseIdleMemory()`（会话级 `PRAGMA shrink_memory`），在应用切后台、隐藏托盘及 `didHaveMemoryPressure()` 时连同 `imageCache` 一并安全收缩（带 30 秒防抖，内存压力立即执行）；
+  - `Reminder.copyWith()` 在 `subTasks` 未变化时沿用已解析的 `_subTasksView` 缓存，消除状态切换时的重复 JSON 解码；
+  - `DatabaseHelper._close()` 在本会话已完成同 `_writeSequence` 镜像备份时跳过冗余双写，减少关闭延迟与磁盘磨损。
+- **存储空间与安装包体积优化（`storage_hygiene_service.dart`、`storage_maintenance_coordinator.dart`、`android/app/build.gradle.kts`）**：
+  - 启动期维护自动在 SQLite 可回收空间 `>= 128 KiB` 时安全 `VACUUM` 紧缩（严守 `schema 17` 与 `DELETE` 日志模式）；
+  - `StorageHygieneService` 新增回收超过 14 天的轮转崩溃日志 `error_log.txt.prev`（保留活跃 `error_log.txt`）及过期 `dontforget-share-*`／`dontforget-export-*` 暂存目录；
+  - Android Gradle 新增 `copyFlutterAssets*` 后处理钩子，于打包前彻底剔除 Windows 专用 `app_icon.ico` 与 Web 专用 `record_web` 资产。
+- **稳定性合并修复（`2e0ae7d`）**：随本版一并交付独立逾期事项顺延的事务级撤销凭据（绑定 `DataGeneration` 与修订校验），避免原通用编辑校验阻止恢复逾期提醒。
+
+---
+
 ## v1.8.36（build129，四版本演进 4/4：全方面综合迭代升级）- 2026-12-30
 
 - **高级结构化检索算子扩展与全角冒号兼容（`task_search_index.dart`、`keyboard_shortcuts_dialog.dart`）**：新增 `is:overdue`、`is:done`、`is:todo` 离线检索算子，并对全部 `is:`/`has:`/`no:` 算子支持中文／日文全角冒号（`：`）自动归一化；同步更新 `?` 快捷键与语法速查表。
