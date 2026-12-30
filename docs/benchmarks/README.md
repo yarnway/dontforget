@@ -1,0 +1,3 @@
+# Public benchmark and acceptance receipts
+
+Keep the version/build, exact source or run reference, artifact and signer digests, counts, timing, verification results and limitations. Before committing a real-device receipt or the accompanying phase log, redact physical device serials, workstation account names, full backup/comparison paths, and unnecessary process/window identifiers. Use the device model, ABI and a stable role label instead. Preserve the pass/fail and equivalence checks; local evidence files remain local. A redacted identifier is not a missing test result. This guidance applies to new receipts and does not require repeating prior acceptance tests.

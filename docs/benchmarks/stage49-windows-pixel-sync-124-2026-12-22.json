@@ -12,7 +12,7 @@
     },
     "server_peer": {
       "device": "Pixel 8 Pro",
-      "serial": "43201FDJG000M7",
+      "serial": "REDACTED_DEVICE_SERIAL",
       "platform": "Android",
       "version": "1.8.31 (124)",
       "lan_endpoint": "192.168.50.159:42888",

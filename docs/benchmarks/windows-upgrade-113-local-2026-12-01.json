@@ -42,7 +42,7 @@
   },
   "running_at_install_pid": 35656,
   "force_close_allowed": false,
-  "pre_upgrade_backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-upgrade-113b-backup-20261201-194818",
+  "pre_upgrade_backup_dir": "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-upgrade-113b-backup-20261201-194818",
   "before_install": {
     "all_business_fields_equal": true,
     "dpapi_credential_readback_equal": true,

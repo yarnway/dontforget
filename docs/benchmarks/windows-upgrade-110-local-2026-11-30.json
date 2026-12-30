@@ -11,7 +11,7 @@
   "portable_file": "DontForget_Windows_Portable_v1.8.25.zip",
   "portable_bytes": 15901730,
   "portable_sha256": "5438e831dc1d8fb2a1f9e0e81080d7afb73b0149624c7e3a0dced85d128777d8",
-  "backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-backup-b110-uizoom-20261130-175732",
+  "backup_dir": "%USERPROFILE%\\AppData\\Local\\DontForgetRecovery\\upgrade-backup-b110-uizoom-20261130-175732",
   "running_at_install_pid": 32964,
   "force_close_allowed": false,
   "graceful_release_logged": true,

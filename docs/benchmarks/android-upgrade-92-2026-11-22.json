@@ -1,7 +1,7 @@
 {
   "timestamp_utc": "2026-11-21T20:27:19.035269+00:00",
   "package": "com.yarnway.dontforget",
-  "release_apk_path": "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-release-v1.8.21\\DontForget_Android_arm64_v1.8.21.apk",
+  "release_apk_path": "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-release-v1.8.21\\DontForget_Android_arm64_v1.8.21.apk",
   "release_apk_sha256": "8da7e521c226456e4f465018f559cb8f8d91e2cfa4abe25dd5f69f4bb1b7a5dd",
   "release_apk_bytes": 10664355,
   "release_apk_cert_sha256": "3db49656984fb848a73b1e8d056846b97e2a7caf47c9a9ae74f475cdbb79e9f1",
@@ -42,7 +42,7 @@
     }
   ],
   "pre_upgrade_backup": {
-    "local_path": "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-pixel-formal-backups\\pre92-dontforget-2026-11-22-042712411.dfbackup",
+    "local_path": "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-pixel-formal-backups\\pre92-dontforget-2026-11-22-042712411.dfbackup",
     "bytes": 85461,
     "sha256": "47d3efc62f6a7eeeab96fd7a05236f7b15fa44ce0e705f95eead13a9ea446638",
     "format": "dontforget.file",
@@ -95,7 +95,7 @@
   "siblings_unchanged": true,
   "cold_reopen_pid": "28138",
   "post_upgrade_backup": {
-    "local_path": "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-pixel-formal-backups\\post92-dontforget-2026-11-22-042754480.dfbackup",
+    "local_path": "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-pixel-formal-backups\\post92-dontforget-2026-11-22-042754480.dfbackup",
     "bytes": 85765,
     "sha256": "90acb32c9220721fd365adb2749bbc98f4ed87eb7093c820c8781e56e86cd433",
     "format": "dontforget.file",

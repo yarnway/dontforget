@@ -429,7 +429,7 @@ Pixel8Pro已授权，读取Android17。ADB37.0.1默认5037在Windows保留范围
 
 隔离APP身份 `com.yarnway.dontforget.acceptance.p4720261102`、目录 `build/stage47/android-source` 的debug APK已构建、全新安装，空库首启与schema16正常。初始快照漏掉生成的插件注册文件，修正后仅重装QA包；未覆盖生产身份。冷／热详情、重复导航、冷／热完成及延后、失效payload与删除后URI均通过原生调用和SQL读回。5条合成事项已在产品内软删除、草稿清空，系统待发闹钟0／活动通知0，QA进程已停止，包保留。最终Flutter2142通过／20跳过（260秒）、Python134运行／6跳过、分析0；原件 `build/stage47/native/`、APK清单 `build/stage47/android-apk-manifest.json`，详见[本轮验收](Android_Deep_Link_Acceptance_2026-11-02.md)及[机器摘要](benchmarks/stage47-android-2026-11-02.json)。下一步优先Android实际输入法发送、通知权限／送达／真实按钮、前后台／终止、重开补排及真实录音；USB长期休眠稳定性尚待观察。
 
-用户另要求Codex流式重连上限改2。内置OpenAI provider在本机严格校验中拒绝覆盖；用户明确批准自定义方案后，已在用户级config切到 `openai-two-retries`，保留模型／OpenAI登录，设置 `stream_max_retries=2` 并通过严格校验。原配置备份 `C:\Users\Wayne\.codex\config.toml.backup-retries-20261102-153642`；当前会话即时重载未验证，未重启Codex。
+用户另要求Codex流式重连上限改2。内置OpenAI provider在本机严格校验中拒绝覆盖；用户明确批准自定义方案后，已在用户级config切到 `openai-two-retries`，保留模型／OpenAI登录，设置 `stream_max_retries=2` 并通过严格校验。原配置备份 `%USERPROFILE%\.codex\config.toml.backup-retries-20261102-153642`；当前会话即时重载未验证，未重启Codex。
 
 ## 阶段四十六：候选缺陷收口与后续任务重排（2026-11-02）
 

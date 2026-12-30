@@ -1,6 +1,6 @@
 {
   "timestamp_utc": "2026-11-22T11:15:46.626995+00:00",
-  "installed_exe": "C:\\Users\\Wayne\\AppData\\Local\\Programs\\DontForget\\dont_forget.exe",
+  "installed_exe": "%USERPROFILE%\\AppData\\Local\\Programs\\DontForget\\dont_forget.exe",
   "installed_pe_version": "1.8.22+93",
   "curly_quote_toast_prod_aumid_disabled": {
     "aumid": "DontForget",

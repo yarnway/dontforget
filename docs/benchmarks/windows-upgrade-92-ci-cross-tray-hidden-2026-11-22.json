@@ -25,7 +25,7 @@
   ],
   "window_visible_at_install": false,
   "graceful_upgrade_event_present_before_install": true,
-  "backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-upgrade-backups\\20261122-042404-pre-1.8.21-92-tray_hidden_sw_hide_running",
+  "backup_dir": "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-upgrade-backups\\20261122-042404-pre-1.8.21-92-tray_hidden_sw_hide_running",
   "backup_verified": true,
   "force_close_allowed": false,
   "installer_exit": 0,
@@ -39,7 +39,7 @@
   "aumid_registry": {
     "exists": true,
     "display_name": "DontForget",
-    "icon_uri": "C:\\Users\\Wayne\\AppData\\Local\\Programs\\DontForget\\data\\flutter_assets\\assets\\app_icon.png",
+    "icon_uri": "%USERPROFILE%\\AppData\\Local\\Programs\\DontForget\\data\\flutter_assets\\assets\\app_icon.png",
     "icon_file_exists": true,
     "valid": true
   },

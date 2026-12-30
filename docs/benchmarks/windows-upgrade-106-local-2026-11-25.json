@@ -65,7 +65,7 @@
     "exact_match": true
   },
   "data_and_credential_verification": {
-    "backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-backup-b106-20261125-213738",
+    "backup_dir": "%USERPROFILE%\\AppData\\Local\\DontForgetRecovery\\upgrade-backup-b106-20261125-213738",
     "sqlite_schema": 17,
     "integrity_check": "ok",
     "counts": {

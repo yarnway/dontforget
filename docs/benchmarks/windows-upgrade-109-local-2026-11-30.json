@@ -15,7 +15,7 @@
   "sqlite3_dll_sha256": "2bf39f2aadafdc59a90b260f582a8fccebc5b89eb94175fdbaa9148c1e1f084d",
   "app_icon_png_sha256": "4961e35fe2b79e609ed1e151812151b8bc9e7442a467e241cf89170aad0cdf34",
   "app_icon_ico_sha256": "4535a47f5085c76a2fd30cb68c0cb0535e15840a1c64fd6c3bc40d8fd8899a66",
-  "backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-backup-b109-uizoom-20261130-164251",
+  "backup_dir": "%USERPROFILE%\\AppData\\Local\\DontForgetRecovery\\upgrade-backup-b109-uizoom-20261130-164251",
   "backup_verified": true,
   "running_at_install_pid": 25944,
   "force_close_allowed": false,

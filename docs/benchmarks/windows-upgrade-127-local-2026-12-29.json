@@ -8,7 +8,7 @@
   "visible_before_install": true,
   "force_close_allowed": false,
   "pre_upgrade_backup_verified": true,
-  "backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-127-local-2026-12-29",
+  "backup_dir": "[local path omitted]",
   "installer_exit": 0,
   "installer_elapsed_ms": 2595,
   "graceful_release_logged": true,
@@ -23,8 +23,8 @@
     "HWND": 2295236,
     "Title": "DontForget"
   },
-  "post_install_compare_path": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-127-local-2026-12-29\\post_install_compare.json",
-  "post_reopen_compare_path": "C:\\Users\\Wayne\\AppData\\Local\\DontForgetRecovery\\upgrade-127-local-2026-12-29\\post_reopen_compare.json",
+  "post_install_compare_path": "[local path omitted]",
+  "post_reopen_compare_path": "[local path omitted]",
   "error_logs_present": {
     "local": false,
     "roaming": false

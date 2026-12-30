@@ -1,6 +1,6 @@
 {
   "timestamp_utc": "2026-12-29T06:12:29Z",
-  "device": "Pixel 8 Pro (husky, 43201FDJG000M7)",
+  "device": "Pixel 8 Pro (husky, REDACTED_DEVICE_SERIAL)",
   "android_version": "17 (API 37)",
   "abi": "arm64-v8a",
   "package_id": "com.yarnway.dontforget",

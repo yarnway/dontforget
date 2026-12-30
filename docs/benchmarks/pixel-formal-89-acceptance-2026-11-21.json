@@ -4,7 +4,7 @@
   "release_commit": "4855976b7b13edb26f279ba0c163f1a9095944ad",
   "version": "1.8.18+89",
   "device": {
-    "serial": "43201FDJG000M7",
+    "serial": "REDACTED_DEVICE_SERIAL",
     "model": "Pixel 8 Pro",
     "android_version": "16",
     "wifi_ip": "192.168.50.158",
@@ -15,7 +15,7 @@
     "installed_apk_sha256": "8dcb28de3921e1e21ba2ed88084cfc8479a9477249dcc97c535855a40b137183",
     "matches_public_release_arm64_v1_8_18": true,
     "pre_test_backup": {
-      "local_path": "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-pixel-formal-backups\\pre-formal-acc89-dontforget-2026-11-21-101638335.dfbackup",
+      "local_path": "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-pixel-formal-backups\\pre-formal-acc89-dontforget-2026-11-21-101638335.dfbackup",
       "bytes": 3525,
       "sha256": "ca64efa2588e1275fc2e7d2436c84887951d13a8896da575ba476d7818b5a7b4",
       "format": "dontforget.file",
@@ -109,7 +109,7 @@
       "cold_reopen_pid": "11578",
       "cold_reopen_no_synthetic_tasks_visible": true,
       "post_restore_backup": {
-        "local_path": "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-pixel-formal-backups\\post-formal-acc89-dontforget-2026-11-21-104758661.dfbackup",
+        "local_path": "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-pixel-formal-backups\\post-formal-acc89-dontforget-2026-11-21-104758661.dfbackup",
         "bytes": 3525,
         "sha256": "02f7bfd0ea6ac3a0e1449b26bfb4cb75a701791086dfc7e530167ac7b45b6160",
         "format": "dontforget.file",
@@ -137,8 +137,8 @@
       }
     },
     "windows_legacy_dir_readonly_and_copy_takeover": {
-      "live_target_dir": "C:\\Users\\Wayne\\AppData\\Roaming\\com.yarnway.dontforget\\DontForget\\databases",
-      "live_retained_source_resolved": "C:\\Users\\Wayne\\AppData\\Local\\DontForget\\databases",
+      "live_target_dir": "%USERPROFILE%\\AppData\\Roaming\\com.yarnway.dontforget\\DontForget\\databases",
+      "live_retained_source_resolved": "%USERPROFILE%\\AppData\\Local\\DontForget\\databases",
       "live_legacy_db_sha256_before": "56fdfedc6699f88fa8fd28c11ea40b04c85c011b53214ca49eae174bcd2c6e89",
       "live_legacy_db_sha256_after": "56fdfedc6699f88fa8fd28c11ea40b04c85c011b53214ca49eae174bcd2c6e89",
       "live_legacy_untouched": true,

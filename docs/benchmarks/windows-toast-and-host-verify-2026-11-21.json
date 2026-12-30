@@ -6,7 +6,7 @@
   "installed_app_running_pid": 28900,
   "installed_app_untouched": true,
   "protocol_and_shortcut_verification": {
-    "hkcu_protocol_command": "\"C:\\Users\\Wayne\\AppData\\Local\\Programs\\DontForget\\dont_forget.exe\" \"%1\"",
+    "hkcu_protocol_command": "\"%USERPROFILE%\\AppData\\Local\\Programs\\DontForget\\dont_forget.exe\" \"%1\"",
     "start_menu_shortcut_exists": true,
     "start_menu_shortcut_aumid": "DontForget",
     "desktop_shortcut_exists": true

@@ -1,7 +1,7 @@
 {
   "timestamp_utc": "2026-12-29T19:23:10Z",
   "device": {
-    "serial": "43201FDJG000M7",
+    "serial": "REDACTED_DEVICE_SERIAL",
     "model": "Pixel 8 Pro (husky)",
     "abi": "arm64-v8a"
   },

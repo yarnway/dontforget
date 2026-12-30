@@ -144,37 +144,37 @@
                                    },
     "verified_downloads":  {
                                "DontForget_Android_arm64_v1.8.19.apk":  {
-                                                                            "path":  "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\DontForget_Android_arm64_v1.8.19.apk",
+                                                                            "path":  "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\DontForget_Android_arm64_v1.8.19.apk",
                                                                             "bytes":  27222935,
                                                                             "sha256":  "69f2f6e55be5feb514266665eb9f1e9f13ce9f28110317e8c9f0827b515cf07e"
                                                                         },
                                "android-manifest.json":  {
-                                                             "path":  "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\android-manifest.json",
+                                                             "path":  "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\android-manifest.json",
                                                              "bytes":  1401,
                                                              "sha256":  "49a1abbe657a53027a14e15a51dbe5013e12485dd155a24710fb6434727cbb27"
                                                          },
                                "ios-manifest.json":  {
-                                                         "path":  "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\ios-manifest.json",
+                                                         "path":  "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\ios-manifest.json",
                                                          "bytes":  594,
                                                          "sha256":  "1deb5d80ffaddedb705438be3bc778129e9d292c4787ce5b941d94358ad9cac9"
                                                      },
                                "DontForget_Setup_v1.8.19.exe":  {
-                                                                    "path":  "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\DontForget_Setup_v1.8.19.exe",
+                                                                    "path":  "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\DontForget_Setup_v1.8.19.exe",
                                                                     "bytes":  15072678,
                                                                     "sha256":  "395d9efe841cfa7e712a9bab9267578f9739563c33b2b6a9f72d8fc97da6d2b6"
                                                                 },
                                "DontForget_Windows_Portable_v1.8.19.zip":  {
-                                                                               "path":  "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\DontForget_Windows_Portable_v1.8.19.zip",
+                                                                               "path":  "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\DontForget_Windows_Portable_v1.8.19.zip",
                                                                                "bytes":  18374031,
                                                                                "sha256":  "3ed518041babb00463de92656035e0d3294e3e75b005cd0ff48863ad7b38ecc5"
                                                                            },
                                "windows-manifest.json":  {
-                                                             "path":  "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\windows-manifest.json",
+                                                             "path":  "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\windows-manifest.json",
                                                              "bytes":  660,
                                                              "sha256":  "dbc7220755acb7e2b74e3bf4446e277e4673a9782ab0c91be08f0d6d6e073ee9"
                                                          },
                                "release-provenance.json":  {
-                                                               "path":  "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\release-provenance.json",
+                                                               "path":  "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-release-v1.8.19\\release-provenance.json",
                                                                "bytes":  4432,
                                                                "sha256":  "580d36c197d3aff203355bff305336223cddc6229122a5985aec321e4985ff20"
                                                            }

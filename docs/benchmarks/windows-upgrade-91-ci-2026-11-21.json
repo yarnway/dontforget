@@ -19,7 +19,7 @@
     19,
     90
   ],
-  "backup_dir": "C:\\Users\\Wayne\\AppData\\Local\\Temp\\dontforget-upgrade-backups\\20261121-172825-pre-1.8.20-91",
+  "backup_dir": "%USERPROFILE%\\AppData\\Local\\Temp\\dontforget-upgrade-backups\\20261121-172825-pre-1.8.20-91",
   "backup_verified": true,
   "force_close_allowed": false,
   "installer_exit": 5,
