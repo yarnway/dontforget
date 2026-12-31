@@ -15,7 +15,7 @@
   - `Reminder` 新增单时钟 `bitmaskAt(DateTime now)` 与 `isStagnant({now})`。
 - **存储空间占用优化（`storage_hygiene_service.dart`、`storage_maintenance_coordinator.dart`、`reminders_deletion.dart`）**：
   - `StorageHygieneService` 扩展回收过期 `dontforget-backup-inspection-*`、`dontforget-calendar-export-*`、`dontforget-template-export-*` 及中断遗留的 `notification-epoch/journal.json.<uuid>.tmp`，`StorageMaintenanceCoordinator` 补齐去重后的 `Directory.systemTemp` 启动巡检；
-  - `_deleteReminder()` 在删除重型事项产生 `>= 64 KiB` 空闲页时自动执行尽力而为的安全 `VACUUM` 紧缩（保持 `schema 17` 与 `DELETE` 模式）。
+  - `_deleteReminder()` 与 `clearCompletedReminders()` 在数据库 `<= 4 MiB` 且产生 `>= 64 KiB` 空闲页时自动执行尽力而为的安全 `VACUUM` 紧缩，大库保留空闲页复用于前台写入并在启动维护或手动整理时回收（保持 `schema 17` 与 `DELETE` 模式）。
 
 ---
 

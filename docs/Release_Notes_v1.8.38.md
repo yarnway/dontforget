@@ -15,7 +15,7 @@
 
 - **存储空间占用与磁盘卫生深度收口**
   - **跨临时根目录全链路泄漏封堵**：`StorageHygieneService` 新增清理过期的备份预检目录（`dontforget-backup-inspection-*`，单份最高可达 32 MiB）、日历／模板导出临时目录（`dontforget-calendar-export-*`、`dontforget-template-export-*`）以及异常中断遗留的通知原子临时文件（`notification-epoch/journal.json.<uuid>.tmp`）；`StorageMaintenanceCoordinator` 启动维护同步扫描去重后的 `Directory.systemTemp`，补齐移动端与 macOS 双临时目录差异。
-  - **删除重型事项后即时回收 SQLite 空闲页**：单条删除事项后若数据库可回收空闲页达到 `64 KiB` 以上，自动执行尽力而为的安全 `VACUUM` 紧缩（绝不影响已提交的删除结果，严守 `schema 17` 与 `DELETE` 模式）。
+  - **删除重型事项后即时回收 SQLite 空闲页**：对于 `4 MiB` 及以下的常规数据库，单条删除或批量清理后若可回收空闲页达到 `64 KiB` 以上，自动执行尽力而为的安全 `VACUUM` 紧缩（大于 `4 MiB` 的大型库保留空闲页复用于后续写入并在启动维护或手动整理时回收，避免阻塞前台交互；全程严守 `schema 17` 与 `DELETE` 模式）。
 
 ## 平台与签名说明
 
