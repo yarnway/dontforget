@@ -214,6 +214,89 @@ void main() {
     },
   );
 
+  for (final batch in [false, true]) {
+    test(
+      'large database keeps reusable free pages after ${batch ? 'batch clear' : 'single delete'}',
+      () async {
+        final dir = await Directory.systemTemp.createTemp(
+          'v1838_large_delete_',
+        );
+        addTearDown(() => dir.delete(recursive: true));
+        final helper = DatabaseHelper.forTesting(dir.path, databaseFactoryFfi);
+        addTearDown(() => helper.close());
+        final gen = helper.captureGeneration();
+        final payload = List.filled(128 * 1024, 'x').join();
+        await helper.writeTransaction(gen, (txn) async {
+          for (var i = 0; i < 64; i++) {
+            await txn.insert(
+              'Reminders',
+              Reminder(
+                id: 'live-$i',
+                taskTitle: 'Live $i',
+                taskSummary: payload,
+                quadrantLevel: 2,
+              ).toJson(),
+            );
+          }
+          await txn.insert(
+            'Reminders',
+            Reminder(
+              id: 'deleted',
+              taskTitle: 'Delete this',
+              taskSummary: payload,
+              quadrantLevel: 2,
+              isCompleted: batch,
+            ).toJson(),
+          );
+        });
+        final notifier = RemindersNotifier(
+          helper,
+          notifications: NotificationService.forTesting(
+            FlutterLocalNotificationsPlugin(),
+            usesNativeNotifications: false,
+            database: helper,
+          ),
+          runLoadEffects: false,
+        );
+        addTearDown(notifier.dispose);
+        await notifier.ready;
+        final before = await helper.inspectStorageStats(gen);
+        expect(before.databaseBytes, greaterThan(8 * 1024 * 1024));
+        if (batch) {
+          expect((await notifier.clearCompletedReminders()).changed, 1);
+        } else {
+          expect(
+            (await notifier.deleteReminder('deleted')).disposition,
+            ReminderActionDisposition.applied,
+          );
+        }
+        final after = await helper.inspectStorageStats(gen);
+        expect(after.reclaimableBytes, greaterThanOrEqualTo(64 * 1024));
+        expect(after.databaseBytes, before.databaseBytes);
+        await notifier.addReminder(
+          Reminder(id: 'next', taskTitle: 'Next edit', quadrantLevel: 2),
+        );
+        final compacted = await helper.compactDatabase(gen);
+        expect(compacted.compacted, isTrue);
+        expect(compacted.after.freelistCount, 0);
+        final db = await helper.database;
+        expect(
+          await db.query('Reminders', where: 'id = ?', whereArgs: ['deleted']),
+          isEmpty,
+        );
+        expect((await db.query('Reminders')).length, 65);
+        expect(
+          (await db.rawQuery('PRAGMA integrity_check')).single.values.single,
+          'ok',
+        );
+        expect(
+          (await db.rawQuery('PRAGMA user_version')).single.values.single,
+          17,
+        );
+      },
+    );
+  }
+
   test(
     'Reminder.bitmaskAt evaluates overdue and stagnation against a single reference clock',
     () {

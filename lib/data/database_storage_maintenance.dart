@@ -83,11 +83,14 @@ extension _DatabaseStorageMaintenance on DatabaseHelper {
   Future<DatabaseCompactionResult> _compactDatabaseImpl(
     DataGeneration generation, {
     int minReclaimableBytes = 0,
+    int? maxDatabaseBytes,
   }) => runOperation(generation, () async {
     final db = await _openDatabase();
     final before = await _readStorageStats(db);
     if (before.freelistCount <= 0 ||
-        before.reclaimableBytes < minReclaimableBytes) {
+        before.reclaimableBytes < minReclaimableBytes ||
+        (maxDatabaseBytes != null &&
+            before.pageCount * before.pageSize > maxDatabaseBytes)) {
       return DatabaseCompactionResult(
         before: before,
         after: before,

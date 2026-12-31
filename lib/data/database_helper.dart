@@ -466,12 +466,16 @@ class DatabaseHelper {
   /// frozen schema version 17, rollback journal mode, and table layout.
   ///
   /// Never invokes `PRAGMA optimize` or creates auxiliary statistics tables.
+  /// A caller on an interactive path can cap the size of the whole database
+  /// to rewrite. Larger databases keep free pages for reuse or maintenance.
   Future<DatabaseCompactionResult> compactDatabase(
     DataGeneration generation, {
     int minReclaimableBytes = 0,
+    int? maxDatabaseBytes,
   }) => _compactDatabaseImpl(
     generation,
     minReclaimableBytes: minReclaimableBytes,
+    maxDatabaseBytes: maxDatabaseBytes,
   );
 
   /// Releases unused SQLite in-RAM page cache back to the OS when the app is

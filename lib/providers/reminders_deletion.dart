@@ -3,6 +3,11 @@ part of 'providers.dart';
 /// Trash/restore lifecycle, single deletion, completed batch clearing, and
 /// best-effort post-deletion SQLite freelist compaction for [RemindersNotifier].
 mixin _RemindersDeletion on _RemindersNotifierBase, _RemindersNotificationSync {
+  // VACUUM rewrites the entire database inside the interactive action queue.
+  // Keep eager compaction for small stores; larger stores reuse the freelist
+  // until startup maintenance or explicit storage cleanup.
+  static const _interactiveCompactionMaxDatabaseBytes = 4 * 1024 * 1024;
+
   Future<ReminderActionResult> trashTask(
     Reminder expected,
     DataGeneration generation,
@@ -74,6 +79,7 @@ mixin _RemindersDeletion on _RemindersNotifierBase, _RemindersNotificationSync {
         await _dbHelper.compactDatabase(
           generation,
           minReclaimableBytes: 64 * 1024,
+          maxDatabaseBytes: _interactiveCompactionMaxDatabaseBytes,
         );
       } catch (_) {
         // Compaction is best-effort and must not fail a committed deletion.
@@ -141,6 +147,7 @@ mixin _RemindersDeletion on _RemindersNotifierBase, _RemindersNotificationSync {
           await _dbHelper.compactDatabase(
             generation,
             minReclaimableBytes: 64 * 1024,
+            maxDatabaseBytes: _interactiveCompactionMaxDatabaseBytes,
           );
         } catch (_) {
           // Compaction is best-effort and must not fail a committed clear.
