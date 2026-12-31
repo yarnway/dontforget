@@ -35,6 +35,8 @@ class _CapturePreviewDialogState extends ConsumerState<CapturePreviewDialog> {
       _database.isCurrent(_generation!);
 
   String? _error;
+  int? _batchLeadMinutes;
+  String? _batchLeadNotice;
   @override
   void initState() {
     super.initState();
@@ -199,6 +201,49 @@ class _CapturePreviewDialogState extends ConsumerState<CapturePreviewDialog> {
     }
   }
 
+  void _applyBatchLead(int leadMinutes) {
+    final now = DateTime.now();
+    var updatedCount = 0;
+    for (var i = 0; i < _items.length; i++) {
+      if (!_selected[i]) continue;
+      final item = _items[i];
+      final event = item.eventTime;
+      if (event == null || !ScheduledTaskReminder.canSetLead(item)) continue;
+      final DateTime? nextTrigger;
+      if (leadMinutes <= 0) {
+        nextTrigger = event.isAfter(now) ? event : null;
+      } else {
+        final exact = event.subtract(Duration(minutes: leadMinutes));
+        nextTrigger = exact.isAfter(now)
+            ? exact
+            : ScheduledTaskReminder.timeFor(event, now, lead: leadMinutes);
+      }
+      if (nextTrigger == null || !nextTrigger.isAfter(now)) continue;
+      final details = item.details;
+      final storedLead = ScheduledTaskReminder.leadMinutes.contains(leadMinutes)
+          ? leadMinutes
+          : null;
+      final marked = ScheduledTaskReminder.withLead(details, storedLead);
+      _items[i] = item.copyWith(
+        triggerTime: nextTrigger,
+        timeOrigin: ReminderTimeOrigin.manual,
+        detailsJson: identical(marked, details)
+            ? item.detailsJson
+            : marked.encode(),
+      );
+      updatedCount++;
+    }
+    setState(() {
+      _batchLeadMinutes = leadMinutes;
+      _error = null;
+      _batchLeadNotice = updatedCount > 0
+          ? AppLocalizations.of(context)
+                .get('captureBatchLeadApplied')
+                .replaceAll('{count}', '$updatedCount')
+          : null;
+    });
+  }
+
   String _formatRecurrenceLabel(Reminder item, AppLocalizations loc) {
     if (item.recurrenceDescription != null &&
         item.recurrenceDescription!.trim().isNotEmpty) {
@@ -321,6 +366,62 @@ class _CapturePreviewDialogState extends ConsumerState<CapturePreviewDialog> {
                           ),
                         ],
                       ),
+                      if (_items.length > 1 &&
+                          _items.any(
+                            (item) =>
+                                item.eventTime != null &&
+                                ScheduledTaskReminder.canSetLead(item),
+                          ))
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                loc.get('captureBatchLeadLabel'),
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(color: colors.onSurfaceVariant),
+                              ),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  for (final lead in const [0, 5, 15, 30])
+                                    ChoiceChip(
+                                      key: ValueKey('capture-batch-lead-$lead'),
+                                      visualDensity: VisualDensity.compact,
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      selected: _batchLeadMinutes == lead,
+                                      label: Text(
+                                        lead == 0
+                                            ? loc.get('captureLeadAtTime')
+                                            : loc
+                                                  .get('captureLeadMinutes')
+                                                  .replaceAll('{min}', '$lead'),
+                                      ),
+                                      onSelected: _saving || selectedCount == 0
+                                          ? null
+                                          : (_) => _applyBatchLead(lead),
+                                    ),
+                                ],
+                              ),
+                              if (_batchLeadNotice != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Text(
+                                    _batchLeadNotice!,
+                                    key: const ValueKey(
+                                      'capture-batch-lead-notice',
+                                    ),
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: colors.primary),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       for (var i = 0; i < _items.length; i++)
                         Card(
                           child: Padding(

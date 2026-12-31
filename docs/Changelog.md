@@ -4,6 +4,18 @@
 
 ---
 
+## v1.8.40（build133，重复日程精简折叠、`@项目` 快捷筛选、AI 批量提醒提前量与大型界面模块化拆分）- 2026-12-31
+
+- **重复日程精简折叠与 `@项目` 快速筛选（`task_workspace_projection.dart`、`task_workspace_sections.dart`、`task_workspace_overview.dart`、`task_card_sections.dart`）**：
+  - `TaskWorkspaceProjection` 新增可选 `collapseRecurringSeries` 与 `selectedProject` 投影能力，返回可用项目清单、可合并重复场次数及各系列首场对应的 `collapsedMoreByTaskId`，同时保持标签页总计数精确无损；
+  - 「未来／全部」视图在存在重复系列或项目时自动展示单行 `WorkspaceSeriesFilterBar`（支持记忆折叠偏好与一键按 `@项目` 聚焦），并在折叠卡片上渲染 `+N 场后续` 徽章。
+- **AI 拆解预检批量提醒提前量（`capture_preview_dialog.dart`）**：
+  - 多事项拆解方案新增「准点／提前 5 分／提前 15 分／提前 30 分」批量提前提醒档位，一键同步重算所有已选未来事项的提醒时间与提前量元数据。
+- **架构层大型界面与多语表拆分（`task_detail_sections.dart`、`task_workspace_sections.dart`、`workspace_plan_strings.dart`）**：
+  - 从 1,665 行 `task_detail_screen.dart` 拆出 `task_detail_sections.dart`（缩减 ~980 行），从 `task_workspace_overview.dart` 拆出 `task_workspace_sections.dart`（缩减 ~215 行），新增独立中／英／日三语词典 `workspace_plan_strings.dart`；保持 SQLite `schema 17`、`DELETE` 回滚日志与 `pubspec.lock` 不变。
+
+---
+
 ## v1.8.39（build132，Windows 系统代理原生适配、AI 学习／备考计划自动拆解与预检／解析易用性升级）- 2026-12-31
 
 - **Windows 系统代理原生适配（`windows_system_proxy.dart`、`main.dart`）**：

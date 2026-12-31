@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'task_consistency_strings.dart';
 import 'task_attachment_strings.dart';
 import 'notification_diagnostics_strings.dart';
+import 'workspace_plan_strings.dart';
 
 class AppLocalizations {
   final Locale locale;
@@ -2885,10 +2886,12 @@ class AppLocalizations {
     return taskAttachmentStrings[code]?[key] ??
         taskConsistencyStrings[code]?[key] ??
         notificationDiagnosticsStrings[code]?[key] ??
+        workspacePlanStrings[code]?[key] ??
         _localizedValues[code]?[key] ??
         taskAttachmentStrings['en']?[key] ??
         taskConsistencyStrings['en']?[key] ??
         notificationDiagnosticsStrings['en']?[key] ??
+        workspacePlanStrings['en']?[key] ??
         _localizedValues['en']?[key] ??
         key;
   }

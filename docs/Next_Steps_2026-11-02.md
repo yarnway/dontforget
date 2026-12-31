@@ -9,6 +9,15 @@
 
 ## 当前执行顺序（2026-12-31）
 
+### 12 月 31 日 · 阶段 61 · 主线候选 `v1.8.40（build 133）`（重复日程一键精简折叠、`@项目` 快速筛选、AI 批量提前提醒档位与大型界面模块化拆分）
+
+- **源码**　主线版本升至 `1.8.40+133`（[发行说明](Release_Notes_v1.8.40.md)、[变更日志](Changelog.md)；保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 及 DPAPI／Keystore／`DFBK2` 格式不变，中／英／日三语对齐）：
+  - **重复日程精简折叠与 `@项目` 快速筛选**：[task_workspace_projection.dart](../lib/services/task_workspace_projection.dart) 新增可选 `collapseRecurringSeries` 与 `selectedProject` 投影，计算可用 `@项目` 清单、可折叠重复场次数与首场对应的 `collapsedMoreByTaskId`（保持标签页总计数精确）；新增 [task_workspace_sections.dart](../lib/ui/widgets/task_workspace_sections.dart) 承载单行 `WorkspaceSeriesFilterBar` 与抽离后的 `WorkspaceSectionHeader`（缩减 [task_workspace_overview.dart](../lib/ui/widgets/task_workspace_overview.dart) ~215 行），[task_card.dart](../lib/ui/widgets/task_card.dart)／[task_card_sections.dart](../lib/ui/widgets/task_card_sections.dart) 为折叠系列卡片展示 `+N 场后续` 徽章；折叠偏好自动持久化至 `workspaceDraftsProvider`。
+  - **AI 预检弹窗批量提前提醒**：[capture_preview_dialog.dart](../lib/ui/widgets/capture_preview_dialog.dart) 为多事项拆解方案新增「准点／提前 5 分／提前 15 分／提前 30 分」批量提前提醒档位，一键重算所有已选未来事项的提醒时间与提前量元数据。
+  - **大型界面与本地化模块化拆分**：从 1,665 行 [task_detail_screen.dart](../lib/ui/screens/task_detail_screen.dart) 拆离纯表单区块模块 [task_detail_sections.dart](../lib/ui/screens/task_detail_sections.dart)（主文件缩减 ~980 行至 686 行）；新增独立中／英／日三语词典 [workspace_plan_strings.dart](../lib/l10n/workspace_plan_strings.dart) 并接入 [app_localizations.dart](../lib/l10n/app_localizations.dart)。
+- **自动化**　固定 Flutter `3.44.9` 严格校验通过，`prepare_platform_release.read_release_notes('1.8.40', include_ios=True)` 通过，`flutter analyze --no-pub` **0 问题**；新增 [test/v1_8_40_series_folding_and_modular_test.dart](../test/v1_8_40_series_folding_and_modular_test.dart) 与 7 组关联回归（共 95 项）全通过；Python 门禁 **197 项（191 通过、6 跳过、0 失败）**。已推送触发五平台 CI 7/7。
+- **下一步**　完成本机 `3.44.9` 验证 → 推送触发五平台 CI 7/7 → 正式发布 `v1.8.40` 并独立核验 20/20 附件 → 完成 Windows 公开正式包运行中覆盖（同步实机验收折叠学习计划效果）与 Pixel 8 Pro 同签名覆盖闭环。
+
 ### 12 月 31 日 · 阶段 60 · [v1.8.39（build 132）](https://github.com/yarnway/dontforget/releases/tag/v1.8.39) 已正式发布并设为 Latest（Windows 系统代理原生适配、AI 多科目学习／备考计划自动拆解、预检弹窗与离线解析易用性升级）
 
 - **源码**　正式标签指向主线提交 `a57c1ba`（[发行说明](Release_Notes_v1.8.39.md)，已刷新 [README.md](../README.md) 下载入口与 [Changelog.md](Changelog.md)；保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 及 DPAPI／Keystore／`DFBK2` 格式不变，中／英／日三语对齐）：

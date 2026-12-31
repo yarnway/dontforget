@@ -17,6 +17,7 @@ import 'task_card.dart';
 import 'task_filter_bar.dart';
 import 'task_workspace_bulk_postpone.dart';
 import 'task_workspace_empty_state.dart';
+import 'task_workspace_sections.dart';
 import 'workspace_frame.dart';
 
 /// Daily work and the existing priority board share the same persisted tasks.
@@ -50,12 +51,16 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
     with CompletedTaskSelectionMixin<TaskWorkspaceOverview> {
   SharedMinuteClock? _minuteClock;
   String? _selected;
+  bool? _collapseRecurringOverride;
+  String? _selectedProject;
   bool _showCompleted = false;
   int _refreshRevision = 0;
   List<Reminder>? _cachedReminders;
   List<Reminder>? _cachedMissedProp;
   String? _cachedView;
   bool? _cachedShowCompleted;
+  bool? _cachedCollapseRecurring;
+  String? _cachedSelectedProject;
   int? _cachedMinuteBucket;
   int? _cachedRefreshRevision;
   List<Reminder> _cachedMissedTasks = const [];
@@ -72,14 +77,25 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
   int _cachedTodayCompletedCount = 0;
   int _cachedFutureCount = 0;
   int _cachedActiveAllCount = 0;
+  List<({String name, int count})> _cachedAvailableProjects = const [];
+  String? _cachedActiveProject;
+  int _cachedCollapsibleOccurrenceCount = 0;
+  Map<String, int> _cachedCollapsedMoreByTaskId = const {};
   String _currentView = 'today';
 
-  void _ensureProjected(String view, DateTime now) {
+  void _ensureProjected(
+    String view,
+    DateTime now, {
+    required bool collapseRecurringSeries,
+    required String? selectedProject,
+  }) {
     final minuteBucket = now.millisecondsSinceEpoch ~/ 60000;
     if (identical(_cachedReminders, widget.reminders) &&
         identical(_cachedMissedProp, widget.missedReminders) &&
         _cachedView == view &&
         _cachedShowCompleted == _showCompleted &&
+        _cachedCollapseRecurring == collapseRecurringSeries &&
+        _cachedSelectedProject == selectedProject &&
         _cachedMinuteBucket == minuteBucket &&
         _cachedRefreshRevision == _refreshRevision) {
       return;
@@ -90,11 +106,15 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
       showCompleted: _showCompleted,
       now: now,
       missedReminders: widget.missedReminders,
+      collapseRecurringSeries: collapseRecurringSeries,
+      selectedProject: selectedProject,
     );
     _cachedReminders = widget.reminders;
     _cachedMissedProp = widget.missedReminders;
     _cachedView = view;
     _cachedShowCompleted = _showCompleted;
+    _cachedCollapseRecurring = collapseRecurringSeries;
+    _cachedSelectedProject = selectedProject;
     _cachedMinuteBucket = minuteBucket;
     _cachedRefreshRevision = _refreshRevision;
     _cachedMissedTasks = projection.missedTasks;
@@ -107,6 +127,10 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
     _cachedTodayCompletedCount = projection.todayCompletedCount;
     _cachedFutureCount = projection.futureCount;
     _cachedActiveAllCount = projection.activeAllCount;
+    _cachedAvailableProjects = projection.availableProjects;
+    _cachedActiveProject = projection.activeProject;
+    _cachedCollapsibleOccurrenceCount = projection.collapsibleOccurrenceCount;
+    _cachedCollapsedMoreByTaskId = projection.collapsedMoreByTaskId;
   }
 
   ({List<Object> entries, Map<String, int> indexByKey}) _ensureGridRows(
@@ -302,12 +326,30 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
     return clearCompletedBatch(eligible);
   }
 
+  void _toggleCollapseRecurring(bool current) {
+    final next = !current;
+    setState(() => _collapseRecurringOverride = next);
+    unawaited(
+      ref
+          .read(workspaceDraftsProvider.notifier)
+          .put('collapseRecurringSeries', next)
+          .catchError((Object _) {}),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final stored = ref.watch(
       workspaceDraftsProvider.select((drafts) => drafts['homeView']),
     );
+    final storedCollapse = ref.watch(
+      workspaceDraftsProvider.select(
+        (drafts) => drafts['collapseRecurringSeries'],
+      ),
+    );
+    final collapseRecurringSeries =
+        _collapseRecurringOverride ?? (storedCollapse == true);
     final view =
         _selected ??
         (const [
@@ -322,7 +364,14 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
             : 'today');
     _currentView = view;
     final now = DateTime.now();
-    _ensureProjected(view, now);
+    _ensureProjected(
+      view,
+      now,
+      collapseRecurringSeries: collapseRecurringSeries,
+      selectedProject: view == 'future' || view == 'all'
+          ? _selectedProject
+          : null,
+    );
     final missedTasks = _cachedMissedTasks;
     final rows = _cachedRows;
     final completed = _cachedCompleted;
@@ -446,6 +495,28 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                             : CustomScrollView(
                                 key: PageStorageKey<String>('workspace-$view'),
                                 slivers: [
+                                  if ((view == 'future' || view == 'all') &&
+                                      !shortViewport &&
+                                      (_cachedCollapsibleOccurrenceCount > 0 ||
+                                          collapseRecurringSeries ||
+                                          _cachedAvailableProjects.isNotEmpty))
+                                    SliverToBoxAdapter(
+                                      child: WorkspaceSeriesFilterBar(
+                                        collapsibleCount:
+                                            _cachedCollapsibleOccurrenceCount,
+                                        collapseRecurringSeries:
+                                            collapseRecurringSeries,
+                                        onToggleCollapseRecurring: () =>
+                                            _toggleCollapseRecurring(
+                                              collapseRecurringSeries,
+                                            ),
+                                        projects: _cachedAvailableProjects,
+                                        selectedProject: _cachedActiveProject,
+                                        onSelectProject: (project) => setState(
+                                          () => _selectedProject = project,
+                                        ),
+                                      ),
+                                    ),
                                   if (view == 'today' &&
                                       !shortViewport &&
                                       _cachedTodayCompletedCount > 0)
@@ -558,311 +629,17 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                           final row = activeGrid.entries[index];
                                           if (row
                                               is ({String key, int count})) {
-                                            if (row.key == 'todayReview' &&
-                                                widget.onOpenLearning != null) {
-                                              final colors = Theme.of(
-                                                context,
-                                              ).colorScheme;
-                                              return Padding(
-                                                padding:
-                                                    const EdgeInsets.fromLTRB(
-                                                      4,
-                                                      12,
-                                                      4,
-                                                      6,
-                                                    ),
-                                                child: InkWell(
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
-                                                  onTap: widget.onOpenLearning,
-                                                  child: Padding(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 6,
-                                                          vertical: 6,
-                                                        ),
-                                                    child: Row(
-                                                      children: [
-                                                        Icon(
-                                                          Icons
-                                                              .auto_stories_outlined,
-                                                          size: 16,
-                                                          color: colors.primary,
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 8,
-                                                        ),
-                                                        Expanded(
-                                                          child: Text(
-                                                            loc.get(
-                                                              'learningQueueTitle',
-                                                            ),
-                                                            style: Theme.of(context)
-                                                                .textTheme
-                                                                .titleSmall
-                                                                ?.copyWith(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w700,
-                                                                  color: colors
-                                                                      .primary,
-                                                                ),
-                                                          ),
-                                                        ),
-                                                        Container(
-                                                          padding:
-                                                              const EdgeInsets.symmetric(
-                                                                horizontal: 8,
-                                                                vertical: 2,
-                                                              ),
-                                                          decoration: BoxDecoration(
-                                                            color: colors
-                                                                .primaryContainer,
-                                                            borderRadius:
-                                                                BorderRadius.circular(
-                                                                  999,
-                                                                ),
-                                                          ),
-                                                          child: Text(
-                                                            '${row.count}',
-                                                            style: Theme.of(context)
-                                                                .textTheme
-                                                                .labelSmall
-                                                                ?.copyWith(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w700,
-                                                                  color: colors
-                                                                      .onPrimaryContainer,
-                                                                ),
-                                                          ),
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 4,
-                                                        ),
-                                                        Icon(
-                                                          Icons
-                                                              .chevron_right_rounded,
-                                                          size: 18,
-                                                          color: colors.primary,
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ),
-                                              );
-                                            }
-                                            final colors = Theme.of(
-                                              context,
-                                            ).colorScheme;
-                                            final (icon, accent) =
-                                                switch (row.key) {
-                                                  'todayUrgent' => (
-                                                    Icons
-                                                        .notifications_active_outlined,
-                                                    colors.error,
-                                                  ),
-                                                  'todayPinned' => (
-                                                    Icons.push_pin_outlined,
-                                                    colors.primary,
-                                                  ),
-                                                  'todayOverdue' => (
-                                                    Icons.schedule_rounded,
-                                                    colors.error,
-                                                  ),
-                                                  'captureInbox' => (
-                                                    Icons.inbox_outlined,
-                                                    colors.tertiary,
-                                                  ),
-                                                  'futureTomorrow' => (
-                                                    Icons.wb_sunny_outlined,
-                                                    colors.primary,
-                                                  ),
-                                                  'futureThisWeek' => (
-                                                    Icons.date_range_outlined,
-                                                    colors.primary,
-                                                  ),
-                                                  'futureLater' => (
-                                                    Icons.event_note_outlined,
-                                                    colors.onSurfaceVariant,
-                                                  ),
-                                                  _ => (
-                                                    Icons.today_outlined,
-                                                    colors.primary,
-                                                  ),
-                                                };
-                                            final supportsBulkPostpone =
-                                                row.key == 'todayOverdue' ||
-                                                row.key == 'todayUrgent' ||
-                                                row.key == 'todayPinned';
-                                            final eligibleOverdue =
-                                                supportsBulkPostpone &&
-                                                    !_bulkPostponing
-                                                ? WorkspaceBulkPostpone.eligibleInSection(
-                                                    rows,
-                                                    row.key,
-                                                    now,
-                                                  )
-                                                : const <Reminder>[];
-                                            final showBulkPostpone =
-                                                eligibleOverdue.length >= 2;
-                                            final bulkButtonKey = switch (row
-                                                .key) {
-                                              'todayUrgent' => const ValueKey(
-                                                'urgent-bulk-postpone',
-                                              ),
-                                              'todayPinned' => const ValueKey(
-                                                'pinned-bulk-postpone',
-                                              ),
-                                              _ => const ValueKey(
-                                                'overdue-bulk-postpone',
-                                              ),
-                                            };
-                                            final headerTitle = Row(
-                                              mainAxisSize: showBulkPostpone
-                                                  ? MainAxisSize.min
-                                                  : MainAxisSize.max,
-                                              children: [
-                                                Container(
-                                                  width: 24,
-                                                  height: 24,
-                                                  decoration: BoxDecoration(
-                                                    color: accent.withValues(
-                                                      alpha: 0.12,
-                                                    ),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          7,
-                                                        ),
-                                                  ),
-                                                  child: Icon(
-                                                    icon,
-                                                    size: 14,
-                                                    color: accent,
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                ConstrainedBox(
-                                                  constraints: BoxConstraints(
-                                                    maxWidth:
-                                                        contentWidth * .55,
-                                                  ),
-                                                  child: Text(
-                                                    loc.get(row.key),
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .titleSmall
-                                                        ?.copyWith(
-                                                          fontWeight:
-                                                              FontWeight.w700,
-                                                          letterSpacing: 0.2,
-                                                        ),
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Container(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 7.5,
-                                                        vertical: 1.5,
-                                                      ),
-                                                  decoration: BoxDecoration(
-                                                    color: colors
-                                                        .surfaceContainer,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          999,
-                                                        ),
-                                                  ),
-                                                  child: Text(
-                                                    '${row.count}',
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .labelSmall
-                                                        ?.copyWith(
-                                                          color: colors
-                                                              .onSurfaceVariant,
-                                                          fontWeight:
-                                                              FontWeight.w700,
-                                                          fontFeatures: AppTheme
-                                                              .tabularFigures,
-                                                        ),
-                                                  ),
-                                                ),
-                                                if (!showBulkPostpone) ...[
-                                                  const SizedBox(width: 10),
-                                                  Expanded(
-                                                    child: Divider(
-                                                      height: 1,
-                                                      thickness: 0.75,
-                                                      color: colors
-                                                          .outlineVariant
-                                                          .withValues(
-                                                            alpha: 0.36,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ],
-                                            );
-                                            return Padding(
-                                              padding: const EdgeInsets.only(
-                                                top: 12,
-                                                bottom: 8,
-                                              ),
-                                              child: showBulkPostpone
-                                                  ? SizedBox(
-                                                      width: double.infinity,
-                                                      child: Wrap(
-                                                        spacing: 8,
-                                                        runSpacing: 4,
-                                                        alignment: WrapAlignment
-                                                            .spaceBetween,
-                                                        crossAxisAlignment:
-                                                            WrapCrossAlignment
-                                                                .center,
-                                                        children: [
-                                                          headerTitle,
-                                                          TextButton.icon(
-                                                            key: bulkButtonKey,
-                                                            style: TextButton.styleFrom(
-                                                              visualDensity:
-                                                                  VisualDensity
-                                                                      .compact,
-                                                              padding:
-                                                                  const EdgeInsets.symmetric(
-                                                                    horizontal:
-                                                                        8,
-                                                                    vertical: 4,
-                                                                  ),
-                                                              minimumSize:
-                                                                  const Size(
-                                                                    0,
-                                                                    32,
-                                                                  ),
-                                                              tapTargetSize:
-                                                                  MaterialTapTargetSize
-                                                                      .shrinkWrap,
-                                                            ),
-                                                            onPressed: () =>
-                                                                _bulkPostponeOverdue(
-                                                                  eligibleOverdue,
-                                                                ),
-                                                            icon: const Icon(
-                                                              Icons
-                                                                  .snooze_outlined,
-                                                              size: 16,
-                                                            ),
-                                                            label: Text(
-                                                              loc.get(
-                                                                'bulkPostpone',
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    )
-                                                  : headerTitle,
+                                            return WorkspaceSectionHeader(
+                                              sectionKey: row.key,
+                                              count: row.count,
+                                              contentWidth: contentWidth,
+                                              rows: rows,
+                                              now: now,
+                                              bulkPostponing: _bulkPostponing,
+                                              onBulkPostpone:
+                                                  _bulkPostponeOverdue,
+                                              onOpenLearning:
+                                                  widget.onOpenLearning,
                                             );
                                           }
                                           if (row
@@ -897,6 +674,10 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                                 widget.onTagTap,
                                                             onProjectTap: widget
                                                                 .onProjectTap,
+                                                            collapsedSeriesMoreCount:
+                                                                _cachedCollapsedMoreByTaskId[row
+                                                                    .tasks[col]
+                                                                    .id],
                                                             onPlayMedia: () {
                                                               final id = row
                                                                   .tasks[col]
@@ -922,6 +703,9 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                             referenceNow: now,
                                             onTagTap: widget.onTagTap,
                                             onProjectTap: widget.onProjectTap,
+                                            collapsedSeriesMoreCount:
+                                                _cachedCollapsedMoreByTaskId[task
+                                                    .id],
                                             onPlayMedia: () {
                                               if (task.recordId != null) {
                                                 widget.onPlayMedia(

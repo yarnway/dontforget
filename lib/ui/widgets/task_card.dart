@@ -41,6 +41,7 @@ class TaskCard extends ConsumerStatefulWidget {
   final bool showBottomDivider;
   final ValueChanged<String>? onTagTap;
   final ValueChanged<String>? onProjectTap;
+  final int? collapsedSeriesMoreCount;
 
   const TaskCard({
     super.key,
@@ -55,6 +56,7 @@ class TaskCard extends ConsumerStatefulWidget {
     this.showBottomDivider = false,
     this.onTagTap,
     this.onProjectTap,
+    this.collapsedSeriesMoreCount,
   });
 
   @override

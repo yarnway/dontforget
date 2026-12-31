@@ -1,3 +1,4 @@
+import '../models/ordinary_series.dart';
 import '../models/reminder.dart';
 import '../ui/widgets/completed_tasks_toolbar.dart';
 
@@ -14,6 +15,10 @@ class TaskWorkspaceProjection {
     required this.todayCompletedCount,
     required this.futureCount,
     required this.activeAllCount,
+    this.availableProjects = const [],
+    this.activeProject,
+    this.collapsibleOccurrenceCount = 0,
+    this.collapsedMoreByTaskId = const {},
   });
 
   final List<Reminder> missedTasks;
@@ -26,6 +31,10 @@ class TaskWorkspaceProjection {
   final int todayCompletedCount;
   final int futureCount;
   final int activeAllCount;
+  final List<({String name, int count})> availableProjects;
+  final String? activeProject;
+  final int collapsibleOccurrenceCount;
+  final Map<String, int> collapsedMoreByTaskId;
 
   static int compareActiveTasks(Reminder a, Reminder b) {
     final learning = (a.spacedRepetitionLevel > 0 ? 1 : 0).compareTo(
@@ -40,6 +49,15 @@ class TaskWorkspaceProjection {
     if (at == null) return bt == null ? a.id.compareTo(b.id) : 1;
     if (bt == null) return -1;
     return at.compareTo(bt);
+  }
+
+  static int _compareChronologically(Reminder a, Reminder b) {
+    final at = a.eventTime ?? a.triggerTime ?? a.nextReviewAt;
+    final bt = b.eventTime ?? b.triggerTime ?? b.nextReviewAt;
+    if (at == null) return bt == null ? a.id.compareTo(b.id) : 1;
+    if (bt == null) return -1;
+    final cmp = at.compareTo(bt);
+    return cmp != 0 ? cmp : a.id.compareTo(b.id);
   }
 
   static String? todayGroupFor(
@@ -76,6 +94,64 @@ class TaskWorkspaceProjection {
         : null;
   }
 
+  static ({
+    List<Reminder> kept,
+    int collapsibleCount,
+    Map<String, int> moreByTaskId,
+  })
+  _foldRecurringOccurrences(
+    List<Reminder> tasks, {
+    required bool collapse,
+  }) {
+    final byPlanId = <String, List<Reminder>>{};
+    for (final task in tasks) {
+      final planId = task.details.planId;
+      if (planId != null &&
+          planId.isNotEmpty &&
+          OrdinarySeries.isOccurrence(task)) {
+        byPlanId.putIfAbsent(planId, () => <Reminder>[]).add(task);
+      }
+    }
+    var collapsibleCount = 0;
+    final earliestIdByPlan = <String, String>{};
+    final moreByTaskId = <String, int>{};
+    for (final entry in byPlanId.entries) {
+      final occs = entry.value;
+      if (occs.length <= 1) continue;
+      collapsibleCount += occs.length - 1;
+      if (collapse) {
+        var earliest = occs.first;
+        for (var i = 1; i < occs.length; i++) {
+          if (_compareChronologically(occs[i], earliest) < 0) {
+            earliest = occs[i];
+          }
+        }
+        earliestIdByPlan[entry.key] = earliest.id;
+        moreByTaskId[earliest.id] = occs.length - 1;
+      }
+    }
+    if (!collapse || earliestIdByPlan.isEmpty) {
+      return (
+        kept: tasks,
+        collapsibleCount: collapsibleCount,
+        moreByTaskId: const {},
+      );
+    }
+    final kept = <Reminder>[
+      for (final task in tasks)
+        if (!OrdinarySeries.isOccurrence(task) ||
+            task.details.planId == null ||
+            !earliestIdByPlan.containsKey(task.details.planId) ||
+            earliestIdByPlan[task.details.planId] == task.id)
+          task,
+    ];
+    return (
+      kept: kept,
+      collapsibleCount: collapsibleCount,
+      moreByTaskId: moreByTaskId,
+    );
+  }
+
   /// Projects [reminders] into view-specific grouped rows and tab counts.
   ///
   /// Avoids full-list O(N log N) sorting whenever the active view only needs a
@@ -87,6 +163,8 @@ class TaskWorkspaceProjection {
     required bool showCompleted,
     required DateTime now,
     List<Reminder>? missedReminders,
+    bool collapseRecurringSeries = false,
+    String? selectedProject,
   }) {
     final missedTasks =
         (missedReminders ?? selectMissedReminders(reminders, now))
@@ -111,12 +189,8 @@ class TaskWorkspaceProjection {
             'todayReview': <Reminder>[],
           }
         : null;
-    final Map<String, List<Reminder>>? futureGroups = view == 'future'
-        ? <String, List<Reminder>>{
-            'futureTomorrow': <Reminder>[],
-            'futureThisWeek': <Reminder>[],
-            'futureLater': <Reminder>[],
-          }
+    final List<Reminder>? futureCandidates = view == 'future'
+        ? <Reminder>[]
         : null;
     final List<Reminder>? allActiveTasks =
         view != 'today' &&
@@ -161,15 +235,7 @@ class TaskWorkspaceProjection {
       final scheduleTime = r.eventTime ?? r.triggerTime ?? r.nextReviewAt;
       if (scheduleTime != null && !scheduleTime.isBefore(tomorrow)) {
         futureCount++;
-        if (futureGroups != null) {
-          if (scheduleTime.isBefore(dayAfterTomorrow)) {
-            futureGroups['futureTomorrow']!.add(r);
-          } else if (scheduleTime.isBefore(nextWeekStart)) {
-            futureGroups['futureThisWeek']!.add(r);
-          } else {
-            futureGroups['futureLater']!.add(r);
-          }
-        }
+        futureCandidates?.add(r);
       }
 
       allActiveTasks?.add(r);
@@ -179,6 +245,52 @@ class TaskWorkspaceProjection {
       completedList.sort(compareCompletedTasksNewestFirst);
     }
     final completed = includeCompletedList ? completedList : const <Reminder>[];
+
+    var availableProjects = const <({String name, int count})>[];
+    String? activeProject;
+    var collapsibleOccurrenceCount = 0;
+    var collapsedMoreByTaskId = const <String, int>{};
+
+    List<Reminder> applySeriesAndProjectControls(List<Reminder> source) {
+      final projectCounts = <String, int>{};
+      for (final task in source) {
+        final project = task.details.project.trim();
+        if (project.isNotEmpty) {
+          projectCounts[project] = (projectCounts[project] ?? 0) + 1;
+        }
+      }
+      if (projectCounts.isNotEmpty) {
+        final sorted = [
+          for (final entry in projectCounts.entries)
+            (name: entry.key, count: entry.value),
+        ]..sort((a, b) {
+            final cmp = b.count.compareTo(a.count);
+            return cmp != 0 ? cmp : a.name.compareTo(b.name);
+          });
+        availableProjects = sorted;
+      }
+      final trimmedProject = selectedProject?.trim();
+      final validProject =
+          trimmedProject != null &&
+              trimmedProject.isNotEmpty &&
+              projectCounts.containsKey(trimmedProject)
+          ? trimmedProject
+          : null;
+      activeProject = validProject;
+      final filtered = validProject == null
+          ? source
+          : [
+              for (final task in source)
+                if (task.details.project.trim() == validProject) task,
+            ];
+      final folded = _foldRecurringOccurrences(
+        filtered,
+        collapse: collapseRecurringSeries,
+      );
+      collapsibleOccurrenceCount = folded.collapsibleCount;
+      collapsedMoreByTaskId = folded.moreByTaskId;
+      return folded.kept;
+    }
 
     final rows = <Object>[];
     if (todayGroups != null) {
@@ -193,7 +305,23 @@ class TaskWorkspaceProjection {
       }
     } else if (view == 'missed') {
       rows.addAll(missedTasks);
-    } else if (futureGroups != null) {
+    } else if (futureCandidates != null) {
+      final visibleFuture = applySeriesAndProjectControls(futureCandidates);
+      final futureGroups = <String, List<Reminder>>{
+        'futureTomorrow': <Reminder>[],
+        'futureThisWeek': <Reminder>[],
+        'futureLater': <Reminder>[],
+      };
+      for (final r in visibleFuture) {
+        final scheduleTime = r.eventTime ?? r.triggerTime ?? r.nextReviewAt!;
+        if (scheduleTime.isBefore(dayAfterTomorrow)) {
+          futureGroups['futureTomorrow']!.add(r);
+        } else if (scheduleTime.isBefore(nextWeekStart)) {
+          futureGroups['futureThisWeek']!.add(r);
+        } else {
+          futureGroups['futureLater']!.add(r);
+        }
+      }
       for (final group in futureGroups.entries) {
         if (group.value.isNotEmpty) {
           if (group.value.length > 1) {
@@ -204,10 +332,11 @@ class TaskWorkspaceProjection {
         }
       }
     } else if (allActiveTasks != null) {
-      if (allActiveTasks.length > 1) {
-        allActiveTasks.sort(compareActiveTasks);
+      final visibleAll = applySeriesAndProjectControls(allActiveTasks);
+      if (visibleAll.length > 1) {
+        visibleAll.sort(compareActiveTasks);
       }
-      rows.addAll(allActiveTasks);
+      rows.addAll(visibleAll);
     }
 
     final rowIndexByTaskId = <String, int>{};
@@ -232,6 +361,10 @@ class TaskWorkspaceProjection {
       todayCompletedCount: todayCompletedCount,
       futureCount: futureCount,
       activeAllCount: activeAllCount,
+      availableProjects: availableProjects,
+      activeProject: activeProject,
+      collapsibleOccurrenceCount: collapsibleOccurrenceCount,
+      collapsedMoreByTaskId: collapsedMoreByTaskId,
     );
   }
 }

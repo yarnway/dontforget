@@ -300,6 +300,15 @@ extension _TaskCardSections on _TaskCardState {
           Icons.autorenew_rounded,
           colors.primary,
         ),
+      if ((widget.collapsedSeriesMoreCount ?? 0) > 0)
+        _badge(
+          l10n
+              .get('seriesMoreOccurrences')
+              .replaceAll('{count}', '${widget.collapsedSeriesMoreCount}'),
+          Icons.layers_outlined,
+          colors.tertiary,
+          tabular: true,
+        ),
       if (task.spacedRepetitionLevel > 0)
         _badge(
           'Lv.${task.spacedRepetitionLevel}',
