@@ -8,6 +8,10 @@ abstract final class OpenAiChatProtocol {
     r'```(?:json)?\s*([\s\S]*?)\s*```',
     caseSensitive: false,
   );
+  static final _thinkBlockRegex = RegExp(
+    r'<think>[\s\S]*?</think>',
+    caseSensitive: false,
+  );
 
   static String normalizeBaseUrl(String baseUrl) =>
       baseUrl.trim().replaceFirst(_trailingSlashes, '');
@@ -91,7 +95,7 @@ abstract final class OpenAiChatProtocol {
   }
 
   static String extractJsonPayload(String content) {
-    final jsonStr = content.trim();
+    final jsonStr = content.replaceAll(_thinkBlockRegex, '').trim();
     final match = _jsonBlockRegex.firstMatch(jsonStr);
     if (match != null) {
       return match.group(1)!.trim();

@@ -27,11 +27,48 @@ abstract final class LlmTaskParser {
   );
   static final _ruleRegex = RegExp(r'"recurrence_rule"\s*:\s*"([^"]+)"');
   static final _descRegex = RegExp(r'"recurrence_desc"\s*:\s*"([^"]+)"');
+  static final _planningIntentPattern = RegExp(
+    r'学习计划|备考计划|复习计划|计划表|学习备考|课程表|学习安排|周计划|月计划|阶段计划|冲刺计划|拆解.{0,8}计划|帮我.{0,8}规划|study\s+plan|exam\s+prep|revision\s+plan|learning\s+schedule|study\s+schedule|学習計画|受験計画|勉強計画',
+    caseSensitive: false,
+  );
+  static final _multiScheduleHintPattern = RegExp(
+    r'(?:周一|星期一).{0,4}(?:到|至|-|~).{0,4}(?:周五|星期五)|(?:周六|星期六).{0,4}(?:周日|周天|星期日|星期天)|工作日.{0,12}周末|\bmon(?:day)?\s*(?:-|to)\s*fri(?:day)?\b',
+    caseSensitive: false,
+  );
+  static final _studyTopicHintPattern = RegExp(
+    r'学习|备考|复习|考试|科目|课程|刷题|CPA|税务师|考研|雅思|托福|study|exam|review|course',
+    caseSensitive: false,
+  );
 
-  static String buildExtractionSystemPrompt(DateTime now) {
+  /// Returns true when [text] asks to build a multi-item study, exam-prep, or
+  /// structured schedule plan rather than a single quick reminder.
+  static bool isPlanningPrompt(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return false;
+    if (_planningIntentPattern.hasMatch(trimmed)) return true;
+    return _multiScheduleHintPattern.hasMatch(trimmed) &&
+        _studyTopicHintPattern.hasMatch(trimmed);
+  }
+
+  static String _weekdayLabel(DateTime dt) => const [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ][dt.weekday - 1];
+
+  static String _formatNowHeader(DateTime now) {
     final nowStr =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} '
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    return '$nowStr (${_weekdayLabel(now)})';
+  }
+
+  static String buildExtractionSystemPrompt(DateTime now) {
+    final nowStr = _formatNowHeader(now);
     return '''
 You are a highly efficient, accurate, and intelligent task management AI assistant.
 Current local time is: $nowStr.
@@ -86,7 +123,72 @@ Output strictly in valid JSON object matching this structure:
       "is_emotion_filtered": false,
       "quadrant": 1,
       "urgency": "...",
-      "importance": "..."
+      "importance": "...",
+      "project": null,
+      "tags": [],
+      "checklist": [],
+      "repeat_weekdays": []
+    }
+  ]
+}
+''';
+  }
+
+  /// Dedicated system prompt for detailed multi-subject study, exam-prep, and
+  /// recurring schedule decomposition.
+  static String buildPlanningSystemPrompt(DateTime now) {
+    final nowStr = _formatNowHeader(now);
+    return '''
+You are an expert study & exam-preparation planner and task scheduling assistant.
+Current local time is: $nowStr.
+The user wants a comprehensive, actionable, well-structured study/review plan with concrete reminders, recurring schedules, and detailed checklists.
+
+Planning Rules:
+1. Cover EVERY exam, subject, and time constraint stated by the user (e.g., weekday evening blocks vs. weekend daytime blocks, exact start date). Compute exact calendar dates carefully from the current local time and weekday above. All "event_time" and "time" values MUST be strictly in the future after $nowStr.
+2. Decompose into 8 to 12 cohesive, non-redundant tasks combining:
+   - Recurring weekly study blocks per subject/slot (e.g., weekday evenings starting 19:00, Saturday/Sunday daytime blocks such as 09:30 and 14:30), using "is_recurring": true, "recurrence_rule": "weekly", "repeat_weekdays": array of ISO weekday numbers (1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat, 7=Sun), and "repeat_start": "YYYY-MM-DD".
+   - Make sure each recurring task's "event_time" is set to the FIRST matching weekday on or after the user's start date at the intended clock time.
+   - Weekly review / error-notebook / spaced-repetition consolidation session(s).
+   - 2 to 3 phased milestones (e.g., 基础阶段验收 / 强化刷题阶段启动 / 真题模考冲刺) with concrete future dates.
+3. Make every task genuinely detailed and actionable while keeping JSON compact and strictly valid (all quotes and brackets closed):
+   - "title": Clear, specific Chinese/user-language title (concise, <= 24 chars).
+   - "summary": Rich study focus, time allocation (e.g., 19:00-21:30), methodology, and spaced-review tips (<= 160 chars).
+   - "checklist": 4 to 6 concrete, verifiable study/chapter/drill/review steps as a JSON array of concise strings.
+   - "project": Unified short plan name (e.g. "税务师与CPA备考").
+   - "tags": 2 to 4 concise tags (e.g. ["税务师", "税法一", "基础阶段"]).
+   - "lead_time_minutes": 10 to 15 minutes before scheduled study sessions so the reminder fires right before starting (e.g. 19:00 session -> 18:45 reminder).
+   - "event_time": Exact first occurrence "YYYY-MM-DD HH:MM".
+   - "time": Exact reminder trigger "YYYY-MM-DD HH:MM" (event_time minus lead_time_minutes).
+   - "requires_confirmation": true (so the user can review and approve the decomposed plan).
+   - "uncertainties": [] unless an essential user constraint is genuinely missing.
+   - "source_quote": Short excerpt from the user's prompt grounding this item.
+4. "quadrant": 1 for urgent/high-weight exam core or milestone checkpoints, 2 for steady core study/review blocks.
+
+Output strictly in valid JSON matching:
+{
+  "tasks": [
+    {
+      "title": "...",
+      "requires_confirmation": true,
+      "uncertainties": [],
+      "source_quote": "...",
+      "summary": "...",
+      "project": "...",
+      "tags": ["...", "..."],
+      "checklist": ["...", "...", "..."],
+      "event_time": "YYYY-MM-DD HH:MM",
+      "lead_time_minutes": 15,
+      "lead_time_desc": "19:00 开始学习，提前 15 分钟提醒进入状态",
+      "time": "YYYY-MM-DD HH:MM",
+      "is_recurring": true,
+      "recurrence_rule": "weekly",
+      "repeat_weekdays": [1, 3],
+      "repeat_start": "YYYY-MM-DD",
+      "recurrence_desc": "每周一、三 19:00",
+      "is_emotion_filtered": false,
+      "quadrant": 2,
+      "urgency": "General",
+      "importance": "Important"
     }
   ]
 }
@@ -108,8 +210,14 @@ Output strictly in valid JSON object matching this structure:
 
     var tasksList = <dynamic>[];
     if (decoded is Map<String, dynamic>) {
-      if (decoded['tasks'] is List) {
-        tasksList = decoded['tasks'] as List;
+      final candidateList =
+          decoded['tasks'] ??
+          decoded['plan'] ??
+          decoded['schedule'] ??
+          decoded['items'] ??
+          decoded['reminders'];
+      if (candidateList is List) {
+        tasksList = candidateList;
       } else if (decoded.containsKey('title') || decoded.containsKey('task')) {
         tasksList = [decoded];
       }
@@ -182,6 +290,8 @@ Output strictly in valid JSON object matching this structure:
           parsedTriggerTime.isAtSameMomentAs(parsedEventTime)) {
         parsedTriggerTime = expectedTrigger;
       }
+    } else if (parsedEventTime != null && parsedTriggerTime == null) {
+      parsedTriggerTime = parsedEventTime;
     }
 
     final rawQuad = json['quadrant'] is int
@@ -203,8 +313,41 @@ Output strictly in valid JSON object matching this structure:
           json['is_recurring'] == 1;
     }
 
-    final rule = OpenAiChatProtocol.optionalString(json['recurrence_rule']) ??
-        'none';
+    final rawRule =
+        OpenAiChatProtocol.optionalString(json['recurrence_rule']) ?? 'none';
+    final repeatWeekdays = _parseRepeatWeekdays(json['repeat_weekdays']);
+    final repeatStart = _parseOptionalDate(json['repeat_start']);
+    final rawRepeatEnd = _parseOptionalDate(json['repeat_end']);
+    final repeatEnd =
+        (rawRepeatEnd != null &&
+            (repeatStart == null || !rawRepeatEnd.isBefore(repeatStart)))
+        ? rawRepeatEnd
+        : null;
+    if (repeatWeekdays.isNotEmpty) {
+      isRecur = true;
+    }
+    var rule = const {'daily', 'workday', 'weekly', 'monthly', 'yearly'}
+            .contains(rawRule)
+        ? rawRule
+        : 'none';
+    if (isRecur && repeatWeekdays.isNotEmpty) {
+      rule = 'weekly';
+    }
+    final repeatWindow = isRecur &&
+            (repeatWeekdays.isNotEmpty ||
+                repeatStart != null ||
+                repeatEnd != null)
+        ? RepeatWindow(
+            interval: 1,
+            weekdays: repeatWeekdays,
+            start: repeatStart,
+            end: repeatEnd,
+          )
+        : null;
+
+    final checklist = _parseChecklistItems(json['checklist'] ?? json['subtasks']);
+    final project = _parseProject(json['project']);
+    final tags = _parseTags(json['tags']);
     final desc =
         OpenAiChatProtocol.optionalString(json['recurrence_desc']) ??
         OpenAiChatProtocol.optionalString(json['recurrence_description']);
@@ -251,6 +394,12 @@ Output strictly in valid JSON object matching this structure:
     final taskTitle = (rawTitle != null && rawTitle.trim().isNotEmpty)
         ? rawTitle
         : '新事项';
+    final hasDetails =
+        metadata.isNotEmpty ||
+        repeatWindow != null ||
+        checklist.isNotEmpty ||
+        tags.isNotEmpty ||
+        project.isNotEmpty;
     return Reminder(
       id: const Uuid().v4(),
       taskTitle: taskTitle,
@@ -269,10 +418,114 @@ Output strictly in valid JSON object matching this structure:
       recurrenceRule: rule,
       recurrenceDescription: desc,
       isEmotionFiltered: isEmotionFiltered,
-      detailsJson: metadata.isEmpty
-          ? null
-          : TaskDetails(data: metadata).encode(),
+      detailsJson: hasDetails
+          ? TaskDetails(
+              repeat: repeatWindow,
+              checklist: checklist,
+              tags: tags,
+              project: project,
+              data: metadata,
+            ).encode()
+          : null,
     );
+  }
+
+  static List<int> _parseRepeatWeekdays(Object? raw) {
+    if (raw is! List) return const [];
+    const nameMap = {
+      'mon': 1,
+      'monday': 1,
+      'tue': 2,
+      'tues': 2,
+      'tuesday': 2,
+      'wed': 3,
+      'wednesday': 3,
+      'thu': 4,
+      'thur': 4,
+      'thurs': 4,
+      'thursday': 4,
+      'fri': 5,
+      'friday': 5,
+      'sat': 6,
+      'saturday': 6,
+      'sun': 7,
+      'sunday': 7,
+    };
+    final set = <int>{};
+    for (final entry in raw) {
+      int? day;
+      if (entry is int) {
+        day = entry;
+      } else if (entry is String) {
+        final cleaned = entry.trim().toLowerCase();
+        day = int.tryParse(cleaned) ?? nameMap[cleaned];
+      }
+      if (day != null && day >= 1 && day <= 7) {
+        set.add(day);
+      }
+    }
+    final sorted = set.toList()..sort();
+    return sorted;
+  }
+
+  static DateTime? _parseOptionalDate(Object? raw) {
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') return null;
+    try {
+      final dt = DateTime.parse(trimmed);
+      if (dt.year < 1900 || dt.year > 2200) return null;
+      return dt;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static List<ChecklistItem> _parseChecklistItems(Object? raw) {
+    if (raw is! List) return const [];
+    final items = <ChecklistItem>[];
+    for (final entry in raw) {
+      if (items.length >= 32) break;
+      String? label;
+      if (entry is String) {
+        label = entry;
+      } else if (entry is Map) {
+        final candidate =
+            entry['label'] ?? entry['title'] ?? entry['text'] ?? entry['step'];
+        if (candidate is String) label = candidate;
+      }
+      if (label == null) continue;
+      final cleaned = truncateRunes(label.trim(), 200);
+      if (cleaned.isEmpty) continue;
+      items.add(ChecklistItem(const Uuid().v4(), cleaned));
+    }
+    return items;
+  }
+
+  static String _parseProject(Object? raw) {
+    if (raw is! String) return '';
+    final cleaned = raw.trim().replaceFirst(RegExp(r'^[@＠]+'), '');
+    if (cleaned.isEmpty || cleaned.toLowerCase() == 'null') return '';
+    return truncateRunes(cleaned, 40);
+  }
+
+  static List<String> _parseTags(Object? raw) {
+    if (raw is! List) return const [];
+    final seen = <String>{};
+    final result = <String>[];
+    for (final entry in raw) {
+      if (result.length >= 8) break;
+      if (entry is! String) continue;
+      final cleaned = truncateRunes(
+        entry.trim().replaceFirst(RegExp(r'^[#＃]+'), ''),
+        24,
+      );
+      if (cleaned.isEmpty) continue;
+      if (seen.add(cleaned.toLowerCase())) {
+        result.add(cleaned);
+      }
+    }
+    return result;
   }
 
   static Map<String, dynamic> tryRegexExtract(String raw) {

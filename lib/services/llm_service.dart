@@ -56,9 +56,9 @@ class LLMService {
           client ??
           Dio(
             BaseOptions(
-              connectTimeout: const Duration(seconds: 10),
+              connectTimeout: const Duration(seconds: 12),
               sendTimeout: const Duration(seconds: 30),
-              receiveTimeout: const Duration(seconds: 25),
+              receiveTimeout: const Duration(seconds: 90),
               persistentConnection: true,
             ),
           );
@@ -66,13 +66,13 @@ class LLMService {
   final Dio _dio;
   final lastExtraction = ValueNotifier<AiExtractionStatus?>(null);
   final PriorityModelRouter _router = PriorityModelRouter(
-    attemptTimeout: const Duration(seconds: 25),
-    totalTimeout: const Duration(seconds: 45),
+    attemptTimeout: const Duration(seconds: 30),
+    totalTimeout: const Duration(seconds: 50),
     maxTransientRetries: 1,
   );
   final PriorityModelRouter _heavyRouter = PriorityModelRouter(
-    attemptTimeout: const Duration(seconds: 60),
-    totalTimeout: const Duration(seconds: 90),
+    attemptTimeout: const Duration(seconds: 90),
+    totalTimeout: const Duration(seconds: 135),
     maxTransientRetries: 1,
   );
   final Set<CancelToken> _activeRoutes = {};
@@ -135,7 +135,9 @@ class LLMService {
           final response = await _post(
             chatCompletionsUrl(config.baseUrl),
             cancelToken: attempt,
-            options: OpenAiChatProtocol.jsonPostOptions(config.apiKey),
+            options: OpenAiChatProtocol.jsonPostOptions(config.apiKey).copyWith(
+              receiveTimeout: const Duration(seconds: 90),
+            ),
             data: {
               'model': config.requestModelName,
               'messages': [
@@ -171,9 +173,18 @@ class LLMService {
     AppSettings settings,
   ) async {
     _checkActive();
-    return _sendExtractionRequestWithRetry(settings, [
-      {'role': 'user', 'content': text},
-    ]);
+    final isPlan = LlmTaskParser.isPlanningPrompt(text);
+    return _sendExtractionRequestWithRetry(
+      settings,
+      [
+        {'role': 'user', 'content': text},
+      ],
+      heavy: isPlan,
+      systemPrompt: isPlan
+          ? LlmTaskParser.buildPlanningSystemPrompt(DateTime.now())
+          : null,
+      maxTokens: isPlan ? 16384 : 4096,
+    );
   }
 
   Future<List<Reminder>> extractTasksFromImage(
@@ -326,6 +337,8 @@ $truncatedContent
     List<Map<String, dynamic>> userMessages, {
     int maxRetries = 2,
     bool heavy = false,
+    String? systemPrompt,
+    int maxTokens = 4096,
   }) async {
     _checkActive();
     if (settings.aiProfiles.isNotEmpty) {
@@ -344,6 +357,11 @@ $truncatedContent
               userMessages,
               cancelToken: token,
               strict: true,
+              systemPrompt: systemPrompt,
+              maxTokens: maxTokens,
+              receiveTimeout: heavy
+                  ? const Duration(seconds: 90)
+                  : const Duration(seconds: 30),
             );
           },
         );
@@ -373,7 +391,15 @@ $truncatedContent
     var attempts = 0;
     while (attempts < maxRetries) {
       try {
-        return await _sendExtractionRequest(settings, userMessages);
+        return await _sendExtractionRequest(
+          settings,
+          userMessages,
+          systemPrompt: systemPrompt,
+          maxTokens: maxTokens,
+          receiveTimeout: heavy
+              ? const Duration(seconds: 90)
+              : const Duration(seconds: 30),
+        );
       } catch (e) {
         _checkActive();
         attempts++;
@@ -410,31 +436,35 @@ $truncatedContent
     List<Map<String, dynamic>> userMessages, {
     CancelToken? cancelToken,
     bool strict = false,
+    String? systemPrompt,
+    int maxTokens = 4096,
+    Duration receiveTimeout = const Duration(seconds: 30),
   }) async {
     _checkActive();
     if (settings.apiKey.isEmpty) {
       throw Exception('API Key is not configured.');
     }
 
-    final systemPrompt = LlmTaskParser.buildExtractionSystemPrompt(
-      DateTime.now(),
-    );
+    final effectiveSystemPrompt =
+        systemPrompt ?? LlmTaskParser.buildExtractionSystemPrompt(DateTime.now());
 
     try {
       final messages = [
-        {'role': 'system', 'content': systemPrompt},
+        {'role': 'system', 'content': effectiveSystemPrompt},
         ...userMessages,
       ];
 
       final response = await _post(
         chatCompletionsUrl(settings.baseUrl),
         cancelToken: cancelToken,
-        options: OpenAiChatProtocol.jsonPostOptions(settings.apiKey),
+        options: OpenAiChatProtocol.jsonPostOptions(settings.apiKey).copyWith(
+          receiveTimeout: receiveTimeout,
+        ),
         data: {
           'model': settings.requestModelName,
           'messages': messages,
           'temperature': 0.1,
-          'max_tokens': 2048,
+          'max_tokens': maxTokens,
           'response_format': {'type': 'json_object'},
         },
       );

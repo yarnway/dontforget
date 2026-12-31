@@ -9,6 +9,16 @@
 
 ## 当前执行顺序（2026-12-31）
 
+### 12 月 31 日 · 阶段 60 · 主线候选 `v1.8.39（build 132）`（Windows 系统代理原生适配、AI 多科目学习／备考计划自动拆解、预检弹窗与离线解析易用性升级）
+
+- **源码**　主线版本升至 `1.8.39+132`（[发行说明](Release_Notes_v1.8.39.md)、[变更日志](Changelog.md)；保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 及 DPAPI／Keystore／`DFBK2` 格式不变，中／英／日三语对齐）：
+  - **Windows 系统代理原生适配**：新增纯 `dart:ffi` 模块 [windows_system_proxy.dart](../lib/services/windows_system_proxy.dart) 并在 [main.dart](../lib/main.dart) GUI 与 CLI 启动入口注册；通过 `advapi32.dll!RegGetValueW`（5 秒轻量缓存、零子进程）读取当前用户 WinINET 代理配置，优先尊重环境变量，严格放行 `localhost`、`127.0.0.1`、`::1`、RFC1918 内网及 `.local` 域名直连，解决 Windows 系统代理下访问云端大模型与版本更新服务超时的问题。
+  - **AI 学习／备考计划自动拆解与周期调度**：[llm_task_parser.dart](../lib/services/ai/llm_task_parser.dart) 新增 `isPlanningPrompt()` 与 `buildPlanningSystemPrompt()`，并扩展解析校验 `checklist`、`project`、`tags`、`repeat_weekdays`、`repeat_start`/`repeat_end` 无缝衔接 `OrdinarySeries`；[openai_chat_client.dart](../lib/services/ai/openai_chat_client.dart) 支持剥离思考型模型 `<think>...</think>` 推理块；[llm_service.dart](../lib/services/llm_service.dart) 修复 `Dio` 底层 25 秒 `receiveTimeout` 静默截断，将复杂计划路由至 90 秒接收超时／`max_tokens: 16384` 高配额通道。
+  - **确认预检弹窗与离线解析易用性升级**：[capture_preview_dialog.dart](../lib/ui/widgets/capture_preview_dialog.dart) 与 [app_localizations.dart](../lib/l10n/app_localizations.dart) 升级为固定顶栏（多事项计数与一键全选／全不选）与固定底栏（「暂时保留原文／应用所选事项」常驻无需翻到底部），卡片展示周期徽章、`@项目`、`#标签` 及可展开步骤清单，并修复多事项拆解方案首项提醒时间被原文离线猜测覆盖的问题；[quick_reminder_parser.dart](../lib/services/quick_reminder_parser.dart) 拦截「周一到周五」「周六周日」「Mon-Fri」等跨星期区间误算及紧贴学科名末尾的裸数字（如「税法1」），杜绝误判为凌晨 `00:50` 提醒。
+- **自动化**　固定 Flutter `3.44.9` 严格校验通过，`prepare_platform_release.read_release_notes('1.8.39', include_ios=True)` 通过，`flutter analyze --no-pub` **0 问题**；新增 [test/v1_8_39_proxy_ai_plan_test.dart](../test/v1_8_39_proxy_ai_plan_test.dart)（10/10 通过）与关联回归全通过；Python 门禁 **197 项（191 通过、6 跳过、0 失败）**。待推送触发五平台 CI 7/7 验证。
+- **本地候选验证与本机真实学习计划拆解实测**　本机基于 `v1.8.39+132` 完成 Windows 运行中覆盖（`403 ms` 优雅退出、`RestartManager` 0 占用、`27/27` 载荷一致、[本地回执](benchmarks/windows-upgrade-132-local-2026-12-31.json)），并在本机 Windows `DontForget` 中调用用户已配置的真实云端模型（通过 `WindowsSystemProxy` 直连系统代理）自动拆解并落盘税务师（税法一／财务与会计／涉税法律）与 CPA（战略与管理）备考方案：共 **11 组结构化学习计划与里程碑**（7 组按周循环规则 + 4 项阶段验收里程碑，覆盖 60 天窗口共 **87 条带提醒的日期日程**与 **54 条独立学习清单步骤**），经只读 SQLite 核验 `schema 17`、`DELETE`、`integrity_check = ok`、`0` 报错日志。
+- **下一步**　推送 `v1.8.39+132` 触发五平台 CI 7/7 → 执行公开正式发版 `v1.8.39` 并独立校验 20/20 附件 → 完成 Windows 公开正式包运行中覆盖与 Pixel 8 Pro 公开正式包同签名升级闭环。
+
 ### 12 月 31 日 · 阶段 59 · [v1.8.38（build 131）](https://github.com/yarnway/dontforget/releases/tag/v1.8.38) 已正式发布并设为 Latest（通知引擎／状态层模块化拆分、大库 Isolate 备份、4 MiB 前台紧缩上限与全链路存储瘦身）
 
 - **源码**　正式标签指向主线提交 `9dfad0a`（整合 `37d1b52` 架构拆分／Isolate 序列化／存储清理、`83ff962` 公开回执隐私脱敏规范、`51f8a6c` 前台删除 `4 MiB` SQLite 紧缩上限优化及 `9dfad0a` 发行说明对齐，[发行说明](Release_Notes_v1.8.38.md)，已刷新 [README.md](../README.md) 下载入口与 [Changelog.md](Changelog.md)；保持 SQLite `schema 17`、`DELETE` 回滚日志、`pubspec.lock` 及 DPAPI／Keystore／`DFBK2` 格式不变）：

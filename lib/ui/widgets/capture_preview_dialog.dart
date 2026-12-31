@@ -65,7 +65,9 @@ class _CapturePreviewDialogState extends ConsumerState<CapturePreviewDialog> {
                 ),
               )
               .toList();
-      if (widget.task.triggerTime != null) {
+      // Preserve a manual reminder time only for single-task captures; never
+      // overwrite the first item of a multi-task AI plan with a local guess.
+      if (_items.length == 1 && widget.task.triggerTime != null) {
         final details = _items[0].details;
         final marked = ScheduledTaskReminder.withLead(
           details,
@@ -197,12 +199,36 @@ class _CapturePreviewDialogState extends ConsumerState<CapturePreviewDialog> {
     }
   }
 
+  String _formatRecurrenceLabel(Reminder item, AppLocalizations loc) {
+    if (item.recurrenceDescription != null &&
+        item.recurrenceDescription!.trim().isNotEmpty) {
+      return item.recurrenceDescription!.trim();
+    }
+    final weekdays = item.details.repeat?.weekdays ?? const <int>[];
+    if (weekdays.isNotEmpty) {
+      final lang = loc.locale.languageCode;
+      final labels = switch (lang) {
+        'en' => const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+        'ja' => const ['月', '火', '水', '木', '金', '土', '日'],
+        _ => const ['一', '二', '三', '四', '五', '六', '日'],
+      };
+      final joined = weekdays
+          .where((d) => d >= 1 && d <= 7)
+          .map((d) => labels[d - 1])
+          .join(lang == 'en' ? ', ' : '、');
+      return loc.get('captureRepeatWeekly').replaceAll('{days}', joined);
+    }
+    return item.recurrenceRule ?? '';
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
     final now = DateTime.now();
+    final selectedCount = _selected.where((v) => v).length;
+    final allSelected = _selected.isNotEmpty && selectedCount == _selected.length;
     return PopScope(
       canPop: !_saving,
       child: Dialog(
@@ -211,180 +237,345 @@ class _CapturePreviewDialogState extends ConsumerState<CapturePreviewDialog> {
             maxWidth: 720,
             maxHeight: MediaQuery.sizeOf(context).height * .85,
           ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-                  child: Text(
-                    loc.get('capturePreview'),
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    loc.get('capturePreviewHint'),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                ExpansionTile(
-                  title: Text(loc.get('sourceText')),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 16, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: SelectableText(widget.task.sourceText ?? ''),
+                    Text(
+                      loc.get('capturePreview'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
+                    if (_items.length > 1)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                loc
+                                    .get('captureSelectedCount')
+                                    .replaceAll('{selected}', '$selectedCount')
+                                    .replaceAll('{total}', '${_items.length}'),
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(color: colors.onSurfaceVariant),
+                              ),
+                            ),
+                            TextButton(
+                              key: const ValueKey('capture-toggle-select-all'),
+                              onPressed: _saving
+                                  ? null
+                                  : () => setState(() {
+                                      final next = !allSelected;
+                                      for (
+                                        var j = 0;
+                                        j < _selected.length;
+                                        j++
+                                      ) {
+                                        _selected[j] = next;
+                                      }
+                                    }),
+                              child: Text(
+                                loc.get(
+                                  allSelected
+                                      ? 'captureDeselectAll'
+                                      : 'captureSelectAll',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
-                for (var i = 0; i < _items.length; i++)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
+              ),
+              const Divider(height: 1),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          loc.get('capturePreviewHint'),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      ),
+                      ExpansionTile(
+                        title: Text(loc.get('sourceText')),
                         children: [
-                          CheckboxListTile(
-                            value: _selected[i],
-                            onChanged: _saving
-                                ? null
-                                : (value) => setState(
-                                    () => _selected[i] = value ?? true,
-                                  ),
-                            title: Row(
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                            child: SelectableText(widget.task.sourceText ?? ''),
+                          ),
+                        ],
+                      ),
+                      for (var i = 0; i < _items.length; i++)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
                               children: [
-                                Flexible(
-                                  child: Text(
-                                    '${loc.get('captureProposalItem')} ${i + 1}',
+                                CheckboxListTile(
+                                  value: _selected[i],
+                                  onChanged: _saving
+                                      ? null
+                                      : (value) => setState(
+                                          () => _selected[i] = value ?? true,
+                                        ),
+                                  title: Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          '${loc.get('captureProposalItem')} ${i + 1}',
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Icon(
+                                        AppTheme.quadrantIcon(
+                                          _items[i].quadrantLevel,
+                                        ),
+                                        size: 16,
+                                        color: AppTheme.quadrantColor(
+                                          brightness,
+                                          _items[i].quadrantLevel,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                Icon(
-                                  AppTheme.quadrantIcon(_items[i].quadrantLevel),
-                                  size: 16,
-                                  color: AppTheme.quadrantColor(
-                                    brightness,
-                                    _items[i].quadrantLevel,
+                                TextFormField(
+                                  key: ValueKey('proposal-title-$i'),
+                                  initialValue: _items[i].taskTitle,
+                                  enabled: !_saving,
+                                  decoration: InputDecoration(
+                                    labelText: loc.get('taskTitleLabel'),
                                   ),
+                                  maxLength: 200,
+                                  onChanged: (text) => _items[i] = _items[i]
+                                      .copyWith(taskTitle: text.trim()),
                                 ),
+                                TextFormField(
+                                  key: ValueKey('proposal-summary-$i'),
+                                  initialValue: _items[i].taskSummary,
+                                  enabled: !_saving,
+                                  maxLines: 3,
+                                  decoration: InputDecoration(
+                                    labelText: loc.get('reviewNotes'),
+                                  ),
+                                  onChanged: (text) => _items[i] = _items[i]
+                                      .copyWith(taskSummary: text),
+                                ),
+                                for (final event in [true, false])
+                                  Builder(
+                                    builder: (context) {
+                                      final dt = event
+                                          ? _items[i].eventTime
+                                          : _items[i].triggerTime;
+                                      final isPastReminder =
+                                          !event &&
+                                          dt != null &&
+                                          !dt.isAfter(now);
+                                      return ListTile(
+                                        key: ValueKey(
+                                          'proposal-${event ? 'event' : 'reminder'}-$i',
+                                        ),
+                                        title: Text(
+                                          loc.get(
+                                            event
+                                                ? 'eventTimeShort'
+                                                : 'reminderTimeShort',
+                                          ),
+                                        ),
+                                        subtitle: Text(
+                                          dt == null
+                                              ? loc.get('notSet')
+                                              : formatLocalDateTime(dt),
+                                          style: isPastReminder
+                                              ? TextStyle(
+                                                  color: colors.error,
+                                                  fontWeight: FontWeight.w600,
+                                                )
+                                              : null,
+                                        ),
+                                        onTap: _saving
+                                            ? null
+                                            : () => _pick(i, event),
+                                        trailing: IconButton(
+                                          key: ValueKey(
+                                            'proposal-clear-${event ? 'event' : 'reminder'}-$i',
+                                          ),
+                                          tooltip: loc.get('clear'),
+                                          icon: const Icon(Icons.clear),
+                                          onPressed: _saving || dt == null
+                                              ? null
+                                              : () => setState(
+                                                  () => _changeTime(
+                                                    i,
+                                                    event,
+                                                    null,
+                                                  ),
+                                                ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                if (_items[i].details.project.isNotEmpty ||
+                                    _items[i].details.tags.isNotEmpty ||
+                                    _items[i].isRecurring)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          if (_items[i].isRecurring)
+                                            Chip(
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              avatar: const Icon(
+                                                Icons.repeat,
+                                                size: 14,
+                                              ),
+                                              label: Text(
+                                                _formatRecurrenceLabel(
+                                                  _items[i],
+                                                  loc,
+                                                ),
+                                              ),
+                                            ),
+                                          if (_items[i]
+                                              .details
+                                              .project
+                                              .isNotEmpty)
+                                            Chip(
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              label: Text(
+                                                '@${_items[i].details.project}',
+                                              ),
+                                            ),
+                                          for (final tag
+                                              in _items[i].details.tags)
+                                            Chip(
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              label: Text('#$tag'),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                if (_items[i].details.checklist.isNotEmpty)
+                                  ExpansionTile(
+                                    tilePadding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    childrenPadding: const EdgeInsets.fromLTRB(
+                                      8,
+                                      0,
+                                      8,
+                                      8,
+                                    ),
+                                    title: Text(
+                                      loc
+                                          .get('captureChecklistSteps')
+                                          .replaceAll(
+                                            '{count}',
+                                            '${_items[i].details.checklist.length}',
+                                          ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(color: colors.primary),
+                                    ),
+                                    children: [
+                                      for (final step
+                                          in _items[i].details.checklist)
+                                        Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 2,
+                                            ),
+                                            child: Text(
+                                              '• ${step.label}',
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.bodySmall,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                               ],
                             ),
                           ),
-                          TextFormField(
-                            key: ValueKey('proposal-title-$i'),
-                            initialValue: _items[i].taskTitle,
-                            enabled: !_saving,
-                            decoration: InputDecoration(
-                              labelText: loc.get('taskTitleLabel'),
-                            ),
-                            maxLength: 200,
-                            onChanged: (text) => _items[i] = _items[i].copyWith(
-                              taskTitle: text.trim(),
-                            ),
-                          ),
-                          TextFormField(
-                            key: ValueKey('proposal-summary-$i'),
-                            initialValue: _items[i].taskSummary,
-                            enabled: !_saving,
-                            maxLines: 3,
-                            decoration: InputDecoration(
-                              labelText: loc.get('reviewNotes'),
-                            ),
-                            onChanged: (text) => _items[i] = _items[i].copyWith(
-                              taskSummary: text,
-                            ),
-                          ),
-                          for (final event in [true, false])
-                            Builder(
-                              builder: (context) {
-                                final dt = event
-                                    ? _items[i].eventTime
-                                    : _items[i].triggerTime;
-                                final isPastReminder =
-                                    !event && dt != null && !dt.isAfter(now);
-                                return ListTile(
-                                  key: ValueKey(
-                                    'proposal-${event ? 'event' : 'reminder'}-$i',
-                                  ),
-                                  title: Text(
-                                    loc.get(
-                                      event
-                                          ? 'eventTimeShort'
-                                          : 'reminderTimeShort',
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    dt == null
-                                        ? loc.get('notSet')
-                                        : formatLocalDateTime(dt),
-                                    style: isPastReminder
-                                        ? TextStyle(
-                                            color: colors.error,
-                                            fontWeight: FontWeight.w600,
-                                          )
-                                        : null,
-                                  ),
-                                  onTap: _saving ? null : () => _pick(i, event),
-                                  trailing: IconButton(
-                                    key: ValueKey(
-                                      'proposal-clear-${event ? 'event' : 'reminder'}-$i',
-                                    ),
-                                    tooltip: loc.get('clear'),
-                                    icon: const Icon(Icons.clear),
-                                    onPressed: _saving || dt == null
-                                        ? null
-                                        : () => setState(
-                                            () => _changeTime(i, event, null),
-                                          ),
-                                  ),
-                                );
-                              },
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      loc.get(_error!),
-                      style: TextStyle(color: colors.error),
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: _saving
-                            ? null
-                            : () => Navigator.pop(context),
-                        child: Text(loc.get('captureKeepOriginal')),
-                      ),
-                      FilledButton(
-                        key: const ValueKey('confirm-capture-proposal'),
-                        onPressed: _saving || _items.isEmpty ? null : _confirm,
-                        child: _saving
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : Text(loc.get('captureConfirm')),
-                      ),
+                        ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          loc.get(_error!),
+                          style: TextStyle(color: colors.error),
+                        ),
+                      ),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: _saving
+                              ? null
+                              : () => Navigator.pop(context),
+                          child: Text(loc.get('captureKeepOriginal')),
+                        ),
+                        FilledButton(
+                          key: const ValueKey('confirm-capture-proposal'),
+                          onPressed: _saving || _items.isEmpty
+                              ? null
+                              : _confirm,
+                          child: _saving
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(loc.get('captureConfirm')),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

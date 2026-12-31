@@ -35,6 +35,14 @@ class QuickReminderParser {
   static final _multiWeeklyPattern = RegExp(
     r'(?:每周|每星期|毎週)[一二三四五六日天月火水木金土][、和及至到-]',
   );
+  static final _weekdayRangePattern = RegExp(
+    r'(?:周|星期)[一二三四五六日天]\s*(?:到|至|-|~|～|[、和及与])\s*(?:周|星期)?[一二三四五六日天]|(?:周六|星期六)\s*(?:周日|周天|星期日|星期天)|\b(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day)?\s*(?:to|through|-|~)\s*(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day)?\b',
+    caseSensitive: false,
+  );
+  static final _wordCharBeforeBareNumber = RegExp(
+    r'[\p{L}\p{N}_]$',
+    unicode: true,
+  );
   static const int maxParseLength = 500;
   static final _cjkNumber = RegExp(
     r'(?<![零〇一二两三四五六七八九十])([零〇一二两三四五六七八九十]{1,3})(?=分钟|小时|点|分|時|時間)',
@@ -290,52 +298,62 @@ class QuickReminderParser {
     bool eveningMarker = false,
     bool requireMarker = false,
   }) {
-    final time = _timePattern.firstMatch(text);
-    if (time == null) return null;
-    final hourText = time.group(2)!;
-    final colonMinutes = time.group(3);
-    final spokenHourMarker = time.group(4);
-    final spokenMinutes = time.group(5);
-    final periodBefore = time.group(1)?.toLowerCase();
-    final periodAfter = time.group(6)?.toLowerCase();
-    final tail = text.substring(time.end);
-    final minuteDigits = spokenMinutes == null || spokenMinutes == '半'
-        ? null
-        : spokenMinutes.replaceAll(RegExp(r'[分零〇]'), '');
-    if (hourText.length > 2 ||
-        (colonMinutes != null &&
-            (colonMinutes.length != 2 ||
-                _invalidColonClockUnit.hasMatch(tail))) ||
-        (minuteDigits != null && minuteDigits.length > 2) ||
-        _invalidClockTail.hasMatch(tail) ||
-        (spokenHourMarker != null && _invalidSpokenTail.hasMatch(tail)) ||
-        (periodBefore != null && periodAfter != null)) {
-      return null;
-    }
-    final period = periodBefore ?? periodAfter ?? '';
-    if (colonMinutes == null &&
-        spokenHourMarker == null &&
-        period.isEmpty &&
-        (requireMarker ||
+    for (final time in _timePattern.allMatches(text)) {
+      final hourText = time.group(2)!;
+      final colonMinutes = time.group(3);
+      final spokenHourMarker = time.group(4);
+      final spokenMinutes = time.group(5);
+      final periodBefore = time.group(1)?.toLowerCase();
+      final periodAfter = time.group(6)?.toLowerCase();
+      final tail = text.substring(time.end);
+      final minuteDigits = spokenMinutes == null || spokenMinutes == '半'
+          ? null
+          : spokenMinutes.replaceAll(RegExp(r'[分零〇]'), '');
+      if (hourText.length > 2 ||
+          (colonMinutes != null &&
+              (colonMinutes.length != 2 ||
+                  _invalidColonClockUnit.hasMatch(tail))) ||
+          (minuteDigits != null && minuteDigits.length > 2) ||
+          _invalidClockTail.hasMatch(tail) ||
+          (spokenHourMarker != null && _invalidSpokenTail.hasMatch(tail)) ||
+          (periodBefore != null && periodAfter != null)) {
+        continue;
+      }
+      final period = periodBefore ?? periodAfter ?? '';
+      if (colonMinutes == null &&
+          spokenHourMarker == null &&
+          period.isEmpty) {
+        if (requireMarker ||
             !_bareHourTail.hasMatch(tail) ||
-            _durationUnit.hasMatch(tail))) {
-      return null;
+            _durationUnit.hasMatch(tail)) {
+          continue;
+        }
+        // Reject bare numbers directly attached to subject/item nouns such as
+        // "税法1", "阶段2", or "CPA2" so they are never mistaken for 01:00 AM.
+        if (time.start > 0 &&
+            _wordCharBeforeBareNumber.hasMatch(text.substring(0, time.start))) {
+          continue;
+        }
+      }
+      var hour = int.parse(hourText);
+      final minute = spokenMinutes == '半'
+          ? 30
+          : int.tryParse(colonMinutes ?? minuteDigits ?? '0');
+      if (hour > 23 || minute == null || minute > 59) continue;
+      if ((period == 'am' || period == 'pm') && (hour < 1 || hour > 12)) {
+        continue;
+      }
+      final evening =
+          ['下午', '晚上', '午後', 'pm'].contains(period) ||
+          (period == '中午' && hour >= 1 && hour <= 4) ||
+          (period.isEmpty && eveningMarker);
+      if (evening && hour < 12) hour += 12;
+      if (['am', '上午', '早上', '早晨', '午前'].contains(period) && hour == 12) {
+        hour = 0;
+      }
+      return (hour: hour, minute: minute);
     }
-    var hour = int.parse(hourText);
-    final minute = spokenMinutes == '半'
-        ? 30
-        : int.tryParse(colonMinutes ?? minuteDigits ?? '0');
-    if (hour > 23 || minute == null || minute > 59) return null;
-    if ((period == 'am' || period == 'pm') && (hour < 1 || hour > 12)) {
-      return null;
-    }
-    final evening =
-        ['下午', '晚上', '午後', 'pm'].contains(period) ||
-        (period == '中午' && hour >= 1 && hour <= 4) ||
-        (period.isEmpty && eveningMarker);
-    if (evening && hour < 12) hour += 12;
-    if (['am', '上午', '早上', '早晨', '午前'].contains(period) && hour == 12) hour = 0;
-    return (hour: hour, minute: minute);
+    return null;
   }
 
   static DateTime? _futureWallClock(
@@ -380,7 +398,9 @@ class QuickReminderParser {
   }
 
   static ({bool matched, DateTime? time}) _calendar(String text, DateTime now) {
-    if (_pastMarker.hasMatch(text) || _multiWeeklyPattern.hasMatch(text)) {
+    if (_pastMarker.hasMatch(text) ||
+        _multiWeeklyPattern.hasMatch(text) ||
+        _weekdayRangePattern.hasMatch(text)) {
       return (matched: true, time: null);
     }
     final date = _explicitDate.firstMatch(text);

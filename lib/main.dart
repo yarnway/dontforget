@@ -18,6 +18,7 @@ import 'services/startup_trace.dart';
 import 'services/desktop_window_service.dart';
 import 'services/text_bounds.dart';
 import 'services/windows_protocol_service.dart';
+import 'services/windows_system_proxy.dart';
 
 /// Maps a startup storage failure to a stable, non-sensitive diagnostic code
 /// that never exposes file paths, SQL statements, task content, or credentials.
@@ -151,7 +152,7 @@ Future<int> _handleCli(List<String> args) async {
   if (args.contains('--help') || args.contains('-h')) {
     stdout.writeln('''
 ======================================================
- DontForget CLI v1.8.38
+ DontForget CLI v1.8.39
 ======================================================
 Usage:
   dont_forget --add <content>   (-a) Quickly record a reminder
@@ -233,6 +234,7 @@ void main(List<String> args) async {
     try {
       if (needsStorage) {
         WidgetsFlutterBinding.ensureInitialized();
+        WindowsSystemProxy.installIfNeeded();
         await StorageBootstrap(DatabaseHelper.instance).prepare();
       }
       final code = await _handleCli(args);
@@ -261,6 +263,7 @@ void main(List<String> args) async {
     runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+      WindowsSystemProxy.installIfNeeded();
       StartupTrace.bind();
       StartupTrace.mark('binding_ready');
 

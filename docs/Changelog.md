@@ -4,6 +4,19 @@
 
 ---
 
+## v1.8.39（build132，Windows 系统代理原生适配、AI 学习／备考计划自动拆解与预检／解析易用性升级）- 2026-12-31
+
+- **Windows 系统代理原生适配（`windows_system_proxy.dart`、`main.dart`）**：
+  - 通过纯 `dart:ffi` 调用 `advapi32.dll!RegGetValueW` 读取当前用户 WinINET 系统代理（5 秒缓存、零子进程），支持单地址与分协议代理并严格放行 `localhost`、`127.0.0.1`、RFC1918 内网与 `ProxyOverride`，彻底解决 Windows 代理环境下访问云端 AI 模型与更新检查超时的问题。
+- **AI 多科目学习／备考计划自动拆解（`llm_task_parser.dart`、`llm_service.dart`）**：
+  - 新增 `LlmTaskParser.isPlanningPrompt()` 与 `buildPlanningSystemPrompt()`，对学习／备考／周期排期类提示自动启用长超时（`90s` 接收上限）与 `max_tokens: 16384`（兼容思考型大模型推理令牌）拆解为分科目周期学习块、复盘节点与阶段里程碑，并兼容 `<think>` 推理标签剥离；
+  - 扩展解析并校验 `checklist`、`project`、`tags`、`repeat_weekdays` 与 `repeat_start`/`repeat_end`，直接接入 `OrdinarySeries` 独立周期调度。
+- **预检体验与离线解析防误判（`capture_preview_dialog.dart`、`quick_reminder_parser.dart`、`app_localizations.dart`）**：
+  - `CapturePreviewDialog` 升级为固定顶部标题／多事项计数与一键全选控制栏、固定底部「暂时保留原文／应用所选事项」操作栏（长方案无需滚到底部即可直接确认），卡片内展示重复周期、`@项目`、`#标签` 及可展开步骤清单，并修复多事项拆解首项时间被原文离线猜测覆盖的问题；
+  - `QuickReminderParser` 拦截跨星期范围（如「周一到周五」「周六周日」）误算为单次提醒，并跳过紧贴学科／编号的裸数字（如「税法1」），杜绝误判为凌晨 `00:50` 提醒。
+
+---
+
 ## v1.8.38（build131，通知引擎／状态层模块化拆分、大库 Isolate 备份与全链路存储瘦身）- 2026-12-30
 
 - **架构层核心服务与状态管理拆分（`notification_service.dart`、`notification_policy.dart`、`notification_delivery.dart`、`providers.dart`、`reminders_capture_and_review.dart`、`reminders_deletion.dart`）**：
