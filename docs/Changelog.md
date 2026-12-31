@@ -4,6 +4,17 @@
 
 ---
 
+## v1.8.41（build134，交互式 `+N 场后续` 周期计划排期概览直达与大型备份／设置模块拆分）- 2026-12-31
+
+- **交互式周期计划排期概览与直达管理（`recurring_series_glance_sheet.dart`、`task_card.dart`、`task_card_sections.dart`、`task_workspace_overview.dart`、`workspace_plan_strings.dart`）**：
+  - 将折叠卡片上的 `+N 场后续` 徽章升级为可交互入口，点击后弹出 `RecurringSeriesGlanceSheet` 展示循环规则、`@项目`、待完成总场次与最近 8 场日期／提醒／清单进度；
+  - 支持点击任意场次直达 `TaskDetailScreen` 单独调整，或点击「管理周期计划」直达 `PlanningPanel` 批量管理整组周期规则（完整支持中／英／日三语与 `375×667 @ 2.0x` 大字号无障碍排版）。
+- **架构层大型模块拆分（`backup_inspector_validator.dart`、`settings_screen_sections.dart`）**：
+  - 从 1,173 行 `backup_inspector.dart` 拆出独立 Isolate 校验模块 `backup_inspector_validator.dart`（主文件缩减 ~478 行至 695 行）；
+  - 从 1,289 行 `settings_screen.dart` 拆出纯界面区块 `settings_screen_sections.dart`（主文件缩减 ~626 行至 663 行）；保持 SQLite `schema 17`、`DELETE` 回滚日志与 `pubspec.lock` 不变。
+
+---
+
 ## v1.8.40（build133，重复日程精简折叠、`@项目` 快捷筛选、AI 批量提醒提前量与大型界面模块化拆分）- 2026-12-31
 
 - **重复日程精简折叠与 `@项目` 快速筛选（`task_workspace_projection.dart`、`task_workspace_sections.dart`、`task_workspace_overview.dart`、`task_card_sections.dart`）**：

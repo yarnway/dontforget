@@ -117,12 +117,14 @@ extension _TaskCardSections on _TaskCardState {
     String label,
     IconData icon,
     Color color, {
+    Key? key,
     bool tabular = false,
     VoidCallback? onTap,
     String? tooltip,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final body = Container(
+      key: onTap == null ? key : null,
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: isDark ? 0.14 : 0.085),
@@ -157,6 +159,7 @@ extension _TaskCardSections on _TaskCardState {
           color: Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           child: InkWell(
+            key: key,
             borderRadius: BorderRadius.circular(6),
             onTap: onTap,
             child: body,
@@ -307,7 +310,12 @@ extension _TaskCardSections on _TaskCardState {
               .replaceAll('{count}', '${widget.collapsedSeriesMoreCount}'),
           Icons.layers_outlined,
           colors.tertiary,
+          key: ValueKey('task-series-badge-${task.id}'),
           tabular: true,
+          onTap: widget.onSeriesTap,
+          tooltip: widget.onSeriesTap == null
+              ? null
+              : l10n.get('seriesBadgeTooltip'),
         ),
       if (task.spacedRepetitionLevel > 0)
         _badge(

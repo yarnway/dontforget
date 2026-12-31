@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
+import '../../models/ordinary_series.dart';
 import '../../models/reminder.dart';
 import '../../providers/global_capture_provider.dart';
 import '../../providers/providers.dart';
@@ -12,6 +13,7 @@ import '../../services/task_workspace_projection.dart';
 import '../theme/app_theme.dart';
 import 'completed_tasks_toolbar.dart';
 import 'inline_feedback.dart';
+import 'recurring_series_glance_sheet.dart';
 import 'task_board.dart';
 import 'task_card.dart';
 import 'task_filter_bar.dart';
@@ -334,6 +336,26 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
           .read(workspaceDraftsProvider.notifier)
           .put('collapseRecurringSeries', next)
           .catchError((Object _) {}),
+    );
+  }
+
+  void _openSeriesGlance(Reminder anchorTask) {
+    final planId = anchorTask.details.planId;
+    if (planId == null || planId.isEmpty) return;
+    final occurrences = [
+      for (final r in widget.reminders)
+        if (r.isWorkspaceItem &&
+            !r.isCompleted &&
+            OrdinarySeries.isOccurrence(r) &&
+            r.details.planId == planId)
+          r,
+    ]..sort(TaskWorkspaceProjection.compareActiveTasks);
+    if (occurrences.isEmpty) return;
+    showRecurringSeriesGlanceSheet(
+      context: context,
+      planId: planId,
+      occurrences: occurrences,
+      onPlayMedia: widget.onPlayMedia,
     );
   }
 
@@ -678,6 +700,16 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                                                 _cachedCollapsedMoreByTaskId[row
                                                                     .tasks[col]
                                                                     .id],
+                                                            onSeriesTap:
+                                                                (_cachedCollapsedMoreByTaskId[row
+                                                                            .tasks[col]
+                                                                            .id] ??
+                                                                        0) >
+                                                                    0
+                                                                ? () => _openSeriesGlance(
+                                                                    row.tasks[col],
+                                                                  )
+                                                                : null,
                                                             onPlayMedia: () {
                                                               final id = row
                                                                   .tasks[col]
@@ -706,6 +738,13 @@ class _TaskWorkspaceOverviewState extends ConsumerState<TaskWorkspaceOverview>
                                             collapsedSeriesMoreCount:
                                                 _cachedCollapsedMoreByTaskId[task
                                                     .id],
+                                            onSeriesTap:
+                                                (_cachedCollapsedMoreByTaskId[task
+                                                            .id] ??
+                                                        0) >
+                                                    0
+                                                ? () => _openSeriesGlance(task)
+                                                : null,
                                             onPlayMedia: () {
                                               if (task.recordId != null) {
                                                 widget.onPlayMedia(

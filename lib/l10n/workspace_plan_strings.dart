@@ -1,11 +1,16 @@
-/// Localized strings for recurring series folding, project quick filters, and
-/// batch reminder lead-time adjustments in AI extraction preview.
+/// Localized strings for recurring series folding, project quick filters,
+/// interactive series glance sheets, and batch reminder lead-time adjustments.
 const Map<String, Map<String, String>> workspacePlanStrings = {
   'en': {
     'collapseRecurringSeries': 'Compact repeats',
     'collapseRecurringSeriesCount': 'Compact repeats (-{count})',
     'expandRecurringSeriesCount': '{count} repeats folded · Show all',
     'seriesMoreOccurrences': '+{count} upcoming',
+    'seriesBadgeTooltip': 'Preview upcoming sessions and manage schedule',
+    'seriesGlanceTitle': 'Recurring schedule overview',
+    'seriesUpcomingTotal': '{count} upcoming sessions',
+    'seriesMoreBeyondPreview': '+{count} further sessions scheduled',
+    'seriesTapSessionHint': 'Tap any session to view or edit it individually',
     'allProjectsFilter': 'All projects',
     'captureBatchLeadLabel': 'Batch reminder lead',
     'captureLeadAtTime': 'At time',
@@ -17,6 +22,11 @@ const Map<String, Map<String, String>> workspacePlanStrings = {
     'collapseRecurringSeriesCount': '精简重复日程（合并 {count} 项）',
     'expandRecurringSeriesCount': '已合并 {count} 项重复 · 展开全部',
     'seriesMoreOccurrences': '+{count} 场后续',
+    'seriesBadgeTooltip': '查看该周期计划的后续场次并管理排期',
+    'seriesGlanceTitle': '周期计划排期概览',
+    'seriesUpcomingTotal': '待完成共 {count} 场',
+    'seriesMoreBeyondPreview': '另有 {count} 场更远日程已排期',
+    'seriesTapSessionHint': '点击任意场次可查看详情或单独修改',
     'allProjectsFilter': '全部项目',
     'captureBatchLeadLabel': '批量提前提醒',
     'captureLeadAtTime': '准点',
@@ -28,6 +38,11 @@ const Map<String, Map<String, String>> workspacePlanStrings = {
     'collapseRecurringSeriesCount': '繰り返しを要約（-{count}件）',
     'expandRecurringSeriesCount': '{count}件の繰り返しを省略中 · すべて表示',
     'seriesMoreOccurrences': '他 +{count} 回',
+    'seriesBadgeTooltip': '今後の予定を確認してスケジュールを管理',
+    'seriesGlanceTitle': '繰り返し予定の概要',
+    'seriesUpcomingTotal': '残り {count} 回',
+    'seriesMoreBeyondPreview': 'さらに {count} 回の予定があります',
+    'seriesTapSessionHint': '各回をタップして詳細表示または個別編集',
     'allProjectsFilter': 'すべてのプロジェクト',
     'captureBatchLeadLabel': '一括事前通知',
     'captureLeadAtTime': '開始時',

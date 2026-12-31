@@ -42,6 +42,7 @@ class TaskCard extends ConsumerStatefulWidget {
   final ValueChanged<String>? onTagTap;
   final ValueChanged<String>? onProjectTap;
   final int? collapsedSeriesMoreCount;
+  final VoidCallback? onSeriesTap;
 
   const TaskCard({
     super.key,
@@ -57,6 +58,7 @@ class TaskCard extends ConsumerStatefulWidget {
     this.onTagTap,
     this.onProjectTap,
     this.collapsedSeriesMoreCount,
+    this.onSeriesTap,
   });
 
   @override

@@ -152,7 +152,7 @@ Future<int> _handleCli(List<String> args) async {
   if (args.contains('--help') || args.contains('-h')) {
     stdout.writeln('''
 ======================================================
- DontForget CLI v1.8.40
+ DontForget CLI v1.8.41
 ======================================================
 Usage:
   dont_forget --add <content>   (-a) Quickly record a reminder
