@@ -1,0 +1,121 @@
+{
+  "url": "https://github.com/yarnway/dontforget/releases/tag/v1.8.41",
+  "tag": "v1.8.41",
+  "version": "1.8.41",
+  "build_number": "134",
+  "revision": "5aa9d274a88b9864f863a9e729a9c4ef59f7d630",
+  "published": true,
+  "published_at": "2026-12-31T15:44:58Z",
+  "prerelease": false,
+  "body_verified": true,
+  "release_id": 505542706,
+  "latest": true,
+  "ci_run": 52987693939,
+  "release_workflow": 52993005797,
+  "independently_downloaded_and_hashed": 20,
+  "release_provenance_verified": true,
+  "sha256sums_verified": true,
+  "sha256sums_entries": 19,
+  "assets": [
+    {
+      "file": "DontForget_Android_arm64_v1.8.41.apk",
+      "bytes": 10719818,
+      "sha256": "09d41b3f0b35dfbd0cd0f80a25e352caeebd15628c13fc3112aee417222172d2"
+    },
+    {
+      "file": "DontForget_Android_v1.8.41.aab",
+      "bytes": 63772500,
+      "sha256": "c27af2fb89e7e9049ff0ccad5ff22b9f3f4a25ab8e668492b4377caa38964c3e"
+    },
+    {
+      "file": "DontForget_Android_v1.8.41.apk",
+      "bytes": 29767601,
+      "sha256": "c99b2706bd9cb61e5d847413eb9e59c59fe24e6de2d43b18778d7f3b89d770a7"
+    },
+    {
+      "file": "DontForget_Linux_x64_v1.8.41.tar.gz",
+      "bytes": 12884173,
+      "sha256": "28c0d6715ebe880e288880139feea52b766bc7d564b6d52f95b3c0750efd5da4"
+    },
+    {
+      "file": "DontForget_Setup_v1.8.41.exe",
+      "bytes": 13571089,
+      "sha256": "2aaa23f40c49f49e5fc1c698a21647ba39fed4620366a98458fedd00affeb65a"
+    },
+    {
+      "file": "DontForget_Windows_Portable_v1.8.41.zip",
+      "bytes": 15982455,
+      "sha256": "f97916f110a36006931a27bdfa397605e16b273ff8984c5860d4761777f35fcc"
+    },
+    {
+      "file": "DontForget_iOS_unsigned_v1.8.41.ipa",
+      "bytes": 11112535,
+      "sha256": "f5b18e28c617e5ff6f26df5727bbe9c8ddfd2167541beb374e676e63053af163"
+    },
+    {
+      "file": "SHA256SUMS.txt",
+      "bytes": 1752,
+      "sha256": "35ed15157f225434bff38966e0386075948cadbdcc682c98a23d7fbb40645657"
+    },
+    {
+      "file": "android-SHA256SUMS.txt",
+      "bytes": 297,
+      "sha256": "e2df0902067e743694b299c9ab95366747ecfc01ca74ecd6314d35541d368b3d"
+    },
+    {
+      "file": "android-manifest.json",
+      "bytes": 1302,
+      "sha256": "cef35c390428cd6a7e96e12bdec9a04e2ccaa97a8c95fc03df3440ff34e6be39"
+    },
+    {
+      "file": "ios-SHA256SUMS.txt",
+      "bytes": 102,
+      "sha256": "d4bf85780f6aff344151e3edc885e716b2cf2961f698ba0e29ee712d65892c5b"
+    },
+    {
+      "file": "ios-manifest.json",
+      "bytes": 765,
+      "sha256": "a5eb0b571d9c500816555c9f5bb8336672b34e27ed004ab2a76723d8aa09e875"
+    },
+    {
+      "file": "linux-SHA256SUMS.txt",
+      "bytes": 102,
+      "sha256": "7bd137251746362dd75375ec2f5869aebcff2a450001878fc1477298a44f6240"
+    },
+    {
+      "file": "linux-manifest.json",
+      "bytes": 404,
+      "sha256": "233aef71139ae7506773bc064a34bf4a7314326adf301152da29e229a5315155"
+    },
+    {
+      "file": "linux-startup.json",
+      "bytes": 573,
+      "sha256": "3ccc9ff0dfd1d1033d96b6a662c900b9b1b34fd2963763933fe05d425a44ddcc"
+    },
+    {
+      "file": "release-provenance.json",
+      "bytes": 4433,
+      "sha256": "679049f6038bf91fd6b6b5a0e5ed70472d3f8fd81eaedbc1ec8c061e6c1a742b"
+    },
+    {
+      "file": "windows-SHA256SUMS.txt",
+      "bytes": 203,
+      "sha256": "fb0334e42114b16553a543d8c653949614a300c84205b024148c28535508fa4d"
+    },
+    {
+      "file": "windows-installation.json",
+      "bytes": 290,
+      "sha256": "78feb92faa3efbe6d7053ba6fb3938e91dce7c9a118a3cbb74a572104ef5d325"
+    },
+    {
+      "file": "windows-manifest.json",
+      "bytes": 661,
+      "sha256": "2f5c7a35b2f4ce5b7f1907745ab503093d149c6dcb28b4095da33cc64f07dc06"
+    },
+    {
+      "file": "windows-startup.json",
+      "bytes": 443,
+      "sha256": "1c58761f6b4ed1406ecdbc74931aba86c056e4cfce132ac6af5392e892856386"
+    }
+  ]
+}

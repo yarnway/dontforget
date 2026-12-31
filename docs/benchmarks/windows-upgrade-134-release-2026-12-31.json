@@ -1,0 +1,69 @@
+﻿{
+  "timestamp_utc": "2026-12-31T15:56:46Z",
+  "version": "1.8.41+134",
+  "previous_version": "1.8.40+133",
+  "mode": "running-overlay",
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "pre_upgrade_backup_verified": true,
+  "backup_dir": "[local path omitted]",
+  "installer_exit": 0,
+  "installer_elapsed_ms": 3218,
+  "graceful_exit_ms": 630,
+  "graceful_release_logged": true,
+  "graceful_signal_logged": true,
+  "restart_manager_locked_apps": 0,
+  "previous_process_exited": true,
+  "installed_files_match": {
+    "matching_files": 27,
+    "expected_files": 27,
+    "all_match": true
+  },
+  "installed_product_version": "1.8.41+134",
+  "ordinary_start_menu_launch": true,
+  "reopened_window_visible": true,
+  "reopened_window_title": "DontForget",
+  "live_ui_verification": {
+    "collapse_preference_preserved_across_upgrade": true,
+    "series_badge_clicked_live": "+16 场后续",
+    "series_glance_sheet_rendered": true,
+    "series_glance_total_sessions": 17,
+    "series_glance_manage_plan_button_visible": true
+  },
+  "data_preservation": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 128,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "journal_mode": "delete",
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  },
+  "post_install_compare_path": "[local path omitted]",
+  "post_reopen_compare_path": "[local path omitted]",
+  "error_logs_present": {
+    "local": false,
+    "roaming": false
+  },
+  "artifacts": [
+    {
+      "file": "DontForget_Setup_v1.8.41.exe",
+      "bytes": 13571089,
+      "sha256": "2aaa23f40c49f49e5fc1c698a21647ba39fed4620366a98458fedd00affeb65a"
+    },
+    {
+      "file": "DontForget_Windows_Portable_v1.8.41.zip",
+      "bytes": 15982455,
+      "sha256": "f97916f110a36006931a27bdfa397605e16b273ff8984c5860d4761777f35fcc"
+    }
+  ]
+}
