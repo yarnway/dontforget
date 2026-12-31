@@ -1,0 +1,68 @@
+﻿{
+  "timestamp_utc": "2026-12-31T07:25:20Z",
+  "version": "1.8.40+133",
+  "previous_version": "1.8.39+132",
+  "mode": "running-overlay",
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "pre_upgrade_backup_verified": true,
+  "backup_dir": "[local path omitted]",
+  "installer_exit": 0,
+  "installer_elapsed_ms": 3211,
+  "graceful_exit_ms": 622,
+  "graceful_release_logged": true,
+  "graceful_signal_logged": true,
+  "restart_manager_locked_apps": 0,
+  "previous_process_exited": true,
+  "installed_files_match": {
+    "matching_files": 27,
+    "expected_files": 27,
+    "all_match": true
+  },
+  "installed_product_version": "1.8.40+133",
+  "ordinary_start_menu_launch": true,
+  "reopened_window_visible": true,
+  "reopened_window_title": "DontForget",
+  "live_ui_verification": {
+    "future_series_filter_bar_visible": true,
+    "collapsed_repeating_occurrences": 76,
+    "series_more_badges_rendered": true,
+    "project_filter_chip_rendered": "税务师与CPA备考 · 87"
+  },
+  "data_preservation": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 128,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "journal_mode": "delete",
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  },
+  "post_install_compare_path": "[local path omitted]",
+  "post_reopen_compare_path": "[local path omitted]",
+  "error_logs_present": {
+    "local": false,
+    "roaming": false
+  },
+  "artifacts": [
+    {
+      "file": "DontForget_Setup_v1.8.40.exe",
+      "bytes": 13568903,
+      "sha256": "9c4b0056233c7b5cd225b7cab786dff8dc480836c4072a11f69d0f5b875a0f00"
+    },
+    {
+      "file": "DontForget_Windows_Portable_v1.8.40.zip",
+      "bytes": 15977173,
+      "sha256": "c9ca3398215226a7f1d288a86a5aaaa863242b189163cb054b13cf36a81a38ef"
+    }
+  ]
+}
