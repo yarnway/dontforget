@@ -1,0 +1,44 @@
+{
+  "timestamp_utc": "2026-12-31T04:07:08Z",
+  "version": "1.8.38+131",
+  "previous_version": "1.8.38+131",
+  "mode": "running-overlay",
+  "running_at_install_pid": 34628,
+  "running_at_install_hwnd": 2427140,
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "pre_upgrade_backup_verified": true,
+  "backup_dir": "[local path omitted]",
+  "installer_exit": 0,
+  "installer_elapsed_ms": 3478,
+  "graceful_release_logged": true,
+  "graceful_signal_logged": true,
+  "restart_manager_locked_apps": 0,
+  "previous_pid_exited": true,
+  "installed_product_version": "1.8.38+131",
+  "ordinary_start_menu_launch": true,
+  "new_window": {
+    "Id": 19508,
+    "SessionId": 1,
+    "HWND": 3542238,
+    "Title": "DontForget"
+  },
+  "post_install_compare_path": "[local path omitted]",
+  "post_reopen_compare_path": "[local path omitted]",
+  "error_logs_present": {
+    "local": false,
+    "roaming": false
+  },
+  "artifacts": [
+    {
+      "file": "DontForget_Setup_v1.8.38.exe",
+      "bytes": 13558729,
+      "sha256": "465a0e4c1041d91fdbd6474cccdd65def121c87a7883fcb5e35b3402fa1ebede"
+    },
+    {
+      "file": "DontForget_Windows_Portable_v1.8.38.zip",
+      "bytes": 15961791,
+      "sha256": "264c8ad04f5937b04b26c63f28d6ca9fbf36b1b067e9c8e2f0493d452287a336"
+    }
+  ]
+}
