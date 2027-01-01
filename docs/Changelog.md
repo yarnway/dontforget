@@ -4,6 +4,17 @@
 
 ---
 
+## v1.8.42（build135，录入栏 AI 智能计划拆解实时提示、周期编辑器一键星期组合与大型计划／录入模块拆分）- 2027-01-01
+
+- **录入栏 AI 智能计划拆解实时提示（`input_bottom_bar.dart`、`input_bottom_bar_sections.dart`、`workspace_plan_strings.dart`）**：
+  - 在已配置 AI 服务的模式下，复用 `LlmTaskParser.isPlanningPrompt` 并按文本／分钟级缓存检测学习／备考／排期计划类输入，桌面端工具栏实时呈现「AI 智能计划拆解」胶囊，移动端同步在保存预览提示条中替代「不设提醒时间」；离线模式与仅备忘模式下自动隐藏。
+- **周期编辑器一键星期组合与筛选清空（`task_management_editor.dart`、`planning_panel.dart`）**：
+  - 在周循环编辑界面新增「周一至五」「周六日」「每天」快捷预设胶囊（与七天星期复选框实时双向联动），计划管理搜索栏新增「清空筛选」按钮；完整支持中／英／日三语及 `375×667 @ 2.0x` 大字号无障碍界面。
+- **架构层大型界面模块拆分（`task_management_editor.dart`、`input_bottom_bar_sections.dart`）**：
+  - 从 1,375 行 `planning_panel.dart` 拆离独立编辑器 `task_management_editor.dart`（主文件缩减 544 行至 831 行），从 1,363 行 `input_bottom_bar.dart` 拆离纯区块组件 `input_bottom_bar_sections.dart`（主文件缩减 641 行至 722 行）；保持 SQLite `schema 17`、`DELETE` 回滚日志与 `pubspec.lock` 不变。
+
+---
+
 ## v1.8.41（build134，交互式 `+N 场后续` 周期计划排期概览直达与大型备份／设置模块拆分）- 2026-12-31
 
 - **交互式周期计划排期概览与直达管理（`recurring_series_glance_sheet.dart`、`task_card.dart`、`task_card_sections.dart`、`task_workspace_overview.dart`、`workspace_plan_strings.dart`）**：
