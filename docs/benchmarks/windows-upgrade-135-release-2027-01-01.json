@@ -1,0 +1,62 @@
+{
+  "timestamp_utc": "2027-01-01T10:45:26Z",
+  "version": "1.8.42+135",
+  "previous_version": "1.8.41+134",
+  "mode": "running-overlay",
+  "visible_before_install": true,
+  "force_close_allowed": false,
+  "pre_upgrade_backup_verified": true,
+  "backup_dir": "[local path omitted]",
+  "installer_exit": 0,
+  "installer_elapsed_ms": 3244,
+  "graceful_exit_ms": 628,
+  "graceful_release_logged": true,
+  "graceful_signal_logged": true,
+  "restart_manager_locked_apps": 0,
+  "previous_process_exited": true,
+  "installed_files_match": {
+    "matching_files": 27,
+    "expected_files": 27,
+    "all_match": true
+  },
+  "installed_product_version": "1.8.42+135",
+  "ordinary_start_menu_launch": true,
+  "reopened_window_visible": true,
+  "reopened_window_title": "DontForget",
+  "data_preservation": {
+    "all_business_fields_equal": true,
+    "dpapi_credential_readback_equal": true,
+    "credential_files_equal": true,
+    "credential_count": 1,
+    "counts": {
+      "Reminders": 129,
+      "MediaRecords": 10,
+      "Settings": 1
+    },
+    "schema": 17,
+    "integrity_check": "ok",
+    "journal_mode": "delete",
+    "freelist_count": 0,
+    "external_recordings": 10,
+    "external_recordings_equal": true,
+    "protected_artifacts_preserved": true
+  },
+  "post_install_compare_path": "[local path omitted]",
+  "post_reopen_compare_path": "[local path omitted]",
+  "error_logs_present": {
+    "local": false,
+    "roaming": false
+  },
+  "artifacts": [
+    {
+      "file": "DontForget_Setup_v1.8.42.exe",
+      "bytes": 13575789,
+      "sha256": "3315be2c1c1725d5b28373517d5d64b50e2e645fe80e7f11c8b1ac22aa23695d"
+    },
+    {
+      "file": "DontForget_Windows_Portable_v1.8.42.zip",
+      "bytes": 15983970,
+      "sha256": "a8a14c4676d3d00fe6c20bc97447a8b72e2507c7dc798ac4d2e51195d6139050"
+    }
+  ]
+}
