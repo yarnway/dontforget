@@ -292,6 +292,55 @@ void main() {
       },
     );
 
+    const existingPlanReminders = [
+      '明晚19点提醒我下载复习计划表',
+      'Remind me tomorrow at 7 pm to print the study plan',
+      '明日の19時に学習計画を印刷するようリマインドして',
+      '明晚19点提醒我把学习计划发给同事',
+    ];
+    for (final text in existingPlanReminders) {
+      test('ordinary existing-plan reminder: $text', () {
+        expect(LlmTaskParser.isPlanningPrompt(text), isFalse);
+      });
+      test('ordinary existing-plan transport: $text', () async {
+        final dio = Dio();
+        final adapter = _CaptureAdapter();
+        dio.httpClientAdapter = adapter;
+        final service = LLMService(client: dio);
+        addTearDown(service.dispose);
+        final settings = AppSettings.defaults().copyWith(
+          apiKey: 'test-key',
+          baseUrl: 'https://example.invalid/v1',
+          modelName: 'test-model',
+        );
+        await service.extractTasks(text, settings);
+        expect(adapter.lastBody?['max_tokens'], 4096);
+        final systemContent =
+            ((adapter.lastBody?['messages'] as List).first as Map)['content']
+                as String;
+        expect(systemContent, contains('task management AI assistant'));
+        expect(systemContent, isNot(contains('Decompose into 8 to 12')));
+      });
+    }
+
+    test(
+      'planning remains available for creation and multi-session prompts',
+      () {
+        for (final text in [
+          '帮我做一个学习计划表，周一到周五晚上7点开始',
+          '帮我制定四周英文复习计划',
+          'Create a study plan and remind me to print the study plan tomorrow',
+          '帮我制定学习计划，明天提醒我打印学习计划表',
+          '学習計画を作成して、学習計画を印刷するようリマインドして',
+          '学習計画を作成して、毎日リマインドして',
+          '周一到周五晚上7点提醒我复习税法',
+          'CPA学习计划',
+        ]) {
+          expect(LlmTaskParser.isPlanningPrompt(text), isTrue, reason: text);
+        }
+      },
+    );
+
     test('strips <think> reasoning tags before extracting JSON payload', () {
       const wrapped =
           '<think>Let me plan {step: 1} carefully</think>\n'

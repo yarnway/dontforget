@@ -291,6 +291,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('composer-ai-plan-hint')), findsNothing);
 
+      for (final text in [
+        '明晚19点提醒我下载复习计划表',
+        'Remind me tomorrow at 7 pm to print the study plan',
+        '明日の19時に学習計画を印刷するようリマインドして',
+        '明晚19点提醒我把学习计划发给同事',
+      ]) {
+        await tester.enterText(find.byType(TextField), text);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('composer-ai-plan-hint')),
+          findsNothing,
+          reason: text,
+        );
+      }
+
       await tester.enterText(
         find.byType(TextField),
         '帮我做一个税务师与CPA学习计划表，周一到周五晚上7点开始',
@@ -341,6 +356,25 @@ void main() {
         ),
         findsNothing,
       );
+      for (final text in [
+        '明晚19点提醒我下载复习计划表',
+        'Remind me tomorrow at 7 pm to print the study plan',
+        '明日の19時に学習計画を印刷するようリマインドして',
+        '明晚19点提醒我把学习计划发给同事',
+      ]) {
+        await tester.enterText(find.byType(TextField), text);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('composer-save-hint')),
+            matching: find.textContaining(
+              AppLocalizations(const Locale('zh')).get('composerAiPlanHint'),
+            ),
+          ),
+          findsNothing,
+          reason: text,
+        );
+      }
       expect(tester.takeException(), isNull);
     },
   );

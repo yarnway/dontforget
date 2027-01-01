@@ -40,12 +40,44 @@ abstract final class LlmTaskParser {
     caseSensitive: false,
   );
 
+  // A plan can be the object of a quick reminder, not a request to
+  // generate a plan. Limit this exception to explicit reminder wording
+  // plus document actions, and preserve explicit creation/multi-slot prompts.
+  static final _explicitReminderPattern = RegExp(
+    r'提醒(?:我|自己)|\bremind\s+me\b|\breminder\s+to\b|リマインド|通知して',
+    caseSensitive: false,
+  );
+  static const _planObject =
+      r'(?:计划(?:表)?|课程表|計画(?:表)?|学習スケジュール|\b(?:plan|schedule)\b)';
+  static const _nearbyText = r'[^.!?。！？\r\n]{0,24}';
+
+  static RegExp _planActionPattern(String actions) => RegExp(
+    '$actions$_nearbyText$_planObject|$_planObject$_nearbyText$actions',
+    caseSensitive: false,
+  );
+
+  static final _existingPlanActionPattern = _planActionPattern(
+    r'(?:下载|打印|发送|转发|分享|查看|打开|发给|印刷|ダウンロード|送信|共有|閲覧|確認|'
+    r'\b(?:download|print|send|forward|share|open|read|check)\b)',
+  );
+  static final _explicitPlanCreationPattern = _planActionPattern(
+    r'(?:制定|制订|创建|生成|编制|拟定|做|设计|规划|安排|作成|立て|作る|組む|策定|'
+    r'\b(?:create|build|make|draft|generate|develop|design|prepare|write)\b)',
+  );
+
   /// Returns true when [text] asks to build a multi-item study, exam-prep, or
   /// structured schedule plan rather than a single quick reminder.
   static bool isPlanningPrompt(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return false;
-    if (_planningIntentPattern.hasMatch(trimmed)) return true;
+    if (_planningIntentPattern.hasMatch(trimmed)) {
+      final existingPlanReminder =
+          _explicitReminderPattern.hasMatch(trimmed) &&
+          _existingPlanActionPattern.hasMatch(trimmed) &&
+          !_explicitPlanCreationPattern.hasMatch(trimmed) &&
+          !_multiScheduleHintPattern.hasMatch(trimmed);
+      return !existingPlanReminder;
+    }
     return _multiScheduleHintPattern.hasMatch(trimmed) &&
         _studyTopicHintPattern.hasMatch(trimmed);
   }
