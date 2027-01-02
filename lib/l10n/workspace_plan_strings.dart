@@ -21,6 +21,9 @@ const Map<String, Map<String, String>> workspacePlanStrings = {
     'weekdayPresetEveryDay': 'Every day',
     'composerAiPlanHint': 'AI study/schedule plan',
     'clearFilter': 'Clear search',
+    'previousDay': 'Previous day',
+    'nextDay': 'Next day',
+    'jumpToToday': 'Today',
   },
   'zh': {
     'collapseRecurringSeries': '精简重复日程',
@@ -42,6 +45,9 @@ const Map<String, Map<String, String>> workspacePlanStrings = {
     'weekdayPresetEveryDay': '每天',
     'composerAiPlanHint': 'AI 智能计划拆解',
     'clearFilter': '清空筛选',
+    'previousDay': '前一天',
+    'nextDay': '后一天',
+    'jumpToToday': '回到今天',
   },
   'ja': {
     'collapseRecurringSeries': '繰り返しを要約',
@@ -63,5 +69,8 @@ const Map<String, Map<String, String>> workspacePlanStrings = {
     'weekdayPresetEveryDay': '毎日',
     'composerAiPlanHint': 'AI学習・計画分解',
     'clearFilter': '検索をクリア',
+    'previousDay': '前の日',
+    'nextDay': '次の日',
+    'jumpToToday': '今日へ戻る',
   },
 };

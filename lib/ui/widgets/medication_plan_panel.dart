@@ -23,6 +23,8 @@ import 'routine_coverage_panel.dart';
 import 'dose_taken_time_dialog.dart';
 import 'medication_evidence_panel.dart';
 
+part 'medication_plan_sections.dart';
+
 class MedicationPlanPanel extends ConsumerStatefulWidget {
   const MedicationPlanPanel({super.key, this.initialPlanId});
   final String? initialPlanId;
@@ -36,6 +38,7 @@ class _MedicationPlanPanelState extends ConsumerState<MedicationPlanPanel> {
   late final DataGeneration _generation;
   late final RuntimeRecoveryGate _runtime;
   late final RuntimeRecoveryToken _birth;
+  late final WorkspaceDrafts _draftStore;
   late Map<String, dynamic> _draft;
   Reminder? _baseline;
   String? _record;
@@ -48,6 +51,7 @@ class _MedicationPlanPanelState extends ConsumerState<MedicationPlanPanel> {
   bool get _current =>
       mounted && _runtime.isCurrent(_birth) && _database.isCurrent(_generation);
   String t(String key) => planningText(context, key);
+  void _updateState(VoidCallback fn) => setState(fn);
   @override
   void initState() {
     super.initState();
@@ -55,6 +59,7 @@ class _MedicationPlanPanelState extends ConsumerState<MedicationPlanPanel> {
     _generation = _database.captureGeneration();
     _runtime = ref.read(runtimeRecoveryGateProvider);
     _birth = _runtime.capture();
+    _draftStore = ref.read(workspaceDraftsProvider.notifier);
     _draft = MedicationPlan().toJson();
     unawaited(_restore());
   }
@@ -153,17 +158,16 @@ class _MedicationPlanPanelState extends ConsumerState<MedicationPlanPanel> {
 
   @override
   void dispose() {
+    _draftStore.flushPending();
     _cancel.cancel('Medication editor closed');
     super.dispose();
   }
 
-  Future<void> _persist() async {
-    await ref
-        .read(workspaceDraftsProvider.notifier)
-        .put('medicationDraft', _draft);
-  }
+  Future<void> _persist({bool debounced = false}) => debounced
+      ? _draftStore.putDebounced('medicationDraft', _draft)
+      : _draftStore.put('medicationDraft', _draft);
 
-  void _change(VoidCallback edit) {
+  void _change(VoidCallback edit, {bool debounced = false}) {
     if (!mounted || !context.mounted || !_current || _busy) return;
     setState(() {
       edit();
@@ -171,7 +175,7 @@ class _MedicationPlanPanelState extends ConsumerState<MedicationPlanPanel> {
       _confirmed = false;
     });
     unawaited(
-      _persist().catchError((Object _) {
+      _persist(debounced: debounced).catchError((Object _) {
         if (mounted && context.mounted && _current) _feedback(t('failed'));
       }),
     );
@@ -234,7 +238,7 @@ class _MedicationPlanPanelState extends ConsumerState<MedicationPlanPanel> {
                 ).toJson(),
             ];
           }
-        }),
+        }, debounced: true),
       ),
     );
   }
@@ -637,203 +641,6 @@ class _MedicationPlanPanelState extends ConsumerState<MedicationPlanPanel> {
     }
     _formRevision++;
   });
-  Widget _mealSettings() => ExpansionTile(
-    title: Text(t('mealSettings')),
-    children: [
-      Text(t('mealSettingsHint')),
-      for (final raw in _meals)
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              children: [
-                _field(
-                  'label',
-                  t('mealLabel'),
-                  target: raw as Map<String, dynamic>,
-                ),
-                TextFormField(
-                  key: ValueKey('meal-clock:${raw['id']}:$_formRevision'),
-                  initialValue: raw['time']?.toString() ?? '',
-                  enabled: !_busy,
-                  decoration: InputDecoration(
-                    labelText: t('mealClock'),
-                    hintText: 'HH:mm',
-                  ),
-                  onChanged: (v) => _change(
-                    () => raw['time'] = v.trim().replaceAll('：', ':'),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () => _change(() => _meals.remove(raw)),
-                  child: Text(t('remove')),
-                ),
-              ],
-            ),
-          ),
-        ),
-      TextButton.icon(
-        key: const ValueKey('add-meal'),
-        onPressed: _busy || _meals.length >= 8
-            ? null
-            : () => _change(
-                () => (_draft['meals'] ??= <dynamic>[]).add({
-                  'id': DateTime.now().microsecondsSinceEpoch.toString(),
-                  'label': '',
-                  'time': '',
-                }),
-              ),
-        icon: const Icon(Icons.add),
-        label: Text(t('addMeal')),
-      ),
-    ],
-  );
-  Widget _mealLinks(Map<String, dynamic> medicine) {
-    final links = medicine['meal_links'] as List? ?? [];
-    return ExpansionTile(
-      title: Text(t('mealLink')),
-      children: [
-        Text(t('mealOffsetHint')),
-        for (var i = 0; i < links.length; i++)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(
-                children: [
-                  DropdownButtonFormField<String>(
-                    key: ValueKey(
-                      'meal-choice:${medicine['id']}:$i:${_meals.map((m) => m['id']).join(',')}:$_formRevision',
-                    ),
-                    initialValue:
-                        _meals.any((m) => m['id'] == links[i]['meal_id'])
-                        ? links[i]['meal_id']
-                        : null,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: t('mealLabel')),
-                    items: [
-                      for (final meal in _meals)
-                        DropdownMenuItem(
-                          value: meal['id'] as String,
-                          child: Text(
-                            meal['label']?.toString().isNotEmpty == true
-                                ? meal['label'].toString()
-                                : t('mealLabel'),
-                          ),
-                        ),
-                    ],
-                    onChanged: _busy
-                        ? null
-                        : (v) => _change(() => links[i]['meal_id'] = v ?? ''),
-                  ),
-                  DropdownButtonFormField<String>(
-                    key: ValueKey(
-                      'meal-side:${medicine['id']}:$i:$_formRevision',
-                    ),
-                    initialValue:
-                        links[i]['side'] as String? ??
-                        (links[i]['offset'] == null
-                            ? null
-                            : (links[i]['offset'] as int) < 0
-                            ? 'before'
-                            : 'after'),
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: t('mealSide')),
-                    items: [
-                      DropdownMenuItem(
-                        value: 'before',
-                        child: Text(t('beforeMeal')),
-                      ),
-                      DropdownMenuItem(
-                        value: 'after',
-                        child: Text(t('afterMeal')),
-                      ),
-                    ],
-                    onChanged: _busy
-                        ? null
-                        : (v) => _change(
-                            () => _updateMealOffset(
-                              links[i] as Map<String, dynamic>,
-                              side: v,
-                            ),
-                          ),
-                  ),
-                  TextFormField(
-                    key: ValueKey(
-                      'meal-offset:${medicine['id']}:$i:$_formRevision',
-                    ),
-                    initialValue:
-                        links[i]['minutes']?.toString() ??
-                        (links[i]['offset'] as int?)?.abs().toString() ??
-                        '',
-                    enabled: !_busy,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(labelText: t('mealOffset')),
-                    onChanged: (v) => _change(
-                      () => _updateMealOffset(
-                        links[i] as Map<String, dynamic>,
-                        minutes: v,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _change(() {
-                            links.removeAt(i);
-                            _formRevision++;
-                          }),
-                    child: Text(t('remove')),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        TextButton.icon(
-          key: ValueKey('add-meal-link:${medicine['id']}'),
-          onPressed:
-              _busy || links.length + (medicine['times'] as List).length >= 8
-              ? null
-              : () => _change(
-                  () => (medicine['meal_links'] ??= <dynamic>[]).add({
-                    'meal_id': '',
-                    'offset': null,
-                  }),
-                ),
-          icon: const Icon(Icons.add),
-          label: Text(t('addMealLink')),
-        ),
-      ],
-    );
-  }
-
-  void _updateMealOffset(
-    Map<String, dynamic> link, {
-    String? side,
-    String? minutes,
-  }) {
-    link['side'] =
-        side ??
-        link['side'] ??
-        (link['offset'] == null
-            ? null
-            : (link['offset'] as int) < 0
-            ? 'before'
-            : 'after');
-    link['minutes'] =
-        minutes ??
-        link['minutes'] ??
-        (link['offset'] as int?)?.abs().toString() ??
-        '';
-    final value = int.tryParse(link['minutes'].toString());
-    link['offset'] =
-        value == null || value < 0 || value > 180 || link['side'] == null
-        ? null
-        : link['side'] == 'before'
-        ? -value
-        : value;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -983,74 +790,9 @@ class _MedicationPlanPanelState extends ConsumerState<MedicationPlanPanel> {
           label: Text(t('extract')),
         ),
         _evidence(_draft),
-        _mealSettings(),
+        _buildMealSettings(),
         for (var i = 0; i < medicines.length; i++)
-          Card(
-            key: ValueKey('medicine-form:${medicines[i]['id']}:$_formRevision'),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    '${t('medication')} ${i + 1}',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  for (final key in [
-                    'name',
-                    'strength',
-                    'amount',
-                    'unit',
-                    'meal',
-                    'start',
-                    'end',
-                    'notes',
-                    'evidence',
-                  ])
-                    _field(
-                      key,
-                      t(key),
-                      target: medicines[i] as Map<String, dynamic>,
-                      lines: key == 'notes' || key == 'evidence' ? 2 : 1,
-                    ),
-                  Text(t('medicineDates')),
-                  TextFormField(
-                    key: ValueKey('${medicines[i]['id']}:times'),
-                    initialValue: (medicines[i]['times'] as List).join(', '),
-                    enabled: !_busy,
-                    decoration: InputDecoration(labelText: t('times')),
-                    onChanged: (v) => _change(
-                      () => medicines[i]['times'] = v
-                          .split(RegExp('[,，、]'))
-                          .map((e) => e.trim().replaceAll('：', ':'))
-                          .where((e) => e.isNotEmpty)
-                          .toList(),
-                    ),
-                  ),
-                  _mealLinks(medicines[i] as Map<String, dynamic>),
-                  _evidence(medicines[i] as Map<String, dynamic>),
-                  if ((medicines[i]['unresolved'] as List).isNotEmpty) ...[
-                    Text(
-                      '${t('unresolved')}${(medicines[i]['unresolved'] as List).join('；')}',
-                    ),
-                    TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () =>
-                                _change(() => medicines[i]['unresolved'] = []),
-                      child: Text(t('reviewed')),
-                    ),
-                  ],
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _change(() => medicines.removeAt(i)),
-                    child: Text(t('remove')),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          _buildMedicineCard(context, medicines, i),
         TextButton.icon(
           onPressed: _busy || medicines.length >= 32
               ? null
@@ -1084,32 +826,7 @@ class _MedicationPlanPanelState extends ConsumerState<MedicationPlanPanel> {
             ),
           ],
         ),
-        if (_preview != null) ...[
-          Text('${t('doses')}: ${_preview!.length}'),
-          for (final dose in [
-            ..._preview!.take(4),
-            if (_preview!.length > 4) _preview!.last,
-          ])
-            ListTile(
-              dense: true,
-              title: Text(dose.taskTitle),
-              subtitle: Text(
-                '${formatLocalDateTime((dose.eventTime ?? dose.triggerTime)!)}\n${dose.taskSummary}',
-              ),
-            ),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _confirmed,
-            onChanged: _busy
-                ? null
-                : (v) => setState(() => _confirmed = v ?? false),
-            title: Text(t('confirmMedication')),
-          ),
-          FilledButton(
-            onPressed: _busy || !_confirmed ? null : _activate,
-            child: Text(t('activate')),
-          ),
-        ],
+        if (_preview != null) ..._buildPreviewSection(),
         if (_baseline != null) ...[
           RoutineCoveragePanel(planId: _baseline!.id),
           const Divider(),
@@ -1133,86 +850,8 @@ class _MedicationPlanPanelState extends ConsumerState<MedicationPlanPanel> {
           ),
         ],
         const Divider(),
-        TextButton.icon(
-          icon: const Icon(Icons.calendar_today),
-          label: Text('${t('doseRange')} · ${MedicationPlan.dateKey(_day)}'),
-          onPressed: _busy
-              ? null
-              : () async {
-                  final day = await showDatePicker(
-                    context: context,
-                    initialDate: _day,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2100),
-                  );
-                  if (mounted && context.mounted && _current && day != null) {
-                    setState(() => _day = day);
-                  }
-                },
-        ),
-        for (final dose in daily)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    '${formatLocalDateTime((dose.eventTime ?? dose.triggerTime)!)} · ${dose.taskTitle}',
-                  ),
-                  Text(dose.taskSummary ?? ''),
-                  if (dose.isCompleted)
-                    Text(
-                      dose.details.effectiveDoseOutcome == 'not_taken'
-                          ? t('notTaken')
-                          : dose.details.effectiveDoseOutcome == 'taken'
-                          ? t('taken')
-                          : t('pending'),
-                    )
-                  else
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        TextButton(
-                          onPressed: _busy || dose.details.paused
-                              ? null
-                              : () => _dose(dose, true),
-                          child: Text(t('taken')),
-                        ),
-                        TextButton(
-                          onPressed: _busy || dose.details.paused
-                              ? null
-                              : () => _dose(dose, false),
-                          child: Text(t('notTaken')),
-                        ),
-                      ],
-                    ),
-                  if (dose.details.actualDoseTakenAt != null)
-                    Text(
-                      '${t('actualDoseTime')}: ${formatLocalDateTime(dose.details.actualDoseTakenAt!)}',
-                    )
-                  else if (dose.isCompleted && dose.details.completedAt != null)
-                    Text(
-                      '${t('recordedDoseTime')}: ${formatLocalDateTime(dose.details.completedAt!)}',
-                    ),
-                  TextButton.icon(
-                    key: ValueKey('dose-time:${dose.id}'),
-                    onPressed: _busy || dose.details.paused
-                        ? null
-                        : () => _recordDoseTime(dose),
-                    icon: const Icon(Icons.edit_calendar),
-                    label: Text(
-                      t(
-                        dose.details.actualDoseTakenAt == null
-                            ? 'recordDoseTime'
-                            : 'correctDoseTime',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        _buildDailyDayStepper(context),
+        for (final dose in daily) _buildDailyDoseCard(dose),
         if (_busy) const LinearProgressIndicator(),
       ],
     );

@@ -4,6 +4,20 @@
 
 ---
 
+## v1.8.43（build136，备份导出单遍 Isolate 序列化、用药计划防抖落盘与跨日步进、三大千行核心模块解耦）- 2027-01-02
+
+- **AI 计划识别路由精度修复（`llm_task_parser.dart`）**：
+  - 针对「提醒我打印／发送／查看既有计划表」类单条动作提醒保留常规快捷捕获路径，避免误触发多事项计划拆解，同时保留显式制定／多时段规划提示的 AI 拆解体验。
+- **完整备份导出热路径提速与解耦（`streaming_backup_service.dart`、`streaming_backup_codec.dart`）**：
+  - `redactedSnapshot()` 改用顶层浅拷贝加仅深拷贝 `Settings` 脱敏，消除全库 `jsonDecode(jsonEncode(...))` 冗余往返；`createFile()` 改为单遍快照编码并在 `>= 128` 行时自动经 `Isolate.run` 离主线程序列化，`DFBK2` 格式 100% 字节级兼容；
+  - 将底层二进制帧编解码与 `AES-256-GCM` 常驻隔离区抽离至 `streaming_backup_codec.dart`（主文件由 1,149 行缩减至 777 行）。
+- **用药计划防抖落盘、跨日一键步进与界面拆分（`medication_plan_panel.dart`、`medication_plan_sections.dart`、`workspace_plan_strings.dart`）**：
+  - 文本键入草稿持久化改为 `putDebounced` 并在关闭时自动 `flushPending()`；每日服药记录新增「前一天／后一天／回到今天」一键步进（中／英／日三语，适配 `375×667 @ 2.0x`）；抽离 `medication_plan_sections.dart`（主文件由 1,220 行缩减至 859 行）。
+- **主页壳层模块解耦（`home_screen.dart`、`home_screen_chrome.dart`）**：
+  - 将主页顶栏、到期／漏记横幅与工具切换壳层抽离至 `home_screen_chrome.dart`（主文件由 1,218 行缩减至 761 行）；保持 SQLite `schema 17`、`DELETE` 回滚日志与 `pubspec.lock` 不变。
+
+---
+
 ## v1.8.42（build135，录入栏 AI 智能计划拆解实时提示、周期编辑器一键星期组合与大型计划／录入模块拆分）- 2027-01-01
 
 - **录入栏 AI 智能计划拆解实时提示（`input_bottom_bar.dart`、`input_bottom_bar_sections.dart`、`workspace_plan_strings.dart`）**：
